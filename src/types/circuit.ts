@@ -8,6 +8,8 @@ export type ExerciseId =
   | 'lighting-single'
   | 'lighting-series'
   | 'lighting-hotel'
+  | 'lighting-intermediate'
+  | 'lighting-dual-group'
   | 'motor-dol'
 
 export type WireType = 'L1' | 'N' | 'PE' | 'L2' | 'L3'
@@ -22,6 +24,7 @@ export type ComponentKind =
   | 'switch-single'
   | 'switch-series'
   | 'switch-hotel'
+  | 'switch-cross'
   | 'lamp'
   | 'socket'
   | 'tor'
@@ -134,4 +137,14 @@ export interface SimulationResult {
   violations: CircuitViolation[]
   isSafePass: boolean
 }
+
+export interface CircuitLoadoutJson {
+  schemaVersion: 'fuseray-loadout/v1'
+  exportedAt: string
+  exerciseId: ExerciseId
+  title?: string
+  mcbClosed: boolean
+  wires: Omit<WireConnection, 'id'>[]
+}
+
 

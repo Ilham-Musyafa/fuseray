@@ -51,6 +51,14 @@ function buildConductiveGraph(
     } else if (comp.kind === 'switch-hotel') {
       const targetPin = switchStates[comp.id] ? 'T2' : 'T1'
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, targetPin))
+    } else if (comp.kind === 'switch-cross') {
+      if (switchStates[comp.id]) {
+        addEdge(adj, pinKey(comp.id, 'A1'), pinKey(comp.id, 'B2'))
+        addEdge(adj, pinKey(comp.id, 'A2'), pinKey(comp.id, 'B1'))
+      } else {
+        addEdge(adj, pinKey(comp.id, 'A1'), pinKey(comp.id, 'B1'))
+        addEdge(adj, pinKey(comp.id, 'A2'), pinKey(comp.id, 'B2'))
+      }
     } else if (comp.kind === 'tor' && !torTripped) {
       // TOR 95-96 is Normally Closed (opens when overload trips)
       addEdge(adj, pinKey(comp.id, '95'), pinKey(comp.id, '96'))
@@ -228,7 +236,8 @@ export function solveCircuit(
     (c) =>
       (c.kind === 'switch-single' ||
         c.kind === 'switch-series' ||
-        c.kind === 'switch-hotel') &&
+        c.kind === 'switch-hotel' ||
+        c.kind === 'switch-cross') &&
       c.pins.some((p) => neutralAllSwOff.has(pinKey(c.id, p.id))),
   )
   const lampsAlwaysLive = components.filter(

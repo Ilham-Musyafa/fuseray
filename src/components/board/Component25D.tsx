@@ -427,6 +427,59 @@ export function Component25D({
           </>
         )}
 
+        {kind === 'switch-cross' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            <g
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSwitch(id)
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={28}
+                y={46}
+                width={width - 56}
+                height={64}
+                rx={7}
+                fill={switchStates[id] ? '#FEF3C7' : '#CBD5E1'}
+                stroke={switchStates[id] ? '#D97706' : '#64748B'}
+                strokeWidth={1.4}
+              />
+              <text
+                x={width / 2}
+                y={83}
+                textAnchor="middle"
+                fill={switchStates[id] ? '#B45309' : '#334155'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={12.5}
+                fontWeight={700}
+              >
+                {switchStates[id] ? '✕ CROSS' : '═ STRAIGHT'}
+              </text>
+              <text
+                x={width / 2}
+                y={124}
+                textAnchor="middle"
+                fill="#334155"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {tag} · 4-PIN
+              </text>
+            </g>
+          </>
+        )}
+
         {kind === 'lamp' && (
           <>
             <rect

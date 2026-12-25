@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "fuseray-circuit-bank/v1",
+  "standard": "IEC 60364 / PUIL 2011 (SNI 0225)",
+  "description": "Portable FuseRay SMK Lighting & Motor Control Circuit Bank — ready for Import JSON loadouts or future module expansion.",
+  "exercises": [
+    {
+      "id": "lighting-single",
+      "module": "lighting",
+      "level": 1,
+      "title": "Single-Pole Switch + Lamp & Grounded Socket",
+      "titleId": "Saklar Tunggal + Lampu & Stop Kontak",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sw1", "toPinId": "COM", "wireType": "L1" },
+        { "fromComponentId": "sw1", "fromPinId": "L1", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sock1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "sock1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" }
+      ]
+    },
+    {
+      "id": "lighting-series",
+      "module": "lighting",
+      "level": 2,
+      "title": "Dual-Gang Series Switch + 2 Lamps",
+      "titleId": "Saklar Seri (2 Gang) + 2 Lampu",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sw-ser", "toPinId": "COM", "wireType": "L1" },
+        { "fromComponentId": "sw-ser", "fromPinId": "L1", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "sw-ser", "fromPinId": "L2", "toComponentId": "lamp2", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "lamp1", "fromPinId": "N", "toComponentId": "lamp2", "toPinId": "N", "wireType": "N" }
+      ]
+    },
+    {
+      "id": "lighting-hotel",
+      "module": "lighting",
+      "level": 3,
+      "title": "Two-Way (Hotel) Staircase Switch",
+      "titleId": "Saklar Tukar (Hotel / Tangga)",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sw-h1", "toPinId": "COM", "wireType": "L1" },
+        { "fromComponentId": "sw-h1", "fromPinId": "T1", "toComponentId": "sw-h2", "toPinId": "T1", "wireType": "L1" },
+        { "fromComponentId": "sw-h1", "fromPinId": "T2", "toComponentId": "sw-h2", "toPinId": "T2", "wireType": "L1" },
+        { "fromComponentId": "sw-h2", "fromPinId": "COM", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" }
+      ]
+    },
+    {
+      "id": "lighting-intermediate",
+      "module": "lighting",
+      "level": 4,
+      "title": "3-Way Cross (Intermediate) Switch",
+      "titleId": "Saklar Silang (3 Titik Kendali)",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sw-h1", "toPinId": "COM", "wireType": "L1" },
+        { "fromComponentId": "sw-h1", "fromPinId": "T1", "toComponentId": "sw-cross", "toPinId": "A1", "wireType": "L1" },
+        { "fromComponentId": "sw-h1", "fromPinId": "T2", "toComponentId": "sw-cross", "toPinId": "A2", "wireType": "L1" },
+        { "fromComponentId": "sw-cross", "fromPinId": "B1", "toComponentId": "sw-h2", "toPinId": "T1", "wireType": "L1" },
+        { "fromComponentId": "sw-cross", "fromPinId": "B2", "toComponentId": "sw-h2", "toPinId": "T2", "wireType": "L1" },
+        { "fromComponentId": "sw-h2", "fromPinId": "COM", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" }
+      ]
+    },
+    {
+      "id": "lighting-dual-group",
+      "module": "lighting",
+      "level": 5,
+      "title": "Dual-Group MCB Panel (6A Lighting + 10A Socket)",
+      "titleId": "Panel 2 Grup MCB (6A Lampu + 10A Stop Kontak)",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "IN", "toComponentId": "mcb2", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sw1", "toPinId": "COM", "wireType": "L1" },
+        { "fromComponentId": "sw1", "fromPinId": "L1", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "mcb2", "fromPinId": "OUT", "toComponentId": "sock1", "toPinId": "L", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "sock1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" }
+      ]
+    },
+    {
+      "id": "motor-dol",
+      "module": "motor3p",
+      "level": 1,
+      "title": "3-Phase Motor DOL Starter",
+      "titleId": "Kontrol Motor 3-Phase (DOL Starter)",
+      "status": "playable",
+      "mcbClosed": true,
+      "wires": [
+        { "fromComponentId": "pln", "fromPinId": "L", "toComponentId": "mcb1", "toPinId": "IN", "wireType": "L1" },
+        { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "tor1", "toPinId": "95", "wireType": "L1" },
+        { "fromComponentId": "tor1", "fromPinId": "96", "toComponentId": "pb-stop", "toPinId": "1", "wireType": "L1" },
+        { "fromComponentId": "pb-stop", "fromPinId": "2", "toComponentId": "pb-start", "toPinId": "3", "wireType": "L1" },
+        { "fromComponentId": "pb-start", "fromPinId": "4", "toComponentId": "km1", "toPinId": "A1", "wireType": "L1" },
+        { "fromComponentId": "pb-stop", "fromPinId": "2", "toComponentId": "km1", "toPinId": "13", "wireType": "L1" },
+        { "fromComponentId": "km1", "fromPinId": "14", "toComponentId": "km1", "toPinId": "A1", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "km1", "toPinId": "A2", "wireType": "N" },
+        { "fromComponentId": "km1", "fromPinId": "14", "toComponentId": "motor1", "toPinId": "U1", "wireType": "L1" },
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "motor1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "motor1", "toPinId": "PE", "wireType": "PE" }
+      ]
+    }
+  ],
+  "roadmapTemplates": [
+    {
+      "id": "lighting-ldr-garden",
+      "title": "Automatic Garden Lamp with Photoswitch (LDR)",
+      "components": ["PLN", "MCB 6A", "Photoswitch (L-N-LOAD)", "Garden Lamp H1"]
+    },
+    {
+      "id": "lighting-pir-corridor",
+      "title": "Motion-Activated Corridor Lamp (PIR Sensor)",
+      "components": ["PLN", "MCB 6A", "PIR Sensor (L-N-OUT)", "LED Lamp H1"]
+    },
+    {
+      "id": "lighting-elcb-panel",
+      "title": "Residential Panel with RCCB / ELCB 30mA Earth Leakage Protection",
+      "components": ["PLN", "ELCB 30mA", "MCB 6A", "MCB 10A", "Lamp H1", "Socket X1"]
+    },
+    {
+      "id": "lighting-bell-pb",
+      "title": "Residential Doorbell Circuit (Momentary Push Button NO)",
+      "components": ["PLN", "MCB 6A", "Push Button Bell (NO)", "Electric Bell B1"]
+    }
+  ]
+}

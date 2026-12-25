@@ -69,9 +69,35 @@ export const EXERCISES: ExerciseMeta[] = [
     ready: true,
   },
   {
+    id: 'lighting-intermediate',
+    moduleId: 'lighting',
+    level: 4,
+    titleEn: '3-Way Cross (Intermediate) Switch',
+    titleId: 'Saklar Silang (3 Titik Kendali)',
+    summaryEn:
+      'Control one hallway lamp from three locations using two SPDT switches and a 4-pin intermediate cross switch.',
+    summaryId:
+      'Kontrol satu lampu lorong dari tiga titik memakai dua saklar tukar dan satu saklar silang 4-pin.',
+    standardRef: 'IEC 60364 / PUIL 2011 §536',
+    ready: true,
+  },
+  {
+    id: 'lighting-dual-group',
+    moduleId: 'lighting',
+    level: 5,
+    titleEn: 'Dual-Group Panel (6A Lighting + 10A Socket)',
+    titleId: 'Panel 2 Grup MCB (6A Lampu + 10A Stop Kontak)',
+    summaryEn:
+      'Separate lighting (MCB 6A) and power outlet (MCB 10A) circuits per PUIL residential panel standards.',
+    summaryId:
+      'Pisahkan grup penerangan (MCB 6A) dan grup stop kontak (MCB 10A) sesuai standar panel rumah PUIL.',
+    standardRef: 'IEC 60364 / PUIL 2011 §314',
+    ready: true,
+  },
+  {
     id: 'motor-dol',
     moduleId: 'motor3p',
-    level: 4,
+    level: 1,
     titleEn: '3-Phase Motor DOL Starter',
     titleId: 'Kontrol Motor 3-Phase (DOL Starter)',
     summaryEn:

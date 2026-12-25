@@ -490,8 +490,16 @@ function runLabCoachAgent(
       nextChallengeId = 'Mantap! Siap naik ke soal ujian SMK: Saklar Tukar (Hotel / Tangga).'
       nextExerciseId = 'lighting-hotel'
     } else if (input.exerciseId === 'lighting-hotel') {
-      nextChallengeEn = 'All Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
-      nextChallengeId = 'Semua latihan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
+      nextChallengeEn = 'Two-Way Hotel Switch passed! Ready for Level 4: 3-Way Cross (Intermediate) Switch.'
+      nextChallengeId = 'Saklar Tukar (Hotel) lulus! Lanjut ke Level 4: Saklar Silang (3 Titik Kendali).'
+      nextExerciseId = 'lighting-intermediate'
+    } else if (input.exerciseId === 'lighting-intermediate') {
+      nextChallengeEn = '3-Way Cross Switch mastered! Level up to Level 5: Dual-Group MCB Panel (6A + 10A).'
+      nextChallengeId = 'Saklar Silang 3 Titik lulus! Lanjut ke Level 5: Panel 2 Grup MCB (6A + 10A).'
+      nextExerciseId = 'lighting-dual-group'
+    } else if (input.exerciseId === 'lighting-dual-group') {
+      nextChallengeEn = 'All 5 Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
+      nextChallengeId = 'Semua 5 latihan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
       nextExerciseId = 'motor-dol'
     } else {
       nextChallengeEn = '3-Phase DOL Starter mastered! Test Thermal Overload F2 (TEST TRIP) or Stop PB to verify industrial safety.'
