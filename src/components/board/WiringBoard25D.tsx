@@ -68,6 +68,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     theme,
     activeExercise,
     selectedWireType,
+    wireColorOverrides,
+    paintMode,
     mcbClosed,
     torTripped,
     wires,
@@ -78,6 +80,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     handlePinClick,
     cancelPendingPin,
     removeWire,
+    recolorWire,
     toggleMcb,
     toggleTorTrip,
     toggleSwitch,
@@ -370,22 +373,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             if (!p1 || !p2) return null
 
             const d = buildWirePath(p1.x, p1.y, p2.x, p2.y, idx)
-            const color = WIRE_COLORS[wire.wireType]
+            const color =
+              wire.customColor ??
+              wireColorOverrides[wire.wireType] ??
+              WIRE_COLORS[wire.wireType]
             const isHovered = hoveredWireId === wire.id
             const isLiveCurrent = sim.activeWireIds.includes(wire.id)
+            const activePaintColor = wireColorOverrides[selectedWireType]
 
             return (
               <g
                 key={wire.id}
                 onClick={(e) => {
                   e.stopPropagation()
-                  removeWire(wire.id)
+                  if (paintMode) {
+                    recolorWire(wire.id, activePaintColor)
+                  } else {
+                    removeWire(wire.id)
+                  }
                 }}
                 onPointerEnter={() => setHoveredWireId(wire.id)}
                 onPointerLeave={() => setHoveredWireId(null)}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: paintMode ? 'copy' : 'pointer' }}
               >
-                <title>{t.clickWireRemove}</title>
+                <title>
+                  {paintMode
+                    ? locale === 'en'
+                      ? 'Click wire to repaint with selected color'
+                      : 'Klik kabel untuk mengganti warnanya'
+                    : t.clickWireRemove}
+                </title>
 
                 {/* 2.5D Wire drop shadow on backplate */}
                 <path
@@ -397,15 +414,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   strokeLinecap="round"
                 />
 
-                {/* Hover halo */}
+                {/* Hover halo (active paint color in Paint Mode, red in Delete Mode) */}
                 {isHovered && (
                   <path
                     d={d}
                     fill="none"
-                    stroke="#EF4444"
+                    stroke={paintMode ? activePaintColor : '#EF4444'}
                     strokeWidth={12}
                     strokeLinecap="round"
-                    strokeOpacity={0.35}
+                    strokeOpacity={0.45}
                   />
                 )}
 
@@ -418,17 +435,18 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   strokeLinecap="round"
                 />
 
-                {/* PE Green-Yellow authentic stripe */}
-                {wire.wireType === 'PE' && (
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke="#FACC15"
-                    strokeWidth={6}
-                    strokeDasharray="10 10"
-                    strokeLinecap="butt"
-                  />
-                )}
+                {/* PE Green-Yellow authentic stripe (when using default green PE) */}
+                {wire.wireType === 'PE' &&
+                  (!wire.customColor || wire.customColor === '#84CC16') && (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="#FACC15"
+                      strokeWidth={6}
+                      strokeDasharray="10 10"
+                      strokeLinecap="butt"
+                    />
+                  )}
 
                 {/* Live animated electrical current pulse */}
                 {isLiveCurrent && (
@@ -479,7 +497,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 cursorPos.y,
               )}
               fill="none"
-              stroke={WIRE_COLORS[selectedWireType]}
+              stroke={wireColorOverrides[selectedWireType]}
               strokeWidth={4.5}
               strokeDasharray="8 6"
               strokeLinecap="round"
