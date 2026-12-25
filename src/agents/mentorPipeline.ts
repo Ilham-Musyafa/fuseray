@@ -1,0 +1,496 @@
+import type {
+  BoardComponentDef,
+  ExerciseId,
+  Locale,
+  SimulationResult,
+  WireConnection,
+} from '../types/circuit'
+
+export type RiskLevel = 'SAFE' | 'WARNING' | 'CRITICAL'
+
+export interface RepairStep {
+  id: string
+  actionEn: string
+  actionId: string
+  focusPins: string[]
+}
+
+export interface InspectorReport {
+  riskLevel: RiskLevel
+  complianceScore: number
+  summaryEn: string
+  summaryId: string
+  floatingComponentIds: string[]
+}
+
+export interface TroubleshooterReport {
+  provider: 'adaption-api' | 'adaption-deterministic-fallback'
+  rootCauseEn: string
+  rootCauseId: string
+  steps: RepairStep[]
+}
+
+export interface CoachReport {
+  tipEn: string
+  tipId: string
+  nextChallengeEn: string
+  nextChallengeId: string
+  nextExerciseId?: ExerciseId
+}
+
+export interface AgentTraceStep {
+  step: number
+  agentName: string
+  role: string
+  provider: string
+  durationMs: number
+  status: 'ok' | 'warn' | 'alert'
+  inputSummary: string
+  outputSummary: string
+}
+
+export interface MentorPipelineResult {
+  timestamp: string
+  totalDurationMs: number
+  inspector: InspectorReport
+  troubleshooter: TroubleshooterReport
+  coach: CoachReport
+  trace: AgentTraceStep[]
+}
+
+export interface MentorPipelineInput {
+  exerciseId: ExerciseId
+  locale: Locale
+  components: BoardComponentDef[]
+  wires: WireConnection[]
+  mcbClosed: boolean
+  sim: SimulationResult
+  selectedComponentId: string | null
+  useLiveAdaption?: boolean
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+/**
+ * Agent 1: Safety & Netlist Inspector
+ * Evaluates compliance score, risk level, and floating/unwired components from netlist + solver.
+ */
+function runInspectorAgent(input: MentorPipelineInput): {
+  report: InspectorReport
+  trace: AgentTraceStep
+} {
+  const t0 = nowMs()
+  const { components, wires, sim } = input
+
+  const connectedCompIds = new Set<string>()
+  for (const w of wires) {
+    connectedCompIds.add(w.fromComponentId)
+    connectedCompIds.add(w.toComponentId)
+  }
+
+  const floatingComponentIds = components
+    .filter((c) => !connectedCompIds.has(c.id))
+    .map((c) => c.id)
+
+  const errorCount = sim.violations.filter((v) => v.severity === 'error').length
+  const warnCount = sim.violations.filter((v) => v.severity === 'warning').length
+
+  let complianceScore = 100
+  if (wires.length === 0) {
+    complianceScore = 0
+  } else {
+    complianceScore -= errorCount * 45
+    complianceScore -= warnCount * 15
+    complianceScore -= floatingComponentIds.length * 10
+    if (sim.energizedLampIds.length === 0 && input.mcbClosed) {
+      complianceScore -= 15
+    }
+    complianceScore = Math.max(0, Math.min(100, complianceScore))
+  }
+
+  const riskLevel: RiskLevel =
+    sim.shortCircuit || errorCount > 0
+      ? 'CRITICAL'
+      : warnCount > 0 || floatingComponentIds.length > 0
+        ? 'WARNING'
+        : 'SAFE'
+
+  const summaryEn =
+    wires.length === 0
+      ? 'Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch COM → Lamp L, or load a preset.'
+      : sim.shortCircuit
+        ? `CRITICAL: Direct short circuit detected. MCB C10 tripped to isolate the fault.`
+        : errorCount > 0
+          ? `CRITICAL: ${errorCount} IEC 60364 / PUIL safety violation(s) found in netlist.`
+          : warnCount > 0
+            ? `WARNING: Circuit functions with ${warnCount} PUIL advisory warning(s).`
+            : sim.isSafePass
+              ? `SAFE: 100% IEC 60364 / PUIL compliant (${sim.loadWatts}W · ${sim.loadAmps}A).`
+              : 'Circuit wired without faults. Close MCB and toggle switch to test load.'
+
+  const summaryId =
+    wires.length === 0
+      ? 'Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar COM → Lampu L, atau klik preset.'
+      : sim.shortCircuit
+        ? 'KRITIS: Korsleting langsung terdeteksi. MCB C10 otomatis TRIP untuk memutus bahaya.'
+        : errorCount > 0
+          ? `KRITIS: Ditemukan ${errorCount} pelanggaran keselamatan PUIL / IEC 60364 pada netlist.`
+          : warnCount > 0
+            ? `PERINGATAN: Rangkaian menyala dengan ${warnCount} catatan standar PUIL.`
+            : sim.isSafePass
+              ? `AMAN: 100% lulus standar PUIL / IEC 60364 (${sim.loadWatts}W · ${sim.loadAmps}A).`
+              : 'Tidak ada korsleting. Naikkan MCB dan tekan saklar untuk menguji nyala lampu.'
+
+  const durationMs = Math.max(1, Math.round(nowMs() - t0))
+
+  return {
+    report: {
+      riskLevel,
+      complianceScore,
+      summaryEn,
+      summaryId,
+      floatingComponentIds,
+    },
+    trace: {
+      step: 1,
+      agentName: 'Safety & Netlist Inspector',
+      role: 'IEC/PUIL Validator',
+      provider: 'fuseray-netlist-inspector',
+      durationMs,
+      status:
+        riskLevel === 'CRITICAL'
+          ? 'alert'
+          : riskLevel === 'WARNING'
+            ? 'warn'
+            : 'ok',
+      inputSummary: `${wires.length} wires, MCB ${input.mcbClosed ? 'ON' : 'OFF'}`,
+      outputSummary: `risk=${riskLevel}, score=${complianceScore}/100, violations=${sim.violations.length}`,
+    },
+  }
+}
+
+/**
+ * Deterministic pin-by-pin troubleshooting plan used directly or as fallback when Adaption API is offline.
+ */
+function buildFallbackTroubleshooter(
+  input: MentorPipelineInput,
+): TroubleshooterReport {
+  const { sim, wires } = input
+  const steps: RepairStep[] = []
+
+  if (wires.length === 0) {
+    return {
+      provider: 'adaption-deterministic-fallback',
+      rootCauseEn: 'No conductors are connected yet on the training panel.',
+      rootCauseId: 'Belum ada kabel yang terpasang di papan praktikum.',
+      steps: [
+        {
+          id: 'step-supply-mcb',
+          actionEn: 'Connect PLN L1 → MCB 1·IN using Brown (L1) wire.',
+          actionId: 'Sambungkan PLN L1 → MCB 1·IN memakai kabel Cokelat (L1).',
+          focusPins: ['pln:L', 'mcb1:IN'],
+        },
+        {
+          id: 'step-mcb-sw',
+          actionEn: 'Connect MCB 2·OUT → Switch COM using Brown (L1) wire.',
+          actionId: 'Sambungkan MCB 2·OUT → Saklar COM memakai kabel Cokelat (L1).',
+          focusPins: ['mcb1:OUT', 'sw1:COM'],
+        },
+        {
+          id: 'step-sw-lamp',
+          actionEn: 'Connect Switch OUT → Lamp L (Brown) and PLN N → Lamp N (Blue).',
+          actionId: 'Sambungkan Saklar OUT → Lampu L (Cokelat) dan PLN N → Lampu N (Biru).',
+          focusPins: ['sw1:L1', 'lamp1:L', 'pln:N', 'lamp1:N'],
+        },
+      ],
+    }
+  }
+
+  if (sim.shortCircuit) {
+    steps.push(
+      {
+        id: 'fix-short-1',
+        actionEn:
+          'Turn Main MCB OFF first, then click the Brown wire bridging MCB OUT / Switch directly to PLN N to remove it.',
+        actionId:
+          'Matikan MCB utama dulu, lalu klik kabel yang menghubungkan Fase (MCB OUT / Saklar) langsung ke PLN N untuk melepasnya.',
+        focusPins: ['mcb1:OUT', 'pln:N'],
+      },
+      {
+        id: 'fix-short-2',
+        actionEn:
+          'Ensure Phase (L1) always passes through a load (Lamp H1 or Socket X1) before returning to Neutral (N).',
+        actionId:
+          'Pastikan jalur Fase (L1) selalu melewati beban (Lampu H1 / Stop Kontak X1) sebelum kembali ke Netral (N).',
+        focusPins: ['lamp1:L', 'lamp1:N'],
+      },
+    )
+    return {
+      provider: 'adaption-deterministic-fallback',
+      rootCauseEn:
+        'A zero-resistance path directly connects Live Phase (230V) to Neutral/Earth, causing massive fault current and instant MCB C10 trip.',
+      rootCauseId:
+        'Terdapat kabel tanpa beban yang menyambungkan Fase (230V) langsung ke Netral/PE sehingga arus hubung singkat melonjak dan MCB C10 langsung trip.',
+      steps,
+    }
+  }
+
+  const hasNeutralSwitch = sim.violations.some(
+    (v) => v.code === 'NEUTRAL_SWITCH_VIOLATION',
+  )
+  const hasMissingPe = sim.violations.some((v) => v.code === 'MISSING_EARTH_PE')
+  const hasMcbBypass = sim.violations.some((v) => v.code === 'MCB_BYPASS')
+
+  if (hasMcbBypass) {
+    steps.push({
+      id: 'fix-bypass',
+      actionEn:
+        'Disconnect the direct wire from PLN L1 to downstream pins. Route PLN L1 → MCB 1·IN first.',
+      actionId:
+        'Lepas kabel langsung dari PLN L1 ke saklar/beban. Wajib lewatkan PLN L1 → MCB 1·IN dulu.',
+      focusPins: ['pln:L', 'mcb1:IN'],
+    })
+  }
+
+  if (hasNeutralSwitch) {
+    steps.push(
+      {
+        id: 'fix-neutral-1',
+        actionEn:
+          'Remove the Blue Neutral wires attached to Switch COM/OUT and the direct Phase wire from MCB OUT to Lamp L.',
+        actionId:
+          'Lepas kabel Netral (Biru) dari saklar dan lepas kabel Fase langsung dari MCB OUT ke Lampu L.',
+        focusPins: ['sw1:COM', 'lamp1:L'],
+      },
+      {
+        id: 'fix-neutral-2',
+        actionEn:
+          'Route Phase (Brown) through the switch: MCB 2·OUT → Switch COM → Switch OUT → Lamp L.',
+        actionId:
+          'Lewatkan Fase (Cokelat) ke saklar: MCB 2·OUT → Saklar COM → Saklar OUT → Lampu L.',
+        focusPins: ['mcb1:OUT', 'sw1:COM', 'sw1:L1', 'lamp1:L'],
+      },
+      {
+        id: 'fix-neutral-3',
+        actionEn:
+          'Wire Neutral (Blue) directly from PLN N → Lamp N so the socket is completely dead when the switch is OFF.',
+        actionId:
+          'Sambung Netral (Biru) langsung dari PLN N → Lampu N agar fiting aman (0V) saat saklar OFF.',
+        focusPins: ['pln:N', 'lamp1:N'],
+      },
+    )
+  }
+
+  if (hasMissingPe) {
+    steps.push({
+      id: 'fix-pe',
+      actionEn:
+        'Select Green-Yellow (PE) conductor and connect PLN PE → Wall Socket X1 PE.',
+      actionId:
+        'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE → Stop Kontak X1 PE.',
+      focusPins: ['pln:PE', 'sock1:PE'],
+    })
+  }
+
+  if (steps.length > 0) {
+    return {
+      provider: 'adaption-deterministic-fallback',
+      rootCauseEn: hasNeutralSwitch
+        ? 'The switch interrupts Neutral instead of Phase, leaving 230V live at the lamp socket even when switched OFF.'
+        : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
+      rootCauseId: hasNeutralSwitch
+        ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan 230V meski saklar dimatikan.'
+        : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
+      steps,
+    }
+  }
+
+  if (sim.isSafePass) {
+    return {
+      provider: 'adaption-deterministic-fallback',
+      rootCauseEn:
+        'No electrical faults detected. Current flows safely through MCB C10, the Phase-interrupted switch, and the energized load.',
+      rootCauseId:
+        'Tidak ada kesalahan wiring. Arus mengalir aman melalui MCB C10, saklar di jalur Fase, dan beban menyala sesuai standar PUIL.',
+      steps: [
+        {
+          id: 'verify-toggle',
+          actionEn:
+            'Click the Switch S1 rocker on the 2.5D board to verify the lamp turns OFF cleanly while socket X1 stays live.',
+          actionId:
+            'Klik tombol saklar S1 di papan 2.5D untuk membuktikan lampu padam sempurna sementara stop kontak X1 tetap aktif.',
+          focusPins: ['sw1:COM', 'lamp1:L'],
+        },
+      ],
+    }
+  }
+
+  return {
+    provider: 'adaption-deterministic-fallback',
+    rootCauseEn:
+      'No short circuit detected, but the lamp is currently unenergized (MCB OFF, switch OFF, or incomplete loop).',
+    rootCauseId:
+      'Tidak ada korsleting, namun lampu belum menyala (MCB OFF, saklar OFF, atau jalur Fase/Netral belum lengkap).',
+    steps: [
+      {
+        id: 'check-power',
+        actionEn: 'Close Main MCB 10A and toggle Switch S1 ON to test the circuit.',
+        actionId: 'Nyalakan MCB Utama 10A dan tekan Saklar S1 ke posisi ON untuk menguji.',
+        focusPins: ['mcb1:OUT', 'sw1:COM'],
+      },
+    ],
+  }
+}
+
+/**
+ * Agent 2: Fault Troubleshooter (Adaption API Layer + Seamless Deterministic Fallback)
+ */
+async function runTroubleshooterAgent(
+  input: MentorPipelineInput,
+  inspector: InspectorReport,
+): Promise<{ report: TroubleshooterReport; trace: AgentTraceStep }> {
+  const t0 = nowMs()
+  const fallback = buildFallbackTroubleshooter(input)
+
+  let report = fallback
+  if (input.useLiveAdaption && typeof fetch === 'function') {
+    try {
+      const response = await fetch('/api/adaption-troubleshoot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          exerciseId: input.exerciseId,
+          locale: input.locale,
+          riskLevel: inspector.riskLevel,
+          complianceScore: inspector.complianceScore,
+          violations: input.sim.violations.map((v) => v.code),
+          wires: input.wires.map((w) => ({
+            from: `${w.fromComponentId}:${w.fromPinId}`,
+            to: `${w.toComponentId}:${w.toPinId}`,
+            type: w.wireType,
+          })),
+        }),
+      })
+      if (response.ok) {
+        const data = (await response.json()) as Partial<TroubleshooterReport>
+        if (data.rootCauseEn && data.rootCauseId) {
+          report = {
+            provider: 'adaption-api',
+            rootCauseEn: data.rootCauseEn,
+            rootCauseId: data.rootCauseId,
+            steps:
+              Array.isArray(data.steps) && data.steps.length > 0
+                ? data.steps
+                : fallback.steps,
+          }
+        }
+      }
+    } catch {
+      // Offline PWA or local dev without serverless Adaption endpoint falls back seamlessly
+    }
+  }
+
+  const durationMs = Math.max(1, Math.round(nowMs() - t0))
+
+  return {
+    report,
+    trace: {
+      step: 2,
+      agentName: 'Fault Troubleshooter',
+      role: 'Root-Cause & Pin Repair',
+      provider: report.provider,
+      durationMs,
+      status: input.sim.violations.length > 0 ? 'alert' : 'ok',
+      inputSummary: `Inspector(${inspector.riskLevel}, ${inspector.complianceScore}/100)`,
+      outputSummary: `${report.steps.length} pin-repair step(s) generated`,
+    },
+  }
+}
+
+/**
+ * Agent 3: Lab Coach
+ * Contextualizes clicked hardware component and recommends the next vocational step.
+ */
+function runLabCoachAgent(
+  input: MentorPipelineInput,
+  inspector: InspectorReport,
+): { report: CoachReport; trace: AgentTraceStep } {
+  const t0 = nowMs()
+  const selected = input.components.find(
+    (c) => c.id === input.selectedComponentId,
+  )
+
+  const tipEn = selected
+    ? `${selected.tag} (${selected.labelEn}): ${selected.coachEn}`
+    : 'Click any 2.5D component body (PLN, MCB, Switch, Lamp, or Socket) to inspect its terminal roles and IEC/PUIL rules.'
+
+  const tipId = selected
+    ? `${selected.tag} (${selected.labelId}): ${selected.coachId}`
+    : 'Klik bodi komponen 2.5D mana saja (PLN, MCB, Saklar, Lampu, atau Stop Kontak) untuk mempelajari fungsi terminal dan aturan PUIL-nya.'
+
+  let nextChallengeEn = 'Try "Load Short-Circuit Fault" to observe instant MCB C10 protection.'
+  let nextChallengeId = 'Coba "Muat Contoh Korsleting" untuk melihat proteksi MCB C10 bekerja otomatis.'
+  let nextExerciseId: ExerciseId | undefined
+
+  if (inspector.riskLevel === 'SAFE' && input.sim.isSafePass) {
+    if (input.exerciseId === 'lighting-single') {
+      nextChallengeEn = 'Mastered Single-Pole! Level up to Dual-Gang Series Switch + 2 Lamps.'
+      nextChallengeId = 'Saklar Tunggal lulus! Lanjut ke tantangan Saklar Seri (2 Gang) + 2 Lampu.'
+      nextExerciseId = 'lighting-series'
+    } else if (input.exerciseId === 'lighting-series') {
+      nextChallengeEn = 'Great work! Ready for the SMK exam classic: Two-Way (Hotel) Switch.'
+      nextChallengeId = 'Mantap! Siap naik ke soal ujian SMK: Saklar Tukar (Hotel / Tangga).'
+      nextExerciseId = 'lighting-hotel'
+    } else {
+      nextChallengeEn = 'All Module 1 lighting circuits mastered! Next up: 3-Phase Motor DOL Starter.'
+      nextChallengeId = 'Semua latihan Modul 1 dikuasai! Berikutnya: Kontrol Motor 3-Phase DOL.'
+    }
+  } else if (inspector.riskLevel === 'CRITICAL') {
+    nextChallengeEn = 'Follow the Fault Fix pin steps above until Compliance Score reaches 100/100.'
+    nextChallengeId = 'Ikuti langkah perbaikan pin di tab Perbaikan sampai skor PUIL mencapai 100/100.'
+  }
+
+  const durationMs = Math.max(1, Math.round(nowMs() - t0))
+
+  return {
+    report: {
+      tipEn,
+      tipId,
+      nextChallengeEn,
+      nextChallengeId,
+      nextExerciseId,
+    },
+    trace: {
+      step: 3,
+      agentName: 'Lab Coach',
+      role: 'Vocational Pedagogy',
+      provider: 'fuseray-coach-agent',
+      durationMs,
+      status: 'ok',
+      inputSummary: `selected=${selected?.tag ?? 'none'}, score=${inspector.complianceScore}`,
+      outputSummary: nextExerciseId
+        ? `recommends -> ${nextExerciseId}`
+        : 'active component & safety coaching',
+    },
+  }
+}
+
+export async function runMentorPipeline(
+  input: MentorPipelineInput,
+): Promise<MentorPipelineResult> {
+  const start = nowMs()
+  const stage1 = runInspectorAgent(input)
+  const stage2 = await runTroubleshooterAgent(input, stage1.report)
+  const stage3 = runLabCoachAgent(input, stage1.report)
+
+  return {
+    timestamp: new Date().toISOString(),
+    totalDurationMs: Math.max(1, Math.round(nowMs() - start)),
+    inspector: stage1.report,
+    troubleshooter: stage2.report,
+    coach: stage3.report,
+    trace: [stage1.trace, stage2.trace, stage3.trace],
+  }
+}
