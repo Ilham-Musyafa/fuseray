@@ -6,6 +6,9 @@ interface Component25DProps {
   theme: ThemeMode
   mcbClosed: boolean
   mcbTripped?: boolean
+  torTripped?: boolean
+  contactorLatched?: boolean
+  motorRunning?: boolean
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
@@ -15,6 +18,7 @@ interface Component25DProps {
   faultPins?: string[]
   onPinClick: (componentId: string, pinId: string) => void
   onToggleMcb: () => void
+  onToggleTorTrip?: () => void
   onToggleSwitch: (switchKey: string) => void
   onSelectComponent: (componentId: string) => void
 }
@@ -34,6 +38,9 @@ export function Component25D({
   theme,
   mcbClosed,
   mcbTripped = false,
+  torTripped = false,
+  contactorLatched = false,
+  motorRunning = false,
   switchStates,
   pendingPin,
   isSelected,
@@ -43,6 +50,7 @@ export function Component25D({
   faultPins = [],
   onPinClick,
   onToggleMcb,
+  onToggleTorTrip,
   onToggleSwitch,
   onSelectComponent,
 }: Component25DProps) {
@@ -529,6 +537,347 @@ export function Component25D({
                   ? `${tag} · 230V PE✓`
                   : `${tag} · NO PE!`
                 : `${tag} · 16A`}
+            </text>
+          </>
+        )}
+
+        {kind === 'tor' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={10}
+              fill="url(#supplyBody)"
+              stroke={torTripped ? '#EF4444' : isSelected ? '#FACC15' : '#475569'}
+              strokeWidth={torTripped || isSelected ? 2.2 : 1.3}
+            />
+            <text
+              x={width / 2}
+              y={24}
+              textAnchor="middle"
+              fill="#F8FAFC"
+              fontFamily="Google Sans, system-ui, sans-serif"
+              fontSize={11.5}
+              fontWeight={700}
+            >
+              {tag}
+            </text>
+            {/* Thermal amp dial */}
+            <circle cx={34} cy={56} r={14} fill="#0F172A" stroke="#64748B" strokeWidth={1.4} />
+            <line x1={34} y1={56} x2={42} y2={48} stroke="#F59E0B" strokeWidth={2} strokeLinecap="round" />
+            <text
+              x={80}
+              y={53}
+              textAnchor="middle"
+              fill="#94A3B8"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={600}
+            >
+              2.5–4A
+            </text>
+            <text
+              x={80}
+              y={66}
+              textAnchor="middle"
+              fill={torTripped ? '#FCA5A5' : '#86EFAC'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              {torTripped ? 'OPEN' : '95–96 NC'}
+            </text>
+            {/* Interactive TEST TRIP / RESET button */}
+            <g
+              id="btn-tor-trip"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleTorTrip?.()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={16}
+                y={82}
+                width={width - 32}
+                height={28}
+                rx={6}
+                fill={torTripped ? '#16A34A' : '#DC2626'}
+                stroke={torTripped ? '#86EFAC' : '#FCA5A5'}
+                strokeWidth={1.2}
+                className={torTripped ? 'trip-flash' : undefined}
+              />
+              <text
+                x={width / 2}
+                y={100}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {torTripped ? '↺ RESET TOR' : '⚡ TEST TRIP'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'contactor' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={10}
+              fill="url(#breakerBody)"
+              stroke={contactorLatched ? '#16A34A' : isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={contactorLatched || isSelected ? 2.2 : 1.3}
+            />
+            <rect x={12} y={10} width={width - 24} height={24} rx={5} fill="#0F172A" />
+            <text
+              x={width / 2}
+              y={26}
+              textAnchor="middle"
+              fill="#F8FAFC"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={11}
+              fontWeight={700}
+            >
+              {tag} · 230V COIL
+            </text>
+            {/* Mechanical Armature Pull-In Window */}
+            <rect
+              x={22}
+              y={44}
+              width={width - 44}
+              height={40}
+              rx={6}
+              fill={contactorLatched ? '#DCFCE7' : '#CBD5E1'}
+              stroke={contactorLatched ? '#16A34A' : '#64748B'}
+              strokeWidth={1.4}
+            />
+            <rect
+              x={32}
+              y={contactorLatched ? 52 : 56}
+              width={width - 64}
+              height={22}
+              rx={4}
+              fill={contactorLatched ? '#16A34A' : '#475569'}
+            />
+            <text
+              x={width / 2}
+              y={contactorLatched ? 67 : 71}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9}
+              fontWeight={700}
+            >
+              {contactorLatched ? '● LATCHED' : '○ OPEN'}
+            </text>
+            <text
+              x={width / 2}
+              y={104}
+              textAnchor="middle"
+              fill="#475569"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              13–14 NO · A1–A2
+            </text>
+          </>
+        )}
+
+        {kind === 'pb-stop' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            <g
+              id="btn-pb-stop"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSwitch(id)
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+              <circle
+                cx={width / 2}
+                cy={78}
+                r={22}
+                fill={switchStates[id] ? '#991B1B' : '#DC2626'}
+                stroke="#FCA5A5"
+                strokeWidth={1.6}
+              />
+              <text
+                x={width / 2}
+                y={82}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={10}
+                fontWeight={700}
+              >
+                STOP
+              </text>
+              <text
+                x={width / 2}
+                y={124}
+                textAnchor="middle"
+                fill="#334155"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9}
+                fontWeight={700}
+              >
+                {switchStates[id] ? 'NC · PRESSED' : 'S0 · NC'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'pb-start' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            <g
+              id="btn-pb-start"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSwitch(id)
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+              <circle
+                cx={width / 2}
+                cy={78}
+                r={22}
+                fill={switchStates[id] ? '#15803D' : '#16A34A'}
+                stroke="#86EFAC"
+                strokeWidth={1.6}
+              />
+              <text
+                x={width / 2}
+                y={82}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={10}
+                fontWeight={700}
+              >
+                START
+              </text>
+              <text
+                x={width / 2}
+                y={124}
+                textAnchor="middle"
+                fill="#334155"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9}
+                fontWeight={700}
+              >
+                {switchStates[id] ? 'NO · CLOSED' : 'S1 · NO'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'motor3p' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#fixtureBody)"
+              stroke={motorRunning ? '#22C55E' : torTripped ? '#EF4444' : isSelected ? '#FACC15' : '#3B475C'}
+              strokeWidth={motorRunning || torTripped || isSelected ? 2.2 : 1.3}
+            />
+            {/* Cooling fins on motor housing */}
+            <line x1={14} y1={58} x2={42} y2={58} stroke="#475569" strokeWidth={2} />
+            <line x1={14} y1={72} x2={42} y2={72} stroke="#475569" strokeWidth={2} />
+            <line x1={14} y1={86} x2={42} y2={86} stroke="#475569" strokeWidth={2} />
+            <line x1={14} y1={100} x2={42} y2={100} stroke="#475569" strokeWidth={2} />
+
+            {/* Spinning 2.5D Motor Fan Rotor */}
+            <circle
+              cx={width / 2}
+              cy={84}
+              r={34}
+              fill="#0F172A"
+              stroke={motorRunning ? '#22C55E' : '#475569'}
+              strokeWidth={2.2}
+            />
+            <g transform={`translate(${width / 2}, 84)`}>
+              <g className={motorRunning ? 'motor-rotor-spin' : undefined}>
+                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
+                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
+                <circle r={8} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
+              </g>
+            </g>
+
+            {/* Pilot Indicator Lamps: RUN (Green) & TRIP (Red) */}
+            <circle
+              cx={width - 22}
+              cy={64}
+              r={6}
+              fill={motorRunning ? '#22C55E' : '#1E293B'}
+              stroke="#64748B"
+              strokeWidth={1.2}
+            />
+            <text
+              x={width - 22}
+              y={79}
+              textAnchor="middle"
+              fill={motorRunning ? '#86EFAC' : '#64748B'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.5}
+              fontWeight={700}
+            >
+              RUN
+            </text>
+            <circle
+              cx={width - 22}
+              cy={96}
+              r={6}
+              fill={torTripped ? '#EF4444' : '#1E293B'}
+              stroke="#64748B"
+              strokeWidth={1.2}
+              className={torTripped ? 'trip-flash' : undefined}
+            />
+            <text
+              x={width - 22}
+              y={111}
+              textAnchor="middle"
+              fill={torTripped ? '#FCA5A5' : '#64748B'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.5}
+              fontWeight={700}
+            >
+              TRIP
+            </text>
+
+            <text
+              x={width / 2}
+              y={138}
+              textAnchor="middle"
+              fill={motorRunning ? '#86EFAC' : '#CBD5E1'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={700}
+            >
+              {motorRunning ? 'M1 · 1500 RPM' : torTripped ? 'M1 · TOR TRIP!' : 'M1 · 1.5kW 3Φ'}
             </text>
           </>
         )}

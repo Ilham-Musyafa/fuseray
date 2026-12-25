@@ -87,4 +87,62 @@ describe('FuseRay deterministic circuitSolver', () => {
     })
     expect(bothT2.energizedLampIds).toEqual(['lamp1'])
   })
+
+  it('latches contactor KM1 and spins 3-phase motor on Module 2 DOL correct preset', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const wires = toWires(dolLayout.presets.correct)
+    const res = solveCircuit(
+      dolLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+      false,
+    )
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.contactorLatched).toBe(true)
+    expect(res.motorRunning).toBe(true)
+    expect(res.torTripped).toBe(false)
+    expect(res.violations).toHaveLength(0)
+    expect(res.isSafePass).toBe(true)
+    expect(res.loadWatts).toBe(1500)
+    expect(res.loadAmps).toBe(3.8)
+  })
+
+  it('flags MISSING_SELF_HOLDING when KM1 13-14 auxiliary latch is omitted', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const wires = toWires(dolLayout.presets['neutral-switch'])
+    const res = solveCircuit(
+      dolLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+      false,
+    )
+
+    expect(res.shortCircuit).toBe(false)
+    expect(
+      res.violations.some((v) => v.code === 'MISSING_SELF_HOLDING'),
+    ).toBe(true)
+    expect(res.isSafePass).toBe(false)
+  })
+
+  it('cuts contactor KM1 and stops 3-phase motor when TOR 95-96 trips', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const wires = toWires(dolLayout.presets.correct)
+    const res = solveCircuit(
+      dolLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+      true,
+    )
+
+    expect(res.torTripped).toBe(true)
+    expect(res.contactorLatched).toBe(false)
+    expect(res.motorRunning).toBe(false)
+    expect(res.violations.some((v) => v.code === 'TOR_TRIPPED')).toBe(true)
+    expect(res.isSafePass).toBe(false)
+  })
 })
+

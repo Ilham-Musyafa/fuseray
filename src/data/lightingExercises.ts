@@ -41,10 +41,7 @@ const MCB_1P: BoardComponentDef = {
     'MCB 1-Phase C10 sebagai pengaman arus lebih & korsleting. Wajib dipasang di jalur Fase (L1): masuk pin IN (1), keluar pin OUT (2).',
 }
 
-export const LIGHTING_LAYOUTS: Record<
-  Exclude<ExerciseId, 'motor-dol'>,
-  ExerciseLayout
-> = {
+export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
   'lighting-single': {
     exerciseId: 'lighting-single',
     components: [
@@ -313,6 +310,144 @@ export const LIGHTING_LAYOUTS: Record<
         { fromComponentId: 'sw-h1', fromPinId: 'T1', toComponentId: 'sw-h2', toPinId: 'T1', wireType: 'N' },
         { fromComponentId: 'sw-h1', fromPinId: 'T2', toComponentId: 'sw-h2', toPinId: 'T2', wireType: 'N' },
         { fromComponentId: 'sw-h2', fromPinId: 'COM', toComponentId: 'lamp1', toPinId: 'N', wireType: 'N' },
+      ],
+    },
+  },
+
+  'motor-dol': {
+    exerciseId: 'motor-dol',
+    components: [
+      SUPPLY_BLOCK,
+      MCB_1P,
+      {
+        id: 'tor1',
+        kind: 'tor',
+        tag: 'F2 · TOR',
+        labelEn: 'Thermal Overload (95–96)',
+        labelId: 'Thermal Overload Relay (95–96)',
+        x: 468,
+        y: 72,
+        width: 118,
+        height: 158,
+        pins: [
+          { id: '95', label: '95 NC', dx: 34, dy: 142, role: 'phase' },
+          { id: '96', label: '96 NC', dx: 84, dy: 142, role: 'switched' },
+        ],
+        coachEn:
+          'Thermal Overload Relay (NC 95–96). Opens the control circuit automatically if motor current exceeds rated thermal limit. Click TEST TRIP to simulate overload.',
+        coachId:
+          'Thermal Overload Relay (kontak NC 95–96). Memutus rangkaian kontrol otomatis saat motor beban lebih. Klik TEST TRIP untuk simulasi trip.',
+      },
+      {
+        id: 'km1',
+        kind: 'contactor',
+        tag: 'KM1',
+        labelEn: 'Magnetic Contactor',
+        labelId: 'Kontaktor Magnet (KM1)',
+        x: 646,
+        y: 72,
+        width: 138,
+        height: 158,
+        pins: [
+          { id: '13', label: '13 NO', dx: 26, dy: 142, role: 'common' },
+          { id: '14', label: '14 NO', dx: 60, dy: 142, role: 'switched' },
+          { id: 'A1', label: 'A1', dx: 94, dy: 142, role: 'phase' },
+          { id: 'A2', label: 'A2', dx: 120, dy: 142, role: 'neutral' },
+        ],
+        coachEn:
+          'Magnetic Contactor KM1. Coil A1–A2 pulls in main contacts; auxiliary NO 13–14 wired in parallel with Start PB provides self-holding (latching).',
+        coachId:
+          'Kontaktor Magnet KM1. Koil A1–A2 menarik kontak utama; kontak bantu NO 13–14 yang diparalel dengan PB Start berfungsi sebagai pengunci (self-holding).',
+      },
+      {
+        id: 'pb-stop',
+        kind: 'pb-stop',
+        tag: 'S0 · STOP',
+        labelEn: 'Push Button Stop (NC)',
+        labelId: 'Tombol Stop (NC)',
+        x: 112,
+        y: 332,
+        width: 124,
+        height: 136,
+        pins: [
+          { id: '1', label: '1 NC', dx: 36, dy: 18, role: 'phase' },
+          { id: '2', label: '2 NC', dx: 88, dy: 18, role: 'switched' },
+        ],
+        coachEn:
+          'Normally Closed (NC 1–2) Red Stop button. Wired in series after TOR 96 so pressing STOP breaks coil latching immediately.',
+        coachId:
+          'Tombol Stop merah Normally Closed (NC 1–2). Dipasang seri setelah TOR 96 untuk memutus pengunci kontaktor kapan saja.',
+      },
+      {
+        id: 'pb-start',
+        kind: 'pb-start',
+        tag: 'S1 · START',
+        labelEn: 'Push Button Start (NO)',
+        labelId: 'Tombol Start (NO)',
+        x: 310,
+        y: 332,
+        width: 124,
+        height: 136,
+        pins: [
+          { id: '3', label: '3 NO', dx: 36, dy: 18, role: 'common' },
+          { id: '4', label: '4 NO', dx: 88, dy: 18, role: 'switched' },
+        ],
+        coachEn:
+          'Normally Open (NO 3–4) Green Start button. Energizes KM1 coil A1; must be paralleled with KM1 13–14 so the motor stays running.',
+        coachId:
+          'Tombol Start hijau Normally Open (NO 3–4). Mengalirkan fase ke koil A1 KM1; wajib diparalel dengan kontak bantu 13–14 agar motor tetap menyala.',
+      },
+      {
+        id: 'motor1',
+        kind: 'motor3p',
+        tag: 'M1 · 3Φ',
+        labelEn: '3-Phase Induction Motor',
+        labelId: 'Motor Induksi 3-Phase',
+        x: 682,
+        y: 320,
+        width: 168,
+        height: 152,
+        pins: [
+          { id: 'U1', label: 'U1', dx: 36, dy: 18, role: 'switched' },
+          { id: 'N', label: 'N', dx: 84, dy: 18, role: 'neutral' },
+          { id: 'PE', label: 'PE', dx: 132, dy: 18, role: 'earth' },
+        ],
+        coachEn:
+          '1.5 kW 3-Phase Induction Motor (DOL Starter). Runs continuously when KM1 is latched and stops immediately on STOP or TOR 95–96 overload trip.',
+        coachId:
+          'Motor Induksi 3-Phase 1.5 kW (DOL Starter). Berputar saat KM1 mengunci dan langsung berhenti jika PB Stop ditekan atau TOR 95–96 trip.',
+      },
+    ],
+    presets: {
+      correct: [
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'tor1', toPinId: '95', wireType: 'L1' },
+        { fromComponentId: 'tor1', fromPinId: '96', toComponentId: 'pb-stop', toPinId: '1', wireType: 'L1' },
+        { fromComponentId: 'pb-stop', fromPinId: '2', toComponentId: 'pb-start', toPinId: '3', wireType: 'L1' },
+        { fromComponentId: 'pb-start', fromPinId: '4', toComponentId: 'km1', toPinId: 'A1', wireType: 'L1' },
+        { fromComponentId: 'pb-stop', fromPinId: '2', toComponentId: 'km1', toPinId: '13', wireType: 'L1' },
+        { fromComponentId: 'km1', fromPinId: '14', toComponentId: 'km1', toPinId: 'A1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'km1', toPinId: 'A2', wireType: 'N' },
+        { fromComponentId: 'km1', fromPinId: '14', toComponentId: 'motor1', toPinId: 'U1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'motor1', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'motor1', toPinId: 'PE', wireType: 'PE' },
+      ],
+      short: [
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'pln', toPinId: 'N', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'tor1', toPinId: '95', wireType: 'L1' },
+      ],
+      'neutral-switch': [
+        // Missing Self-Holding 13-14 preset for Module 2 DOL!
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'tor1', toPinId: '95', wireType: 'L1' },
+        { fromComponentId: 'tor1', fromPinId: '96', toComponentId: 'pb-stop', toPinId: '1', wireType: 'L1' },
+        { fromComponentId: 'pb-stop', fromPinId: '2', toComponentId: 'pb-start', toPinId: '3', wireType: 'L1' },
+        { fromComponentId: 'pb-start', fromPinId: '4', toComponentId: 'km1', toPinId: 'A1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'km1', toPinId: 'A2', wireType: 'N' },
+        { fromComponentId: 'km1', fromPinId: 'A1', toComponentId: 'motor1', toPinId: 'U1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'motor1', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'motor1', toPinId: 'PE', wireType: 'PE' },
       ],
     },
   },

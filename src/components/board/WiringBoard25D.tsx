@@ -69,6 +69,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     activeExercise,
     selectedWireType,
     mcbClosed,
+    torTripped,
     wires,
     pendingPin,
     switchStates,
@@ -78,16 +79,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     cancelPendingPin,
     removeWire,
     toggleMcb,
+    toggleTorTrip,
     toggleSwitch,
     selectComponent,
   } = useLabStore()
 
   const isLight = theme === 'light'
   const t = TRANSLATIONS[locale]
-  const layout =
-    activeExercise === 'motor-dol'
-      ? LIGHTING_LAYOUTS['lighting-single']
-      : LIGHTING_LAYOUTS[activeExercise]
+  const layout = LIGHTING_LAYOUTS[activeExercise]
 
   const faultPins = Array.from(
     new Set([
@@ -121,25 +120,32 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     ? getPinCoords(layout.components, pendingPin.componentId, pendingPin.pinId)
     : null
 
-  const statusPillClass = sim.mcbTripped
-    ? 'sim-pill sim-pill-danger'
-    : sim.violations.length > 0
-      ? 'sim-pill sim-pill-warn'
-      : sim.isSafePass
-        ? 'sim-pill sim-pill-safe'
-        : 'board-badge'
+  const statusPillClass =
+    sim.mcbTripped || sim.torTripped
+      ? 'sim-pill sim-pill-danger'
+      : sim.violations.length > 0
+        ? 'sim-pill sim-pill-warn'
+        : sim.isSafePass
+          ? 'sim-pill sim-pill-safe'
+          : 'board-badge'
 
   const statusPillText = sim.mcbTripped
     ? locale === 'en'
       ? '⚡ MCB TRIPPED · SHORT CIRCUIT'
       : '⚡ MCB TRIP · KORSLETING'
-    : sim.violations.length > 0
+    : sim.torTripped
       ? locale === 'en'
-        ? `⚠ ${sim.violations.length} PUIL ISSUE`
-        : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
-      : sim.isSafePass
-        ? `✓ IEC/PUIL PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
-        : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
+        ? '🔥 TOR 95–96 TRIPPED · OVERLOAD'
+        : '🔥 TOR 95–96 TRIP · BEBAN LEBIH'
+      : sim.violations.length > 0
+        ? locale === 'en'
+          ? `⚠ ${sim.violations.length} PUIL ISSUE`
+          : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
+        : sim.motorRunning
+          ? `✓ 3Φ MOTOR RUNNING · ${sim.loadWatts}W (${sim.loadAmps}A)`
+          : sim.isSafePass
+            ? `✓ IEC/PUIL PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+            : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
 
   return (
     <div className="board-canvas-wrap">
@@ -330,6 +336,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             theme={theme}
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
+            torTripped={torTripped}
+            contactorLatched={sim.contactorLatched}
+            motorRunning={sim.motorRunning}
             switchStates={switchStates}
             pendingPin={pendingPin}
             isSelected={selectedComponentId === comp.id}
@@ -339,6 +348,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             faultPins={faultPins}
             onPinClick={handlePinClick}
             onToggleMcb={toggleMcb}
+            onToggleTorTrip={toggleTorTrip}
             onToggleSwitch={toggleSwitch}
             onSelectComponent={selectComponent}
           />
