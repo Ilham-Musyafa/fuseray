@@ -92,6 +92,7 @@ export interface WireConnection {
   toComponentId: string
   toPinId: string
   wireType: WireType
+  customColor?: string
 }
 
 export interface ExerciseLayout {

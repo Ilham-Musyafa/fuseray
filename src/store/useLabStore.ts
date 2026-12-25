@@ -18,6 +18,8 @@ interface LabState {
   activeModule: ModuleId
   activeExercise: ExerciseId
   selectedWireType: WireType
+  wireColorOverrides: Record<WireType, string>
+  paintMode: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
   wires: WireConnection[]
@@ -30,6 +32,10 @@ interface LabState {
   toggleTheme: () => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
+  setWireColor: (wireType: WireType, hex: string) => void
+  resetWireColors: () => void
+  togglePaintMode: () => void
+  recolorWire: (wireId: string, hex: string) => void
   setActiveMentorTab: (tab: MentorTabId) => void
   toggleMcb: () => void
   toggleSwitch: (switchKey: string) => void
@@ -49,6 +55,14 @@ interface LabState {
   setHighlightedPins: (pins: string[]) => void
 }
 
+export const DEFAULT_WIRE_COLORS: Record<WireType, string> = {
+  L1: '#D97706',
+  L2: '#374151',
+  L3: '#94A3B8',
+  N: '#38BDF8',
+  PE: '#84CC16',
+}
+
 function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
   const p1 = `${aComp}:${aPin}`
   const p2 = `${bComp}:${bPin}`
@@ -63,6 +77,8 @@ export const useLabStore = create<LabState>((set, get) => ({
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
   selectedWireType: 'L1',
+  wireColorOverrides: { ...DEFAULT_WIRE_COLORS },
+  paintMode: false,
   activeMentorTab: 'inspector',
   mcbClosed: false,
   wires: [],
@@ -99,6 +115,28 @@ export const useLabStore = create<LabState>((set, get) => ({
     }),
 
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
+
+  setWireColor: (wireType, hex) =>
+    set((state) => ({
+      wireColorOverrides: {
+        ...state.wireColorOverrides,
+        [wireType]: hex,
+      },
+    })),
+
+  resetWireColors: () =>
+    set({
+      wireColorOverrides: { ...DEFAULT_WIRE_COLORS },
+    }),
+
+  togglePaintMode: () => set((state) => ({ paintMode: !state.paintMode })),
+
+  recolorWire: (wireId, hex) =>
+    set((state) => ({
+      wires: state.wires.map((w) =>
+        w.id === wireId ? { ...w, customColor: hex } : w,
+      ),
+    })),
 
   setActiveMentorTab: (activeMentorTab) => set({ activeMentorTab }),
 
@@ -141,7 +179,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     })),
 
   handlePinClick: (componentId, pinId) => {
-    const { pendingPin, wires, selectedWireType } = get()
+    const { pendingPin, wires, selectedWireType, wireColorOverrides } = get()
     if (!pendingPin) {
       set({ pendingPin: { componentId, pinId } })
       return
@@ -177,6 +215,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       return
     }
 
+    const activeColor = wireColorOverrides[selectedWireType]
     const nextWire: WireConnection = {
       id: `wire-${wireCounter++}`,
       fromComponentId: pendingPin.componentId,
@@ -184,6 +223,10 @@ export const useLabStore = create<LabState>((set, get) => ({
       toComponentId: componentId,
       toPinId: pinId,
       wireType: selectedWireType,
+      customColor:
+        activeColor !== DEFAULT_WIRE_COLORS[selectedWireType]
+          ? activeColor
+          : undefined,
     }
 
     set({
