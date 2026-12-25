@@ -1,5 +1,7 @@
 export type Locale = 'en' | 'id'
 
+export type ThemeMode = 'light' | 'dark'
+
 export type ModuleId = 'lighting' | 'motor3p'
 
 export type ExerciseId =
@@ -11,6 +13,47 @@ export type ExerciseId =
 export type WireType = 'L1' | 'N' | 'PE' | 'L2' | 'L3'
 
 export type MentorTabId = 'inspector' | 'troubleshooter' | 'coach' | 'trace'
+
+export type PresetKind = 'correct' | 'short' | 'neutral-switch'
+
+export type ComponentKind =
+  | 'supply'
+  | 'mcb'
+  | 'switch-single'
+  | 'switch-series'
+  | 'switch-hotel'
+  | 'lamp'
+  | 'socket'
+
+export type PinRole = 'phase' | 'neutral' | 'earth' | 'common' | 'switched' | 'traveler'
+
+export interface PinDef {
+  id: string
+  label: string
+  dx: number
+  dy: number
+  role: PinRole
+}
+
+export interface BoardComponentDef {
+  id: string
+  kind: ComponentKind
+  tag: string
+  labelEn: string
+  labelId: string
+  x: number
+  y: number
+  width: number
+  height: number
+  pins: PinDef[]
+  coachEn: string
+  coachId: string
+}
+
+export interface PinRef {
+  componentId: string
+  pinId: string
+}
 
 export interface WireSpec {
   id: WireType
@@ -41,4 +84,10 @@ export interface WireConnection {
   toComponentId: string
   toPinId: string
   wireType: WireType
+}
+
+export interface ExerciseLayout {
+  exerciseId: ExerciseId
+  components: BoardComponentDef[]
+  presets: Record<PresetKind, Omit<WireConnection, 'id'>[]>
 }
