@@ -24,6 +24,11 @@ export type ComponentKind =
   | 'switch-hotel'
   | 'lamp'
   | 'socket'
+  | 'tor'
+  | 'pb-stop'
+  | 'pb-start'
+  | 'contactor'
+  | 'motor3p'
 
 export type PinRole = 'phase' | 'neutral' | 'earth' | 'common' | 'switched' | 'traveler'
 
@@ -100,6 +105,8 @@ export type ViolationCode =
   | 'NEUTRAL_SWITCH_VIOLATION'
   | 'MISSING_EARTH_PE'
   | 'WIRE_COLOR_MISMATCH'
+  | 'MISSING_SELF_HOLDING'
+  | 'TOR_TRIPPED'
 
 export interface CircuitViolation {
   code: ViolationCode
@@ -114,6 +121,9 @@ export interface CircuitViolation {
 export interface SimulationResult {
   shortCircuit: boolean
   mcbTripped: boolean
+  torTripped: boolean
+  contactorLatched: boolean
+  motorRunning: boolean
   energizedLampIds: string[]
   energizedSocketIds: string[]
   groundedSocketIds: string[]

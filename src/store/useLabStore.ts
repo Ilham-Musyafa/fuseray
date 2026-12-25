@@ -23,6 +23,7 @@ interface LabState {
   wires: WireConnection[]
   pendingPin: PinRef | null
   switchStates: Record<string, boolean>
+  torTripped: boolean
   selectedComponentId: string | null
   highlightedPins: string[]
   setLocale: (locale: Locale) => void
@@ -32,6 +33,7 @@ interface LabState {
   setActiveMentorTab: (tab: MentorTabId) => void
   toggleMcb: () => void
   toggleSwitch: (switchKey: string) => void
+  toggleTorTrip: () => void
   handlePinClick: (componentId: string, pinId: string) => void
   cancelPendingPin: () => void
   removeWire: (wireId: string) => void
@@ -65,7 +67,10 @@ export const useLabStore = create<LabState>((set, get) => ({
     'sw-ser:2': false,
     'sw-h1': false,
     'sw-h2': false,
+    'pb-start': false,
+    'pb-stop': false,
   },
+  torTripped: false,
   selectedComponentId: null,
   highlightedPins: [],
 
@@ -79,6 +84,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeExercise,
       activeModule,
       mcbClosed: false,
+      torTripped: false,
       wires: [],
       pendingPin: null,
       selectedComponentId: null,
@@ -92,11 +98,39 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleMcb: () => set((state) => ({ mcbClosed: !state.mcbClosed })),
 
   toggleSwitch: (switchKey) =>
+    set((state) => {
+      if (switchKey === 'pb-start') {
+        return {
+          switchStates: {
+            ...state.switchStates,
+            'pb-start': true,
+            'pb-stop': false,
+          },
+        }
+      }
+      if (switchKey === 'pb-stop') {
+        return {
+          switchStates: {
+            ...state.switchStates,
+            'pb-start': false,
+            'pb-stop': true,
+          },
+        }
+      }
+      return {
+        switchStates: {
+          ...state.switchStates,
+          [switchKey]: !state.switchStates[switchKey],
+        },
+      }
+    }),
+
+  toggleTorTrip: () =>
     set((state) => ({
-      switchStates: {
-        ...state.switchStates,
-        [switchKey]: !state.switchStates[switchKey],
-      },
+      torTripped: !state.torTripped,
+      switchStates: !state.torTripped
+        ? { ...state.switchStates, 'pb-start': false }
+        : state.switchStates,
     })),
 
   handlePinClick: (componentId, pinId) => {
@@ -158,12 +192,19 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: state.wires.filter((w) => w.id !== wireId),
     })),
 
-  clearWires: () => set({ wires: [], pendingPin: null, mcbClosed: false }),
+  clearWires: () =>
+    set({
+      wires: [],
+      pendingPin: null,
+      mcbClosed: false,
+      torTripped: false,
+      highlightedPins: [],
+    }),
 
   loadPreset: (kind) => {
     const { activeExercise } = get()
-    if (activeExercise === 'motor-dol') return
     const layout = LIGHTING_LAYOUTS[activeExercise]
+    if (!layout) return
     const presetWires = layout.presets[kind].map((w) => ({
       ...w,
       id: `wire-${wireCounter++}`,
@@ -172,11 +213,15 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: presetWires,
       pendingPin: null,
       mcbClosed: true,
+      torTripped: false,
+      highlightedPins: [],
       switchStates: {
         ...state.switchStates,
         sw1: true,
         'sw-ser:1': true,
         'sw-ser:2': true,
+        'pb-start': true,
+        'pb-stop': false,
       },
     }))
   },

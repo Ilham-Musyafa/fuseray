@@ -79,7 +79,7 @@ export const EXERCISES: ExerciseMeta[] = [
     summaryId:
       'MCB 1P/3P, PB Stop NC, Start NO, koil kontaktor A1-A2, pengunci 13-14, dan TOR 95-96.',
     standardRef: 'IEC 60947-4-1',
-    ready: false,
+    ready: true,
   },
 ]
 

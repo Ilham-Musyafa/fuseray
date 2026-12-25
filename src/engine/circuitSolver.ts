@@ -21,6 +21,8 @@ function buildConductiveGraph(
   wires: WireConnection[],
   mcbClosed: boolean,
   switchStates: Record<string, boolean>,
+  torTripped = false,
+  contactorClosed = false,
 ): Map<string, Set<string>> {
   const adj = new Map<string, Set<string>>()
 
@@ -33,7 +35,7 @@ function buildConductiveGraph(
     )
   }
 
-  // Internal closed switch / breaker contacts (loads do NOT short L to N)
+  // Internal closed switch / breaker / relay contacts
   for (const comp of components) {
     if (comp.kind === 'mcb' && mcbClosed) {
       addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
@@ -49,6 +51,18 @@ function buildConductiveGraph(
     } else if (comp.kind === 'switch-hotel') {
       const targetPin = switchStates[comp.id] ? 'T2' : 'T1'
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, targetPin))
+    } else if (comp.kind === 'tor' && !torTripped) {
+      // TOR 95-96 is Normally Closed (opens when overload trips)
+      addEdge(adj, pinKey(comp.id, '95'), pinKey(comp.id, '96'))
+    } else if (comp.kind === 'pb-stop' && !switchStates[comp.id]) {
+      // PB Stop 1-2 is Normally Closed (opens when STOP is pressed)
+      addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
+    } else if (comp.kind === 'pb-start' && switchStates[comp.id]) {
+      // PB Start 3-4 is Normally Open (closes when START is pressed)
+      addEdge(adj, pinKey(comp.id, '3'), pinKey(comp.id, '4'))
+    } else if (comp.kind === 'contactor' && contactorClosed) {
+      // Auxiliary NO 13-14 closes when KM1 coil is energized
+      addEdge(adj, pinKey(comp.id, '13'), pinKey(comp.id, '14'))
     }
   }
 
@@ -79,22 +93,55 @@ export function solveCircuit(
   wires: WireConnection[],
   mcbClosed: boolean,
   switchStates: Record<string, boolean>,
+  torTripped = false,
 ): SimulationResult {
   const violations: CircuitViolation[] = []
 
-  // Build graph for current state
-  const adj = buildConductiveGraph(components, wires, mcbClosed, switchStates)
-  const phaseNodes = bfsReachable(adj, pinKey('pln', 'L'))
-  const neutralNodes = bfsReachable(adj, pinKey('pln', 'N'))
-  const earthNodes = bfsReachable(adj, pinKey('pln', 'PE'))
+  // Pass 1: Evaluate base graph before contactor latching
+  const adjBase = buildConductiveGraph(
+    components,
+    wires,
+    mcbClosed,
+    switchStates,
+    torTripped,
+    false,
+  )
+  let phaseNodes = bfsReachable(adjBase, pinKey('pln', 'L'))
+  let neutralNodes = bfsReachable(adjBase, pinKey('pln', 'N'))
+  const earthNodes = bfsReachable(adjBase, pinKey('pln', 'PE'))
+
+  // Check if KM1 contactor coil A1-A2 is energized
+  const contactor = components.find((c) => c.kind === 'contactor')
+  let contactorLatched = false
+  if (contactor && mcbClosed && !torTripped) {
+    const coilLive =
+      (phaseNodes.has(pinKey(contactor.id, 'A1')) &&
+        neutralNodes.has(pinKey(contactor.id, 'A2'))) ||
+      (phaseNodes.has(pinKey(contactor.id, 'A2')) &&
+        neutralNodes.has(pinKey(contactor.id, 'A1')))
+    if (coilLive) {
+      // Pass 2: Close auxiliary NO 13-14 contact and re-evaluate
+      const adjLatched = buildConductiveGraph(
+        components,
+        wires,
+        mcbClosed,
+        switchStates,
+        torTripped,
+        true,
+      )
+      phaseNodes = bfsReachable(adjLatched, pinKey('pln', 'L'))
+      neutralNodes = bfsReachable(adjLatched, pinKey('pln', 'N'))
+      contactorLatched = true
+    }
+  }
 
   // 1. Short-circuit detection (Phase directly reaches Neutral or Earth)
   const shortToNeutral = phaseNodes.has(pinKey('pln', 'N'))
   const shortToEarth = phaseNodes.has(pinKey('pln', 'PE'))
   const shortCircuit = shortToNeutral || shortToEarth
   const mcbTripped = shortCircuit && mcbClosed
-
   if (shortCircuit) {
+    contactorLatched = false
     violations.push({
       code: 'SHORT_CIRCUIT',
       severity: 'error',
@@ -117,17 +164,37 @@ export function solveCircuit(
     })
   }
 
-  // 2. MCB Bypass check (Phase reaches any load or switch even when MCB is OFF)
-  const adjMcbOff = buildConductiveGraph(components, wires, false, switchStates)
+  // TOR Overload Trip violation notice
+  if (torTripped && components.some((c) => c.kind === 'tor')) {
+    violations.push({
+      code: 'TOR_TRIPPED',
+      severity: 'warning',
+      titleEn: 'Thermal Overload Relay (95–96) Tripped',
+      titleId: 'Thermal Overload Relay (95–96) TRIP',
+      detailEn:
+        'Overload protection opened NC contact 95–96, cutting KM1 coil power to protect the 3-phase motor. Click RESET on TOR to resume.',
+      detailId:
+        'Proteksi beban lebih membuka kontak NC 95–96 dan memutus koil KM1 agar motor 3-phase tidak terbakar. Klik RESET pada TOR untuk memulai ulang.',
+      affectedPins: ['tor1:95', 'tor1:96'],
+    })
+  }
+
+  // 2. MCB Bypass check
+  const adjMcbOff = buildConductiveGraph(
+    components,
+    wires,
+    false,
+    switchStates,
+    torTripped,
+    false,
+  )
   const phaseMcbOff = bfsReachable(adjMcbOff, pinKey('pln', 'L'))
   const bypassedPins: string[] = []
   for (const comp of components) {
     if (comp.kind === 'supply' || comp.kind === 'mcb') continue
     for (const p of comp.pins) {
       const k = pinKey(comp.id, p.id)
-      if (phaseMcbOff.has(k)) {
-        bypassedPins.push(k)
-      }
+      if (phaseMcbOff.has(k)) bypassedPins.push(k)
     }
   }
   if (bypassedPins.length > 0 && !shortCircuit) {
@@ -144,14 +211,15 @@ export function solveCircuit(
     })
   }
 
-  // 3. PUIL / IEC Neutral-Switch violation check
-  // If any switch terminal is on the Neutral network AND a lamp has Phase even with all switches OFF
+  // 3. PUIL / IEC Neutral-Switch violation check (for lighting modules)
   const allSwitchesOff: Record<string, boolean> = {}
   const adjMcbOnSwitchesOff = buildConductiveGraph(
     components,
     wires,
     true,
     allSwitchesOff,
+    false,
+    false,
   )
   const phaseAllSwOff = bfsReachable(adjMcbOnSwitchesOff, pinKey('pln', 'L'))
   const neutralAllSwOff = bfsReachable(adjMcbOnSwitchesOff, pinKey('pln', 'N'))
@@ -187,10 +255,38 @@ export function solveCircuit(
     })
   }
 
-  // 4. Evaluate energized lamps & sockets (only when MCB is closed and not tripped)
+  // 4. Module 2 DOL Self-Holding (13-14) check
+  if (contactor && contactorLatched && !shortCircuit) {
+    const has13 = wires.some(
+      (w) =>
+        (w.fromComponentId === contactor.id && w.fromPinId === '13') ||
+        (w.toComponentId === contactor.id && w.toPinId === '13'),
+    )
+    const has14 = wires.some(
+      (w) =>
+        (w.fromComponentId === contactor.id && w.fromPinId === '14') ||
+        (w.toComponentId === contactor.id && w.toPinId === '14'),
+    )
+    if (!has13 || !has14) {
+      violations.push({
+        code: 'MISSING_SELF_HOLDING',
+        severity: 'error',
+        titleEn: 'Missing Self-Holding Contact (KM1 13–14)',
+        titleId: 'Kontak Pengunci (KM1 13–14) Belum Terpasang',
+        detailEn:
+          'Without auxiliary NO 13–14 wired in parallel with Start PB (3–4), the motor stops immediately when you release the Start button!',
+        detailId:
+          'Tanpa kontak bantu NO 13–14 yang diparalel dengan tombol Start (3–4), kontaktor akan langsung lepas saat tombol Start dilepas!',
+        affectedPins: [`${contactor.id}:13`, `${contactor.id}:14`],
+      })
+    }
+  }
+
+  // 5. Evaluate energized lamps, sockets, and 3-phase motor
   const energizedLampIds: string[] = []
   const energizedSocketIds: string[] = []
   const groundedSocketIds: string[] = []
+  let motorRunning = false
 
   if (mcbClosed && !shortCircuit) {
     for (const comp of components) {
@@ -225,11 +321,31 @@ export function solveCircuit(
             })
           }
         }
+      } else if (comp.kind === 'motor3p') {
+        const uLive = phaseNodes.has(pinKey(comp.id, 'U1'))
+        const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
+        const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
+        if (contactorLatched && !torTripped && uLive && nRet) {
+          motorRunning = true
+          if (!hasPe) {
+            violations.push({
+              code: 'MISSING_EARTH_PE',
+              severity: 'warning',
+              titleEn: '3-Phase Motor Frame Missing PE Ground',
+              titleId: 'Bodi Motor 3-Phase Belum Ter-grounding (PE)',
+              detailEn:
+                'Connect PLN PE to Motor PE with a Green-Yellow conductor to prevent chassis shock hazard.',
+              detailId:
+                'Sambungkan PLN PE ke terminal PE Motor dengan kabel Hijau-Kuning untuk mencegah bahaya tegangan sentuh.',
+              affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
+            })
+          }
+        }
       }
     }
   }
 
-  // 5. Wire color standard check (friendly PUIL warning)
+  // 6. Wire color standard check
   const badColorWire = wires.find((w) => {
     const isNeutralSource =
       (w.fromComponentId === 'pln' && w.fromPinId === 'N') ||
@@ -256,8 +372,9 @@ export function solveCircuit(
     })
   }
 
-  // 6. Determine wires carrying live current for flow animation
-  const hasActiveLoad = energizedLampIds.length > 0 || energizedSocketIds.length > 0
+  // 7. Determine wires carrying live current for flow animation
+  const hasActiveLoad =
+    energizedLampIds.length > 0 || energizedSocketIds.length > 0 || motorRunning
   const activeWireIds: string[] = []
   if (mcbClosed && !shortCircuit && hasActiveLoad) {
     for (const w of wires) {
@@ -271,21 +388,26 @@ export function solveCircuit(
     }
   }
 
-  // Realistic 60W lamp load @ 230V AC
-  const loadWatts = energizedLampIds.length * 60
-  const loadAmps = Number((loadWatts / 230).toFixed(2))
+  const loadWatts = energizedLampIds.length * 60 + (motorRunning ? 1500 : 0)
+  const loadAmps = Number(
+    (energizedLampIds.length * 0.26 + (motorRunning ? 3.8 : 0)).toFixed(2),
+  )
 
   const hasErrors = violations.some((v) => v.severity === 'error')
   const isSafePass =
     mcbClosed &&
     !shortCircuit &&
+    !torTripped &&
     !hasErrors &&
     violations.length === 0 &&
-    energizedLampIds.length > 0
+    (energizedLampIds.length > 0 || motorRunning)
 
   return {
     shortCircuit,
     mcbTripped,
+    torTripped,
+    contactorLatched,
+    motorRunning,
     energizedLampIds,
     energizedSocketIds,
     groundedSocketIds,

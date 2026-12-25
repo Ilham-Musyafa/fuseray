@@ -28,6 +28,7 @@ export function App() {
     activeExercise,
     selectedWireType,
     mcbClosed,
+    torTripped,
     wires,
     switchStates,
     selectedComponentId,
@@ -50,17 +51,21 @@ export function App() {
   }, [theme])
 
   const t = TRANSLATIONS[locale]
-  const currentLayout =
-    activeExercise === 'motor-dol'
-      ? LIGHTING_LAYOUTS['lighting-single']
-      : LIGHTING_LAYOUTS[activeExercise]
+  const currentLayout = LIGHTING_LAYOUTS[activeExercise]
 
   const sim = useMemo(
-    () => solveCircuit(currentLayout.components, wires, mcbClosed, switchStates),
-    [currentLayout.components, wires, mcbClosed, switchStates],
+    () =>
+      solveCircuit(
+        currentLayout.components,
+        wires,
+        mcbClosed,
+        switchStates,
+        torTripped,
+      ),
+    [currentLayout.components, wires, mcbClosed, switchStates, torTripped],
   )
 
-  const executePipeline = useCallback(async () => {
+  const handleManualAnalyze = useCallback(async () => {
     setIsAnalyzing(true)
     try {
       const result = await runMentorPipeline({
@@ -71,7 +76,7 @@ export function App() {
         mcbClosed,
         sim,
         selectedComponentId,
-        useLiveAdaption: false,
+        useLiveAdaption: true,
       })
       setMentorReport(result)
     } finally {
@@ -88,8 +93,40 @@ export function App() {
   ])
 
   useEffect(() => {
-    void executePipeline()
-  }, [executePipeline])
+    let cancelled = false
+    void runMentorPipeline({
+      exerciseId: activeExercise,
+      locale,
+      components: currentLayout.components,
+      wires,
+      mcbClosed,
+      sim,
+      selectedComponentId,
+      useLiveAdaption: false,
+    }).then((result) => {
+      if (!cancelled) {
+        setMentorReport(result)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [
+    activeExercise,
+    locale,
+    currentLayout.components,
+    wires,
+    mcbClosed,
+    sim,
+    selectedComponentId,
+  ])
+
+  const thirdPresetLabel =
+    activeExercise === 'motor-dol'
+      ? locale === 'en'
+        ? 'Missing 13–14 Latch'
+        : 'Lupa Pengunci 13–14'
+      : t.presetNeutralSwitch
 
   return (
     <div className="pro-shell" data-theme={theme}>
@@ -155,7 +192,7 @@ export function App() {
               onClick={() => loadPreset('neutral-switch')}
             >
               <ShieldAlert size={14} color="#D97706" />
-              <span>{t.presetNeutralSwitch}</span>
+              <span>{thirdPresetLabel}</span>
             </button>
           </div>
         </div>
@@ -213,7 +250,7 @@ export function App() {
           sim={sim}
           report={mentorReport}
           isRunning={isAnalyzing}
-          onRunAnalysis={() => void executePipeline()}
+          onRunAnalysis={() => void handleManualAnalyze()}
         />
       </main>
 

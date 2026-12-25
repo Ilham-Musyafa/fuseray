@@ -104,7 +104,9 @@ function runInspectorAgent(input: MentorPipelineInput): {
     complianceScore -= errorCount * 45
     complianceScore -= warnCount * 15
     complianceScore -= floatingComponentIds.length * 10
-    if (sim.energizedLampIds.length === 0 && input.mcbClosed) {
+    const hasEnergizedLoad =
+      sim.energizedLampIds.length > 0 || sim.motorRunning
+    if (!hasEnergizedLoad && input.mcbClosed) {
       complianceScore -= 15
     }
     complianceScore = Math.max(0, Math.min(100, complianceScore))
@@ -242,6 +244,10 @@ function buildFallbackTroubleshooter(
   )
   const hasMissingPe = sim.violations.some((v) => v.code === 'MISSING_EARTH_PE')
   const hasMcbBypass = sim.violations.some((v) => v.code === 'MCB_BYPASS')
+  const hasMissingSelfHolding = sim.violations.some(
+    (v) => v.code === 'MISSING_SELF_HOLDING',
+  )
+  const hasTorTripped = sim.violations.some((v) => v.code === 'TOR_TRIPPED')
 
   if (hasMcbBypass) {
     steps.push({
@@ -252,6 +258,38 @@ function buildFallbackTroubleshooter(
         'Lepas kabel langsung dari PLN L1 ke saklar/beban. Wajib lewatkan PLN L1 → MCB 1·IN dulu.',
       focusPins: ['pln:L', 'mcb1:IN'],
     })
+  }
+
+  if (hasTorTripped) {
+    steps.push({
+      id: 'fix-tor-reset',
+      actionEn:
+        'Inspect motor load for mechanical jam/overload, then click RESET on Thermal Overload Relay F2 (95–96 NC) to re-close the control loop.',
+      actionId:
+        'Periksa beban motor dari kelebihan arus/macet, lalu klik RESET pada Thermal Overload Relay F2 (95–96 NC) agar rangkaian kontrol menutup kembali.',
+      focusPins: ['tor1:95', 'tor1:96'],
+    })
+  }
+
+  if (hasMissingSelfHolding) {
+    steps.push(
+      {
+        id: 'fix-latch-1',
+        actionEn:
+          'Connect PB Stop 2 NC → Contactor KM1 13 NO (parallel branch before Start PB).',
+        actionId:
+          'Sambungkan PB Stop 2 NC → Kontaktor KM1 13 NO (cabang paralel sebelum PB Start).',
+        focusPins: ['pb-stop:2', 'km1:13'],
+      },
+      {
+        id: 'fix-latch-2',
+        actionEn:
+          'Connect Contactor KM1 14 NO → Contactor Coil KM1 A1 so KM1 stays latched after Start PB is released.',
+        actionId:
+          'Sambungkan Kontaktor KM1 14 NO → Koil KM1 A1 agar kontaktor tetap mengunci setelah tombol Start dilepas.',
+        focusPins: ['km1:14', 'km1:A1'],
+      },
+    )
   }
 
   if (hasNeutralSwitch) {
@@ -297,12 +335,20 @@ function buildFallbackTroubleshooter(
   if (steps.length > 0) {
     return {
       provider: 'adaption-deterministic-fallback',
-      rootCauseEn: hasNeutralSwitch
-        ? 'The switch interrupts Neutral instead of Phase, leaving 230V live at the lamp socket even when switched OFF.'
-        : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
-      rootCauseId: hasNeutralSwitch
-        ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan 230V meski saklar dimatikan.'
-        : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
+      rootCauseEn: hasTorTripped
+        ? 'Thermal Overload Relay F2 (95–96 NC) opened due to overload trip, cutting control power to KM1 coil A1–A2.'
+        : hasMissingSelfHolding
+          ? 'Contactor KM1 auxiliary NO contact (13–14) is not wired in parallel with Start PB, so the motor drops out when Start is released.'
+          : hasNeutralSwitch
+            ? 'The switch interrupts Neutral instead of Phase, leaving 230V live at the lamp socket even when switched OFF.'
+            : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
+      rootCauseId: hasTorTripped
+        ? 'Thermal Overload Relay F2 (95–96 NC) terbuka akibat beban lebih, memutus arus kontrol ke koil KM1 A1–A2.'
+        : hasMissingSelfHolding
+          ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
+          : hasNeutralSwitch
+            ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan 230V meski saklar dimatikan.'
+            : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
       steps,
     }
   }
@@ -443,9 +489,13 @@ function runLabCoachAgent(
       nextChallengeEn = 'Great work! Ready for the SMK exam classic: Two-Way (Hotel) Switch.'
       nextChallengeId = 'Mantap! Siap naik ke soal ujian SMK: Saklar Tukar (Hotel / Tangga).'
       nextExerciseId = 'lighting-hotel'
+    } else if (input.exerciseId === 'lighting-hotel') {
+      nextChallengeEn = 'All Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
+      nextChallengeId = 'Semua latihan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
+      nextExerciseId = 'motor-dol'
     } else {
-      nextChallengeEn = 'All Module 1 lighting circuits mastered! Next up: 3-Phase Motor DOL Starter.'
-      nextChallengeId = 'Semua latihan Modul 1 dikuasai! Berikutnya: Kontrol Motor 3-Phase DOL.'
+      nextChallengeEn = '3-Phase DOL Starter mastered! Test Thermal Overload F2 (TEST TRIP) or Stop PB to verify industrial safety.'
+      nextChallengeId = 'Starter DOL 3-Phase lulus! Coba klik TEST TRIP pada TOR F2 atau Tombol Stop untuk menguji proteksi motor.'
     }
   } else if (inspector.riskLevel === 'CRITICAL') {
     nextChallengeEn = 'Follow the Fault Fix pin steps above until Compliance Score reaches 100/100.'
