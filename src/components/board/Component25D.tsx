@@ -131,8 +131,9 @@ export function Component25D({
             />
             {/* Top label plate */}
             <text
-              x={14}
+              x={width / 2}
               y={44}
+              textAnchor="middle"
               fill="#0F172A"
               fontFamily="Space Grotesk, sans-serif"
               fontSize={12}
@@ -140,22 +141,11 @@ export function Component25D({
             >
               {tag}
             </text>
-            <text
-              x={width - 14}
-              y={44}
-              textAnchor="end"
-              fill="#475569"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={9.5}
-              fontWeight={600}
-            >
-              230V~
-            </text>
 
             {/* Mechanical status flag window */}
             <rect
               x={30}
-              y={54}
+              y={52}
               width={48}
               height={14}
               rx={3}
@@ -165,7 +155,7 @@ export function Component25D({
             />
             <text
               x={54}
-              y={64}
+              y={62}
               textAnchor="middle"
               fill="#FFFFFF"
               fontFamily="JetBrains Mono, monospace"
@@ -185,7 +175,7 @@ export function Component25D({
             >
               <rect
                 x={24}
-                y={74}
+                y={72}
                 width={60}
                 height={42}
                 rx={6}
@@ -196,7 +186,7 @@ export function Component25D({
               {/* 3D lever handle shifts up when ON, down when OFF */}
               <rect
                 x={31}
-                y={mcbClosed ? 78 : 94}
+                y={mcbClosed ? 76 : 92}
                 width={46}
                 height={18}
                 rx={4}
@@ -206,13 +196,24 @@ export function Component25D({
               />
               <rect
                 x={35}
-                y={mcbClosed ? 81 : 97}
+                y={mcbClosed ? 79 : 95}
                 width={38}
                 height={4}
                 rx={2}
                 fill={mcbClosed ? '#FACC15' : '#94A3B8'}
               />
             </g>
+            <text
+              x={width / 2}
+              y={126}
+              textAnchor="middle"
+              fill="#475569"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={600}
+            >
+              C10 · 230V~
+            </text>
           </>
         )}
 
@@ -502,12 +503,12 @@ export function Component25D({
         )}
       </g>
 
-      {/* Component caption below hardware block */}
+      {/* Component caption placed away from the center cable conduit */}
       <text
         x={width / 2}
-        y={height + 24}
+        y={y < 200 ? -16 : height + 24}
         textAnchor="middle"
-        fill="#94A3B8"
+        fill="#CBD5E1"
         fontSize={11}
         fontWeight={600}
       >
@@ -520,6 +521,7 @@ export function Component25D({
           pendingPin?.componentId === id && pendingPin?.pinId === pin.id
         const ringColor = PIN_RING_COLOR[pin.role] ?? '#FACC15'
         const isTopPin = pin.dy < height / 2
+        const labelY = isTopPin ? -15 : 22
 
         return (
           <g
@@ -568,14 +570,23 @@ export function Component25D({
               strokeLinecap="round"
             />
 
-            {/* Pin label */}
+            {/* High-contrast pin label badge */}
+            <rect
+              x={-18}
+              y={labelY - 10}
+              width={36}
+              height={13}
+              rx={3}
+              fill="rgba(11, 14, 19, 0.88)"
+              pointerEvents="none"
+            />
             <text
               x={0}
-              y={isTopPin ? -13 : 21}
+              y={labelY}
               textAnchor="middle"
-              fill={isPending ? '#FACC15' : '#E2E8F0'}
+              fill={isPending ? '#FACC15' : '#F1F5F9'}
               fontFamily="JetBrains Mono, monospace"
-              fontSize={9.5}
+              fontSize={9}
               fontWeight={700}
               pointerEvents="none"
             >

@@ -150,8 +150,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     mentorHeading: '3-Agent AI Mentor',
     mentorSubtitle: 'Netlist-grounded safety & fault pipeline',
     tabInspector: 'Inspector',
-    tabTroubleshooter: 'Troubleshooter',
-    tabCoach: 'Lab Coach',
+    tabTroubleshooter: 'Fault Fix',
+    tabCoach: 'Coach',
     tabTrace: 'Trace',
     agent1Title: '1. Safety & Netlist Inspector',
     agent1Desc:
@@ -196,8 +196,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     mentorHeading: 'Mentor AI 3-Agent',
     mentorSubtitle: 'Analisis keselamatan & gangguan berbasis JSON netlist',
     tabInspector: 'Inspektor',
-    tabTroubleshooter: 'Troubleshooter',
-    tabCoach: 'Pelatih Lab',
+    tabTroubleshooter: 'Perbaikan',
+    tabCoach: 'Pelatih',
     tabTrace: 'Trace',
     agent1Title: '1. Safety & Netlist Inspector',
     agent1Desc:

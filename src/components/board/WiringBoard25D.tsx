@@ -34,17 +34,22 @@ function buildWirePath(
 ): string {
   const dx = Math.abs(x2 - x1)
   const dy = Math.abs(y2 - y1)
-  const bow = Math.min(95, Math.max(36, (dx + dy) * 0.22)) + (indexOffset % 3) * 10
-  const midY = (y1 + y2) / 2
-  const c1y = y1 < y2 ? y1 + bow : y1 - bow
-  const c2y = y2 > y1 ? y2 - bow : y2 + bow
+  const bow = Math.min(82, Math.max(36, (dx + dy) * 0.2)) + (indexOffset % 3) * 8
+
+  // Bottom-pin on top row (e.g. PLN L1) going to top-pin on top row (e.g. MCB IN)
+  if (y1 > 180 && y1 < 250 && y2 < 120) {
+    const midX = (x1 + x2) / 2 + 12
+    return `M ${x1} ${y1} C ${x1} ${y1 + 42}, ${midX} ${y1 + 42}, ${midX} ${(y1 + y2) / 2} C ${midX} ${y2 - 36}, ${x2} ${y2 - 36}, ${x2} ${y2}`
+  }
 
   if (dy < 35) {
     const arcY = y1 > 260 ? y1 - bow * 0.85 : y1 + bow * 0.85
     return `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`
   }
 
-  return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${midY === y2 ? c2y : c2y}, ${x2} ${y2}`
+  const c1y = y1 < y2 ? y1 + bow : y1 - bow
+  const c2y = y2 > y1 ? y2 - bow : y2 + bow
+  return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`
 }
 
 export function WiringBoard25D() {
