@@ -116,13 +116,21 @@
     color: var(--text-primary);
     display: flex;
     flex-direction: column;
-    padding: 0.9rem 1.25rem 1rem;
-    gap: 0.9rem;
+    padding: 0.85rem 1.25rem 0.9rem;
+    gap: 0.85rem;
     box-sizing: border-box;
+  }
+
+  @media (min-width: 1081px) {
+    .pro-shell {
+      block-size: 100dvh;
+      overflow: hidden;
+    }
   }
 
   /* Floating Top Bar (Style 3 Figma / macOS Pro pill) */
   .floating-topbar {
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -136,13 +144,13 @@
     box-shadow: var(--shadow-pill);
   }
 
-  /* Main expansive workspace: wide center canvas + floating right mentor card */
+  /* Main expansive workspace: wide center canvas + full-height right mentor card */
   .pro-workspace {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 340px;
     gap: 1rem;
-    align-items: start;
+    align-items: stretch;
     min-block-size: 0;
   }
 
@@ -151,6 +159,7 @@
     flex-direction: column;
     gap: 0.75rem;
     min-inline-size: 0;
+    min-block-size: 0;
   }
 
   /* Floating Right AI Mentor Card */
@@ -164,10 +173,14 @@
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
+    min-block-size: 0;
+    overflow-y: auto;
+    box-sizing: border-box;
   }
 
   /* Floating Bottom Action Dock */
   .floating-dock {
+    flex-shrink: 0;
     align-self: center;
     display: flex;
     flex-wrap: wrap;
@@ -185,6 +198,7 @@
   @media (max-width: 1080px) {
     .pro-workspace {
       grid-template-columns: 1fr;
+      align-items: start;
     }
   }
 }
@@ -331,6 +345,7 @@
 
   /* Center 2.5D Board Container */
   .board-canvas-wrap {
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
@@ -339,9 +354,12 @@
     background-color: var(--bg-surface-solid);
     border: 1px solid var(--border-subtle);
     box-shadow: var(--shadow-float);
+    min-block-size: 0;
+    box-sizing: border-box;
   }
 
   .board-hud {
+    flex-shrink: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -375,9 +393,10 @@
   }
 
   .wiring-svg {
+    flex: 1;
     inline-size: 100%;
-    block-size: auto;
-    max-block-size: 560px;
+    block-size: 100%;
+    min-block-size: 460px;
     display: block;
     user-select: none;
     touch-action: manipulation;
