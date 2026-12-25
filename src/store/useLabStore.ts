@@ -164,11 +164,17 @@ export const useLabStore = create<LabState>((set, get) => ({
       ...w,
       id: `wire-${wireCounter++}`,
     }))
-    set({
+    set((state) => ({
       wires: presetWires,
       pendingPin: null,
-      mcbClosed: false,
-    })
+      mcbClosed: true,
+      switchStates: {
+        ...state.switchStates,
+        sw1: true,
+        'sw-ser:1': true,
+        'sw-ser:2': true,
+      },
+    }))
   },
 
   selectComponent: (selectedComponentId) =>

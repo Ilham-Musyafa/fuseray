@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
+import type { WireConnection } from '../types/circuit'
+import { solveCircuit } from './circuitSolver'
+
+function toWires(
+  items: Omit<WireConnection, 'id'>[],
+): WireConnection[] {
+  return items.map((w, idx) => ({ ...w, id: `w-${idx + 1}` }))
+}
+
+describe('FuseRay deterministic circuitSolver', () => {
+  const singleLayout = LIGHTING_LAYOUTS['lighting-single']
+
+  it('energizes lamp and grounded socket safely when correct preset is ON', () => {
+    const wires = toWires(singleLayout.presets.correct)
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: true })
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.mcbTripped).toBe(false)
+    expect(res.energizedLampIds).toEqual(['lamp1'])
+    expect(res.energizedSocketIds).toEqual(['sock1'])
+    expect(res.groundedSocketIds).toEqual(['sock1'])
+    expect(res.violations).toHaveLength(0)
+    expect(res.isSafePass).toBe(true)
+    expect(res.loadWatts).toBe(60)
+    expect(res.loadAmps).toBe(0.26)
+  })
+
+  it('turns lamp OFF while keeping socket live when switch S1 is OFF', () => {
+    const wires = toWires(singleLayout.presets.correct)
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: false })
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.energizedLampIds).toEqual([])
+    expect(res.energizedSocketIds).toEqual(['sock1'])
+    expect(res.livePhaseNodes).not.toContain('lamp1:L')
+    expect(res.violations).toHaveLength(0)
+  })
+
+  it('triggers instant MCB TRIP on direct Phase-to-Neutral short circuit', () => {
+    const wires = toWires(singleLayout.presets.short)
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: false })
+
+    expect(res.shortCircuit).toBe(true)
+    expect(res.mcbTripped).toBe(true)
+    expect(res.energizedLampIds).toEqual([])
+    expect(res.isSafePass).toBe(false)
+    expect(res.violations.some((v) => v.code === 'SHORT_CIRCUIT')).toBe(true)
+  })
+
+  it('detects PUIL/IEC Neutral-Switch shock hazard violation', () => {
+    const wires = toWires(singleLayout.presets['neutral-switch'])
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: true })
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.energizedLampIds).toEqual(['lamp1'])
+    expect(
+      res.violations.some((v) => v.code === 'NEUTRAL_SWITCH_VIOLATION'),
+    ).toBe(true)
+    expect(res.violations.some((v) => v.code === 'MISSING_EARTH_PE')).toBe(true)
+    expect(res.isSafePass).toBe(false)
+  })
+
+  it('toggles corridor lamp from either SPDT switch in Two-Way Hotel circuit', () => {
+    const hotelLayout = LIGHTING_LAYOUTS['lighting-hotel']
+    const wires = toWires(hotelLayout.presets.correct)
+
+    // Both on T1 -> lamp ON
+    const bothT1 = solveCircuit(hotelLayout.components, wires, true, {
+      'sw-h1': false,
+      'sw-h2': false,
+    })
+    expect(bothT1.energizedLampIds).toEqual(['lamp1'])
+
+    // Flip S1 to T2 while S2 stays T1 -> lamp OFF
+    const mismatch = solveCircuit(hotelLayout.components, wires, true, {
+      'sw-h1': true,
+      'sw-h2': false,
+    })
+    expect(mismatch.energizedLampIds).toEqual([])
+
+    // Flip S2 to T2 as well -> lamp ON again
+    const bothT2 = solveCircuit(hotelLayout.components, wires, true, {
+      'sw-h1': true,
+      'sw-h2': true,
+    })
+    expect(bothT2.energizedLampIds).toEqual(['lamp1'])
+  })
+})

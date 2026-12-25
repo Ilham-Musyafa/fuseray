@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
+import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { useLabStore } from './store/useLabStore'
 import type { ExerciseId, MentorTabId } from './types/circuit'
@@ -28,6 +29,7 @@ export function App() {
     activeMentorTab,
     mcbClosed,
     wires,
+    switchStates,
     selectedComponentId,
     setLocale,
     toggleTheme,
@@ -48,6 +50,11 @@ export function App() {
     activeExercise === 'motor-dol'
       ? LIGHTING_LAYOUTS['lighting-single']
       : LIGHTING_LAYOUTS[activeExercise]
+
+  const sim = useMemo(
+    () => solveCircuit(currentLayout.components, wires, mcbClosed, switchStates),
+    [currentLayout.components, wires, mcbClosed, switchStates],
+  )
 
   const selectedComponent = currentLayout.components.find(
     (c) => c.id === selectedComponentId,
@@ -173,7 +180,7 @@ export function App() {
       {/* Expansive Center 2.5D Canvas + Floating Right AI Mentor Card */}
       <main className="pro-workspace">
         <section className="canvas-column" aria-label={t.workbenchTitle}>
-          <WiringBoard25D />
+          <WiringBoard25D sim={sim} />
         </section>
 
         <aside className="floating-mentor" aria-label={t.mentorHeading}>
@@ -221,13 +228,17 @@ export function App() {
                 }}
               >
                 <Activity size={14} />
-                <span>NETLIST · {wires.length} WIRES</span>
+                <span>NETLIST &amp; SOLVER · {wires.length} WIRES</span>
               </div>
               <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '0.7rem' }}>
                 {JSON.stringify(
                   {
                     exercise: activeExercise,
                     mcbClosed,
+                    mcbTripped: sim.mcbTripped,
+                    energizedLamps: sim.energizedLampIds,
+                    loadWatts: sim.loadWatts,
+                    violations: sim.violations.map((v) => v.code),
                     wires: wires.map((w) => ({
                       from: `${w.fromComponentId}.${w.fromPinId}`,
                       to: `${w.toComponentId}.${w.toPinId}`,
@@ -241,6 +252,47 @@ export function App() {
             </div>
           ) : (
             <div className="agent-stack" role="tabpanel">
+              {sim.violations.length > 0 && (
+                <div className="agent-stack">
+                  {sim.violations.map((v) => (
+                    <div
+                      key={v.code}
+                      className={`violation-item ${
+                        v.severity === 'error'
+                          ? 'violation-error'
+                          : 'violation-warning'
+                      }`}
+                    >
+                      <span className="violation-title">
+                        {locale === 'en' ? v.titleEn : v.titleId}
+                      </span>
+                      <span>{locale === 'en' ? v.detailEn : v.detailId}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {sim.isSafePass && (
+                <div
+                  className="violation-item"
+                  style={{
+                    backgroundColor: 'var(--status-safe-soft)',
+                    borderColor: 'rgb(22 163 74 / 30%)',
+                  }}
+                >
+                  <span className="violation-title">
+                    {locale === 'en'
+                      ? '✓ IEC 60364 / PUIL Compliant'
+                      : '✓ Lulus Standar PUIL / IEC 60364'}
+                  </span>
+                  <span>
+                    {locale === 'en'
+                      ? `Lamp energized safely (${sim.loadWatts}W · ${sim.loadAmps}A) with Phase switched and PE grounded.`
+                      : `Lampu menyala aman (${sim.loadWatts}W · ${sim.loadAmps}A), Fase diputus saklar, dan stop kontak ber-PE.`}
+                  </span>
+                </div>
+              )}
+
               {selectedComponent && (
                 <article className="agent-card agent-card-active">
                   <h3 className="agent-card-title">

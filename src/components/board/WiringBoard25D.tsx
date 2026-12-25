@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
-import type { BoardComponentDef, WireType } from '../../types/circuit'
+import type { BoardComponentDef, SimulationResult, WireType } from '../../types/circuit'
 import { Component25D } from './Component25D'
 
 const WIRE_COLORS: Record<WireType, string> = {
@@ -52,7 +52,11 @@ function buildWirePath(
   return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`
 }
 
-export function WiringBoard25D() {
+interface WiringBoard25DProps {
+  sim: SimulationResult
+}
+
+export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
@@ -84,6 +88,8 @@ export function WiringBoard25D() {
       ? LIGHTING_LAYOUTS['lighting-single']
       : LIGHTING_LAYOUTS[activeExercise]
 
+  const faultPins = sim.violations.flatMap((v) => v.affectedPins)
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && pendingPin) {
@@ -109,10 +115,30 @@ export function WiringBoard25D() {
     ? getPinCoords(layout.components, pendingPin.componentId, pendingPin.pinId)
     : null
 
+  const statusPillClass = sim.mcbTripped
+    ? 'sim-pill sim-pill-danger'
+    : sim.violations.length > 0
+      ? 'sim-pill sim-pill-warn'
+      : sim.isSafePass
+        ? 'sim-pill sim-pill-safe'
+        : 'board-badge'
+
+  const statusPillText = sim.mcbTripped
+    ? locale === 'en'
+      ? '⚡ MCB TRIPPED · SHORT CIRCUIT'
+      : '⚡ MCB TRIP · KORSLETING'
+    : sim.violations.length > 0
+      ? locale === 'en'
+        ? `⚠ ${sim.violations.length} PUIL ISSUE`
+        : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
+      : sim.isSafePass
+        ? `✓ IEC/PUIL PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+        : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
+
   return (
     <div className="board-canvas-wrap">
       <div className="board-hud">
-        <span className="board-badge">{t.workbenchReadyBadge}</span>
+        <span className={statusPillClass}>{statusPillText}</span>
         <span className="board-hint">
           {pendingPin ? t.pendingPinHint : t.wiringHint}
         </span>
@@ -297,9 +323,14 @@ export function WiringBoard25D() {
             locale={locale}
             theme={theme}
             mcbClosed={mcbClosed}
+            mcbTripped={sim.mcbTripped}
             switchStates={switchStates}
             pendingPin={pendingPin}
             isSelected={selectedComponentId === comp.id}
+            isEnergized={sim.energizedLampIds.includes(comp.id)}
+            isSocketLive={sim.energizedSocketIds.includes(comp.id)}
+            isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
+            faultPins={faultPins}
             onPinClick={handlePinClick}
             onToggleMcb={toggleMcb}
             onToggleSwitch={toggleSwitch}
@@ -325,6 +356,7 @@ export function WiringBoard25D() {
             const d = buildWirePath(p1.x, p1.y, p2.x, p2.y, idx)
             const color = WIRE_COLORS[wire.wireType]
             const isHovered = hoveredWireId === wire.id
+            const isLiveCurrent = sim.activeWireIds.includes(wire.id)
 
             return (
               <g
@@ -344,7 +376,7 @@ export function WiringBoard25D() {
                   d={d}
                   transform="translate(2, 6)"
                   fill="none"
-                  stroke="rgba(0,0,0,0.45)"
+                  stroke={isLight ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.45)'}
                   strokeWidth={7}
                   strokeLinecap="round"
                 />
@@ -379,6 +411,20 @@ export function WiringBoard25D() {
                     strokeWidth={6}
                     strokeDasharray="10 10"
                     strokeLinecap="butt"
+                  />
+                )}
+
+                {/* Live animated electrical current pulse */}
+                {isLiveCurrent && (
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="#FEF08A"
+                    strokeWidth={2.8}
+                    strokeDasharray="6 14"
+                    strokeLinecap="round"
+                    className="wire-current-flow"
+                    pointerEvents="none"
                   />
                 )}
 
