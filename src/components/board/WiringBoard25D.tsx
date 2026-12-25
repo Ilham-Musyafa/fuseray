@@ -61,6 +61,7 @@ export function WiringBoard25D() {
 
   const {
     locale,
+    theme,
     activeExercise,
     selectedWireType,
     mcbClosed,
@@ -76,6 +77,7 @@ export function WiringBoard25D() {
     selectComponent,
   } = useLabStore()
 
+  const isLight = theme === 'light'
   const t = TRANSLATIONS[locale]
   const layout =
     activeExercise === 'motor-dol'
@@ -135,7 +137,7 @@ export function WiringBoard25D() {
             <feGaussianBlur in="SourceAlpha" stdDeviation="4" />
             <feOffset dx="2" dy="4" />
             <feComponentTransfer>
-              <feFuncA type="linear" slope="0.55" />
+              <feFuncA type="linear" slope={isLight ? 0.18 : 0.55} />
             </feComponentTransfer>
             <feMerge>
               <feMergeNode />
@@ -144,16 +146,16 @@ export function WiringBoard25D() {
           </filter>
 
           <linearGradient id="panelBackplate" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#141923" />
-            <stop offset="100%" stopColor="#0C1017" />
+            <stop offset="0%" stopColor={isLight ? '#FFFFFF' : '#141923'} />
+            <stop offset="100%" stopColor={isLight ? '#F1F5F9' : '#0C1017'} />
           </linearGradient>
 
           <linearGradient id="dinRailMetal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="28%" stopColor="#94A3B8" />
-            <stop offset="50%" stopColor="#334155" />
-            <stop offset="82%" stopColor="#64748B" />
-            <stop offset="100%" stopColor="#1E293B" />
+            <stop offset="0%" stopColor={isLight ? '#CBD5E1' : '#475569'} />
+            <stop offset="28%" stopColor={isLight ? '#F1F5F9' : '#94A3B8'} />
+            <stop offset="50%" stopColor={isLight ? '#94A3B8' : '#334155'} />
+            <stop offset="82%" stopColor={isLight ? '#CBD5E1' : '#64748B'} />
+            <stop offset="100%" stopColor={isLight ? '#64748B' : '#1E293B'} />
           </linearGradient>
 
           <linearGradient id="supplyBody" x1="0" y1="0" x2="0" y2="1">
@@ -162,13 +164,13 @@ export function WiringBoard25D() {
           </linearGradient>
 
           <linearGradient id="breakerBody" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F8FAFC" />
-            <stop offset="100%" stopColor="#CBD5E1" />
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#E2E8F0" />
           </linearGradient>
 
           <linearGradient id="switchFrame" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F1F5F9" />
-            <stop offset="100%" stopColor="#CBD5E1" />
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="100%" stopColor="#E2E8F0" />
           </linearGradient>
 
           <linearGradient id="fixtureBody" x1="0" y1="0" x2="0" y2="1">
@@ -183,8 +185,8 @@ export function WiringBoard25D() {
           </radialGradient>
 
           <radialGradient id="bulbOff" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stopColor="#64748B" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#1E293B" stopOpacity="0.9" />
+            <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#334155" stopOpacity="0.9" />
           </radialGradient>
 
           <radialGradient id="bulbOn" cx="40%" cy="35%" r="65%">
@@ -199,15 +201,15 @@ export function WiringBoard25D() {
           </radialGradient>
         </defs>
 
-        {/* Industrial Enclosure Backplate */}
+        {/* Architectural Panel Backplate */}
         <rect
           x={12}
           y={12}
           width={896}
           height={516}
-          rx={16}
+          rx={18}
           fill="url(#panelBackplate)"
-          stroke="#273142"
+          stroke={isLight ? '#E2E8F0' : '#273142'}
           strokeWidth={1.5}
         />
 
@@ -219,41 +221,67 @@ export function WiringBoard25D() {
           [888, 508],
         ].map(([cx, cy], idx) => (
           <g key={idx} transform={`translate(${cx}, ${cy})`}>
-            <circle r={6} fill="#1E293B" stroke="#475569" strokeWidth={1.2} />
-            <line x1={-3} y1={-3} x2={3} y2={3} stroke="#64748B" strokeWidth={1.2} />
+            <circle
+              r={6}
+              fill={isLight ? '#E2E8F0' : '#1E293B'}
+              stroke={isLight ? '#94A3B8' : '#475569'}
+              strokeWidth={1.2}
+            />
+            <line
+              x1={-3}
+              y1={-3}
+              x2={3}
+              y2={3}
+              stroke={isLight ? '#64748B' : '#64748B'}
+              strokeWidth={1.2}
+            />
           </g>
         ))}
 
-        {/* Top 35mm Metallic DIN Rail (Supply / MCB / Lamps) */}
+        {/* Top 35mm Metallic DIN Rail */}
         <g transform="translate(36, 134)">
-          <rect x={0} y={8} width={848} height={28} rx={3} fill="rgba(0,0,0,0.45)" />
+          <rect
+            x={0}
+            y={7}
+            width={848}
+            height={28}
+            rx={3}
+            fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
+          />
           <rect x={0} y={0} width={848} height={28} rx={3} fill="url(#dinRailMetal)" />
-          <line x1={8} y1={6} x2={840} y2={6} stroke="#E2E8F0" strokeOpacity={0.3} strokeWidth={1} />
-          <line x1={8} y1={22} x2={840} y2={22} stroke="#0F172A" strokeOpacity={0.5} strokeWidth={1} />
+          <line x1={8} y1={6} x2={840} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
+          <line x1={8} y1={22} x2={840} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
         </g>
 
-        {/* Bottom Wall-Mount Rail (Switches / Sockets) */}
+        {/* Bottom Wall-Mount Rail */}
         <g transform="translate(36, 388)">
-          <rect x={0} y={8} width={848} height={26} rx={3} fill="rgba(0,0,0,0.45)" />
-          <rect x={0} y={0} width={848} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
+          <rect
+            x={0}
+            y={7}
+            width={848}
+            height={26}
+            rx={3}
+            fill={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.45)'}
+          />
+          <rect x={0} y={0} width={848} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
         </g>
 
-        {/* Wiring Cable Trunking Channel Hint (Middle Conduit) */}
+        {/* Wiring Conduit Channel */}
         <rect
           x={42}
           y={258}
           width={836}
           height={42}
-          rx={6}
-          fill="#0B0F16"
-          stroke="#1E293B"
+          rx={8}
+          fill={isLight ? '#F8FAFC' : '#0B0F16'}
+          stroke={isLight ? '#CBD5E1' : '#1E293B'}
           strokeDasharray="6 6"
         />
         <text
           x={460}
           y={283}
           textAnchor="middle"
-          fill="#334155"
+          fill={isLight ? '#94A3B8' : '#334155'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={10}
           letterSpacing="0.16em"
@@ -267,6 +295,7 @@ export function WiringBoard25D() {
             key={comp.id}
             component={comp}
             locale={locale}
+            theme={theme}
             mcbClosed={mcbClosed}
             switchStates={switchStates}
             pendingPin={pendingPin}

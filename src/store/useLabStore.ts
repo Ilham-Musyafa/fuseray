@@ -7,12 +7,14 @@ import type {
   ModuleId,
   PinRef,
   PresetKind,
+  ThemeMode,
   WireConnection,
   WireType,
 } from '../types/circuit'
 
 interface LabState {
   locale: Locale
+  theme: ThemeMode
   activeModule: ModuleId
   activeExercise: ExerciseId
   selectedWireType: WireType
@@ -23,6 +25,7 @@ interface LabState {
   switchStates: Record<string, boolean>
   selectedComponentId: string | null
   setLocale: (locale: Locale) => void
+  toggleTheme: () => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
   setActiveMentorTab: (tab: MentorTabId) => void
@@ -46,6 +49,7 @@ let wireCounter = 1
 
 export const useLabStore = create<LabState>((set, get) => ({
   locale: 'en',
+  theme: 'light',
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
   selectedWireType: 'L1',
@@ -63,6 +67,9 @@ export const useLabStore = create<LabState>((set, get) => ({
   selectedComponentId: null,
 
   setLocale: (locale) => set({ locale }),
+
+  toggleTheme: () =>
+    set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
   setActiveExercise: (activeExercise, activeModule) =>
     set({

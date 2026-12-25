@@ -1,5 +1,7 @@
 export type Locale = 'en' | 'id'
 
+export type ThemeMode = 'light' | 'dark'
+
 export type ModuleId = 'lighting' | 'motor3p'
 
 export type ExerciseId =

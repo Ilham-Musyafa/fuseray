@@ -1,8 +1,9 @@
-import type { BoardComponentDef, Locale, PinRef } from '../../types/circuit'
+import type { BoardComponentDef, Locale, PinRef, ThemeMode } from '../../types/circuit'
 
 interface Component25DProps {
   component: BoardComponentDef
   locale: Locale
+  theme: ThemeMode
   mcbClosed: boolean
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
@@ -17,15 +18,16 @@ interface Component25DProps {
 const PIN_RING_COLOR: Record<string, string> = {
   phase: '#D97706',
   switched: '#F59E0B',
-  common: '#FACC15',
-  traveler: '#FB923C',
-  neutral: '#38BDF8',
-  earth: '#84CC16',
+  common: '#D97706',
+  traveler: '#EA580C',
+  neutral: '#0284C7',
+  earth: '#65A30D',
 }
 
 export function Component25D({
   component,
   locale,
+  theme,
   mcbClosed,
   switchStates,
   pendingPin,
@@ -40,6 +42,7 @@ export function Component25D({
   const label = locale === 'en' ? component.labelEn : component.labelId
   const depthX = 7
   const depthY = 8
+  const isLight = theme === 'light'
 
   return (
     <g
@@ -508,8 +511,8 @@ export function Component25D({
         x={width / 2}
         y={y < 200 ? -16 : height + 24}
         textAnchor="middle"
-        fill="#CBD5E1"
-        fontSize={11}
+        fill={isLight ? '#334155' : '#CBD5E1'}
+        fontSize={11.5}
         fontWeight={600}
       >
         {label}
@@ -543,8 +546,8 @@ export function Component25D({
             {isPending && (
               <circle
                 r={12}
-                fill="rgba(250, 204, 21, 0.22)"
-                stroke="#FACC15"
+                fill="rgba(250, 204, 21, 0.28)"
+                stroke="#F59E0B"
                 strokeWidth={2}
                 className="pin-pulse"
               />
@@ -553,8 +556,8 @@ export function Component25D({
             {/* Outer colored collar */}
             <circle
               r={8.5}
-              fill="#0F172A"
-              stroke={isPending ? '#FACC15' : ringColor}
+              fill={isLight ? '#1E293B' : '#0F172A'}
+              stroke={isPending ? '#F59E0B' : ringColor}
               strokeWidth={2}
             />
 
@@ -576,15 +579,23 @@ export function Component25D({
               y={labelY - 10}
               width={36}
               height={13}
-              rx={3}
-              fill="rgba(11, 14, 19, 0.88)"
+              rx={3.5}
+              fill={isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(11, 14, 19, 0.88)'}
+              stroke={isLight ? '#CBD5E1' : 'none'}
+              strokeWidth={0.75}
               pointerEvents="none"
             />
             <text
               x={0}
               y={labelY}
               textAnchor="middle"
-              fill={isPending ? '#FACC15' : '#F1F5F9'}
+              fill={
+                isPending
+                  ? '#D97706'
+                  : isLight
+                    ? '#0F172A'
+                    : '#F1F5F9'
+              }
               fontFamily="JetBrains Mono, monospace"
               fontSize={9}
               fontWeight={700}
