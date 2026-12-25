@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
   Moon,
   Power,
   ShieldAlert,
   Sun,
   Trash2,
+  Upload,
   Zap,
 } from 'lucide-react'
 import {
@@ -19,7 +21,7 @@ import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { useLabStore } from './store/useLabStore'
-import type { ExerciseId } from './types/circuit'
+import type { CircuitLoadoutJson, ExerciseId } from './types/circuit'
 
 export function App() {
   const {
@@ -38,13 +40,70 @@ export function App() {
     setSelectedWireType,
     toggleMcb,
     loadPreset,
+    loadCustomLoadout,
     clearWires,
   } = useLabStore()
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [mentorReport, setMentorReport] = useState<MentorPipelineResult | null>(
     null,
   )
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+
+  const handleExportLoadout = () => {
+    const payload: CircuitLoadoutJson = {
+      schemaVersion: 'fuseray-loadout/v1',
+      exportedAt: new Date().toISOString(),
+      exerciseId: activeExercise,
+      mcbClosed,
+      wires: wires.map(({ fromComponentId, fromPinId, toComponentId, toPinId, wireType }) => ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+      })),
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json',
+    })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `fuseray-${activeExercise}-loadout.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleImportLoadout = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as Partial<CircuitLoadoutJson>
+        if (
+          parsed.exerciseId &&
+          Array.isArray(parsed.wires) &&
+          parsed.exerciseId in LIGHTING_LAYOUTS
+        ) {
+          const meta = EXERCISES.find((ex) => ex.id === parsed.exerciseId)
+          if (meta) {
+            loadCustomLoadout(
+              meta.id,
+              meta.moduleId,
+              parsed.wires,
+              parsed.mcbClosed ?? true,
+            )
+          }
+        }
+      } catch {
+        // Ignore malformed JSON silently
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
+  }
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -307,6 +366,39 @@ export function App() {
           <Trash2 size={14} />
           <span>{t.clearWires}</span>
         </button>
+
+        <span className="dock-divider" aria-hidden="true" />
+
+        <button
+          id="btn-export-json"
+          type="button"
+          className="wire-pill"
+          disabled={wires.length === 0}
+          onClick={handleExportLoadout}
+          title={locale === 'en' ? 'Export current wiring as JSON loadout' : 'Unduh rangkaian saat ini sebagai file JSON'}
+        >
+          <Download size={14} />
+          <span>{locale === 'en' ? 'Export JSON' : 'Ekspor JSON'}</span>
+        </button>
+
+        <button
+          id="btn-import-json"
+          type="button"
+          className="wire-pill"
+          onClick={() => fileInputRef.current?.click()}
+          title={locale === 'en' ? 'Load a saved FuseRay JSON circuit file' : 'Muat file soal rangkaian JSON FuseRay'}
+        >
+          <Upload size={14} />
+          <span>{locale === 'en' ? 'Import JSON' : 'Impor JSON'}</span>
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleImportLoadout}
+          style={{ display: 'none' }}
+          aria-label="Import FuseRay JSON Loadout"
+        />
       </footer>
     </div>
   )

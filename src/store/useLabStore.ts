@@ -39,6 +39,12 @@ interface LabState {
   removeWire: (wireId: string) => void
   clearWires: () => void
   loadPreset: (kind: PresetKind) => void
+  loadCustomLoadout: (
+    exerciseId: ExerciseId,
+    moduleId: ModuleId,
+    wires: Omit<WireConnection, 'id'>[],
+    mcbClosed?: boolean,
+  ) => void
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
 }
@@ -67,6 +73,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     'sw-ser:2': false,
     'sw-h1': false,
     'sw-h2': false,
+    'sw-cross': false,
     'pb-start': false,
     'pb-stop': false,
   },
@@ -220,6 +227,32 @@ export const useLabStore = create<LabState>((set, get) => ({
         sw1: true,
         'sw-ser:1': true,
         'sw-ser:2': true,
+        'pb-start': true,
+        'pb-stop': false,
+      },
+    }))
+  },
+
+  loadCustomLoadout: (exerciseId, moduleId, rawWires, mcbClosed = true) => {
+    const loadedWires = rawWires.map((w) => ({
+      ...w,
+      id: `wire-${wireCounter++}`,
+    }))
+    set((state) => ({
+      activeExercise: exerciseId,
+      activeModule: moduleId,
+      wires: loadedWires,
+      pendingPin: null,
+      mcbClosed,
+      torTripped: false,
+      highlightedPins: [],
+      selectedComponentId: null,
+      switchStates: {
+        ...state.switchStates,
+        sw1: true,
+        'sw-ser:1': true,
+        'sw-ser:2': true,
+        'sw-cross': false,
         'pb-start': true,
         'pb-stop': false,
       },

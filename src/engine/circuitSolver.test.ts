@@ -144,5 +144,49 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(res.violations.some((v) => v.code === 'TOR_TRIPPED')).toBe(true)
     expect(res.isSafePass).toBe(false)
   })
+
+  it('toggles hallway lamp from any of the 3 switches in Level 4 Cross Switch circuit', () => {
+    const crossLayout = LIGHTING_LAYOUTS['lighting-intermediate']
+    const wires = toWires(crossLayout.presets.correct)
+
+    // Initial straight path -> lamp ON
+    const s0 = solveCircuit(crossLayout.components, wires, true, {
+      'sw-h1': false,
+      'sw-cross': false,
+      'sw-h2': false,
+    })
+    expect(s0.energizedLampIds).toEqual(['lamp1'])
+    expect(s0.isSafePass).toBe(true)
+
+    // Flip middle Cross Switch S2 -> lamp OFF
+    const s1 = solveCircuit(crossLayout.components, wires, true, {
+      'sw-h1': false,
+      'sw-cross': true,
+      'sw-h2': false,
+    })
+    expect(s1.energizedLampIds).toEqual([])
+
+    // Flip S3 -> lamp ON again
+    const s2 = solveCircuit(crossLayout.components, wires, true, {
+      'sw-h1': false,
+      'sw-cross': true,
+      'sw-h2': true,
+    })
+    expect(s2.energizedLampIds).toEqual(['lamp1'])
+  })
+
+  it('energizes both 6A Lighting Group and 10A Grounded Socket Group in Level 5 Dual-Group Panel', () => {
+    const dualLayout = LIGHTING_LAYOUTS['lighting-dual-group']
+    const wires = toWires(dualLayout.presets.correct)
+
+    const res = solveCircuit(dualLayout.components, wires, true, { sw1: true })
+    expect(res.shortCircuit).toBe(false)
+    expect(res.energizedLampIds).toEqual(['lamp1'])
+    expect(res.energizedSocketIds).toEqual(['sock1'])
+    expect(res.groundedSocketIds).toEqual(['sock1'])
+    expect(res.violations).toHaveLength(0)
+    expect(res.isSafePass).toBe(true)
+  })
 })
+
 
