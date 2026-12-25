@@ -117,6 +117,12 @@ export interface Translations {
   agent3Desc: string
   traceNote: string
   footerStatus: string
+  clearWires: string
+  wireCountLabel: string
+  wiringHint: string
+  pendingPinHint: string
+  clickWireRemove: string
+  coachSelectHint: string
 }
 
 export const TRANSLATIONS: Record<Locale, Translations> = {
@@ -134,10 +140,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     presetShort: 'Load Short-Circuit Fault',
     presetNeutralSwitch: 'Load Neutral-Switch Violation',
     workbenchTitle: 'Interactive Wiring Board',
-    workbenchReadyBadge: 'PR #1 Shell · Board Engine Next',
+    workbenchReadyBadge: '2.5D IEC Panel',
     workbenchPlaceholderTitle: 'SVG Pin-to-Pin Wiring Canvas Ready',
     workbenchPlaceholderBody:
-      'This studio workbench hosts the interactive IEC/PUIL electrical panel, real-time short-circuit MCB trip simulation, and live current-flow animation.',
+      'Click any brass terminal screw to start a conductor, then click a destination terminal. Click any wire to remove it.',
     mcbLabel: 'Main MCB 10A',
     mcbOn: 'ENERGIZED',
     mcbOff: 'ISOLATED',
@@ -155,10 +161,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       'Pinpoints root causes and outputs pin-by-pin repair steps highlighted directly on the SVG board.',
     agent3Title: '3. Lab Coach',
     agent3Desc:
-      'Explains clicked terminals and recommends the next vocational wiring challenge.',
+      'Click any 2.5D component on the board to inspect its terminal functions and IEC/PUIL rules.',
     traceNote:
       'Multi-agent handoff trace (Inspector → Troubleshooter → Lab Coach) will stream live latency & JSON payloads here.',
     footerStatus: 'Offline-ready PWA · Built for ForgeHacks Dec 2026',
+    clearWires: 'Clear Wires',
+    wireCountLabel: 'Wires',
+    wiringHint: 'Click a terminal pin to start wiring · Click any wire to delete · Click switch/MCB to toggle',
+    pendingPinHint: 'Select destination terminal (or press Esc / click same pin to cancel)',
+    clickWireRemove: 'Click wire to disconnect',
+    coachSelectHint: 'Tip: Click any component body on the 2.5D board to inspect how it works.',
   },
   id: {
     tagline: 'Lab Instalasi Listrik & Mentor AI 3-Agent',
@@ -174,10 +186,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     presetShort: 'Muat Contoh Korsleting',
     presetNeutralSwitch: 'Muat Salah Polaritas (Saklar di Netral)',
     workbenchTitle: 'Papan Wiring Interaktif',
-    workbenchReadyBadge: 'PR #1 Fondasi · Engine di PR #2',
+    workbenchReadyBadge: 'Panel 2.5D PUIL',
     workbenchPlaceholderTitle: 'Kanvas Wiring SVG Pin-ke-Pin Siap',
     workbenchPlaceholderBody:
-      'Area kerja ini akan memuat panel instalasi listrik interaktif standar PUIL, simulasi MCB trip otomatis saat korsleting, dan animasi aliran arus real-time.',
+      'Klik baut terminal kuningan untuk memulai kabel, lalu klik terminal tujuan. Klik kabel untuk melepasnya.',
     mcbLabel: 'MCB Utama 10A',
     mcbOn: 'BERTEGANGAN',
     mcbOff: 'TERPUTUS',
@@ -195,9 +207,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       'Menjelaskan akar masalah dan langkah perbaikan pin-per-pin yang langsung disorot di papan SVG.',
     agent3Title: '3. Lab Coach',
     agent3Desc:
-      'Menjelaskan fungsi terminal yang diklik serta memberi tantangan praktik SMK berikutnya.',
+      'Klik komponen 2.5D mana saja di papan untuk melihat fungsi terminal dan aturan PUIL-nya.',
     traceNote:
       'Jejak koordinasi multi-agent (Inspector → Troubleshooter → Lab Coach) akan menampilkan latensi & JSON handoff secara langsung.',
     footerStatus: 'PWA Siap Offline · Dibangun untuk ForgeHacks Des 2026',
+    clearWires: 'Hapus Semua Kabel',
+    wireCountLabel: 'Kabel',
+    wiringHint: 'Klik pin terminal untuk tarik kabel · Klik kabel untuk lepas · Klik saklar/MCB untuk ubah posisi',
+    pendingPinHint: 'Klik terminal tujuan (atau tekan Esc / klik pin sama untuk batal)',
+    clickWireRemove: 'Klik kabel untuk melepas',
+    coachSelectHint: 'Tips: Klik bodi komponen di papan 2.5D untuk melihat penjelasan teknisnya.',
   },
 }

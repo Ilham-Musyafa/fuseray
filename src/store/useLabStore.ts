@@ -1,9 +1,13 @@
 import { create } from 'zustand'
+import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
 import type {
   ExerciseId,
   Locale,
   MentorTabId,
   ModuleId,
+  PinRef,
+  PresetKind,
+  WireConnection,
   WireType,
 } from '../types/circuit'
 
@@ -14,24 +18,155 @@ interface LabState {
   selectedWireType: WireType
   activeMentorTab: MentorTabId
   mcbClosed: boolean
+  wires: WireConnection[]
+  pendingPin: PinRef | null
+  switchStates: Record<string, boolean>
+  selectedComponentId: string | null
   setLocale: (locale: Locale) => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
   setActiveMentorTab: (tab: MentorTabId) => void
   toggleMcb: () => void
+  toggleSwitch: (switchKey: string) => void
+  handlePinClick: (componentId: string, pinId: string) => void
+  cancelPendingPin: () => void
+  removeWire: (wireId: string) => void
+  clearWires: () => void
+  loadPreset: (kind: PresetKind) => void
+  selectComponent: (componentId: string | null) => void
 }
 
-export const useLabStore = create<LabState>((set) => ({
+function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
+  const p1 = `${aComp}:${aPin}`
+  const p2 = `${bComp}:${bPin}`
+  return p1 < p2 ? `${p1}--${p2}` : `${p2}--${p1}`
+}
+
+let wireCounter = 1
+
+export const useLabStore = create<LabState>((set, get) => ({
   locale: 'en',
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
   selectedWireType: 'L1',
   activeMentorTab: 'inspector',
   mcbClosed: false,
+  wires: [],
+  pendingPin: null,
+  switchStates: {
+    sw1: false,
+    'sw-ser:1': false,
+    'sw-ser:2': false,
+    'sw-h1': false,
+    'sw-h2': false,
+  },
+  selectedComponentId: null,
+
   setLocale: (locale) => set({ locale }),
+
   setActiveExercise: (activeExercise, activeModule) =>
-    set({ activeExercise, activeModule, mcbClosed: false }),
+    set({
+      activeExercise,
+      activeModule,
+      mcbClosed: false,
+      wires: [],
+      pendingPin: null,
+      selectedComponentId: null,
+    }),
+
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
+
   setActiveMentorTab: (activeMentorTab) => set({ activeMentorTab }),
+
   toggleMcb: () => set((state) => ({ mcbClosed: !state.mcbClosed })),
+
+  toggleSwitch: (switchKey) =>
+    set((state) => ({
+      switchStates: {
+        ...state.switchStates,
+        [switchKey]: !state.switchStates[switchKey],
+      },
+    })),
+
+  handlePinClick: (componentId, pinId) => {
+    const { pendingPin, wires, selectedWireType } = get()
+    if (!pendingPin) {
+      set({ pendingPin: { componentId, pinId } })
+      return
+    }
+
+    if (
+      pendingPin.componentId === componentId &&
+      pendingPin.pinId === pinId
+    ) {
+      set({ pendingPin: null })
+      return
+    }
+
+    const candidateKey = makeWireKey(
+      pendingPin.componentId,
+      pendingPin.pinId,
+      componentId,
+      pinId,
+    )
+
+    const exists = wires.some(
+      (w) =>
+        makeWireKey(
+          w.fromComponentId,
+          w.fromPinId,
+          w.toComponentId,
+          w.toPinId,
+        ) === candidateKey,
+    )
+
+    if (exists) {
+      set({ pendingPin: null })
+      return
+    }
+
+    const nextWire: WireConnection = {
+      id: `wire-${wireCounter++}`,
+      fromComponentId: pendingPin.componentId,
+      fromPinId: pendingPin.pinId,
+      toComponentId: componentId,
+      toPinId: pinId,
+      wireType: selectedWireType,
+    }
+
+    set({
+      wires: [...wires, nextWire],
+      pendingPin: null,
+    })
+  },
+
+  cancelPendingPin: () => set({ pendingPin: null }),
+
+  removeWire: (wireId) =>
+    set((state) => ({
+      wires: state.wires.filter((w) => w.id !== wireId),
+    })),
+
+  clearWires: () => set({ wires: [], pendingPin: null, mcbClosed: false }),
+
+  loadPreset: (kind) => {
+    const { activeExercise } = get()
+    if (activeExercise === 'motor-dol') return
+    const layout = LIGHTING_LAYOUTS[activeExercise]
+    const presetWires = layout.presets[kind].map((w) => ({
+      ...w,
+      id: `wire-${wireCounter++}`,
+    }))
+    set({
+      wires: presetWires,
+      pendingPin: null,
+      mcbClosed: false,
+    })
+  },
+
+  selectComponent: (selectedComponentId) =>
+    set((state) => ({
+      selectedComponentId,
+      activeMentorTab: selectedComponentId ? 'coach' : state.activeMentorTab,
+    })),
 }))

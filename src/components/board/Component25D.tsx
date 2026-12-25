@@ -1,0 +1,589 @@
+import type { BoardComponentDef, Locale, PinRef } from '../../types/circuit'
+
+interface Component25DProps {
+  component: BoardComponentDef
+  locale: Locale
+  mcbClosed: boolean
+  switchStates: Record<string, boolean>
+  pendingPin: PinRef | null
+  isSelected: boolean
+  isEnergized?: boolean
+  onPinClick: (componentId: string, pinId: string) => void
+  onToggleMcb: () => void
+  onToggleSwitch: (switchKey: string) => void
+  onSelectComponent: (componentId: string) => void
+}
+
+const PIN_RING_COLOR: Record<string, string> = {
+  phase: '#D97706',
+  switched: '#F59E0B',
+  common: '#FACC15',
+  traveler: '#FB923C',
+  neutral: '#38BDF8',
+  earth: '#84CC16',
+}
+
+export function Component25D({
+  component,
+  locale,
+  mcbClosed,
+  switchStates,
+  pendingPin,
+  isSelected,
+  isEnergized = false,
+  onPinClick,
+  onToggleMcb,
+  onToggleSwitch,
+  onSelectComponent,
+}: Component25DProps) {
+  const { id, kind, tag, x, y, width, height, pins } = component
+  const label = locale === 'en' ? component.labelEn : component.labelId
+  const depthX = 7
+  const depthY = 8
+
+  return (
+    <g
+      transform={`translate(${x}, ${y})`}
+      className="board-comp"
+      data-component-id={id}
+    >
+      {/* Ground shadow on panel backplate */}
+      <rect
+        x={depthX + 3}
+        y={depthY + 4}
+        width={width}
+        height={height}
+        rx={12}
+        fill="rgba(0, 0, 0, 0.45)"
+        filter="url(#compShadow)"
+      />
+
+      {/* 2.5D Extruded right & bottom enclosure side */}
+      <path
+        d={`
+          M ${width - 10} 2
+          L ${width + depthX} ${depthY + 6}
+          L ${width + depthX} ${height + depthY - 10}
+          Q ${width + depthX} ${height + depthY} ${width + depthX - 10} ${height + depthY}
+          L ${depthX + 8} ${height + depthY}
+          L 2 ${height - 6}
+          Z
+        `}
+        fill={kind === 'supply' ? '#141923' : '#94A3B8'}
+        opacity={kind === 'supply' ? 0.95 : 0.45}
+      />
+
+      {/* Main selectable chassis body */}
+      <g
+        onClick={() => onSelectComponent(id)}
+        style={{ cursor: 'pointer' }}
+        role="button"
+        aria-label={`${tag} ${label}`}
+      >
+        {kind === 'supply' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={10}
+              fill="url(#supplyBody)"
+              stroke={isSelected ? '#FACC15' : '#3B475C'}
+              strokeWidth={isSelected ? 2.2 : 1.3}
+            />
+            <rect x={10} y={10} width={width - 20} height={30} rx={6} fill="#0F141D" stroke="#2D3748" />
+            <text
+              x={width / 2}
+              y={29}
+              textAnchor="middle"
+              fill="#FACC15"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={12}
+              fontWeight={700}
+            >
+              {tag}
+            </text>
+            <text
+              x={width / 2}
+              y={58}
+              textAnchor="middle"
+              fill="#94A3B8"
+              fontSize={10.5}
+              fontWeight={600}
+            >
+              50Hz · 1Φ MAINS
+            </text>
+            {/* Color indicator bars above each terminal */}
+            <rect x={24} y={76} width={24} height={6} rx={3} fill="#D97706" />
+            <rect x={66} y={76} width={24} height={6} rx={3} fill="#38BDF8" />
+            <rect x={108} y={76} width={24} height={6} rx={3} fill="#84CC16" />
+          </>
+        )}
+
+        {kind === 'mcb' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={9}
+              fill="url(#breakerBody)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            {/* Top label plate */}
+            <text
+              x={14}
+              y={44}
+              fill="#0F172A"
+              fontFamily="Space Grotesk, sans-serif"
+              fontSize={12}
+              fontWeight={700}
+            >
+              {tag}
+            </text>
+            <text
+              x={width - 14}
+              y={44}
+              textAnchor="end"
+              fill="#475569"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={600}
+            >
+              230V~
+            </text>
+
+            {/* Mechanical status flag window */}
+            <rect
+              x={30}
+              y={54}
+              width={48}
+              height={14}
+              rx={3}
+              fill={mcbClosed ? '#EF4444' : '#22C55E'}
+              stroke="#334155"
+              strokeWidth={1}
+            />
+            <text
+              x={54}
+              y={64}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              {mcbClosed ? 'I · ON' : 'O · OFF'}
+            </text>
+
+            {/* Interactive 3D Breaker Toggle Lever */}
+            <g
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleMcb()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={24}
+                y={74}
+                width={60}
+                height={42}
+                rx={6}
+                fill="#CBD5E1"
+                stroke="#64748B"
+                strokeWidth={1}
+              />
+              {/* 3D lever handle shifts up when ON, down when OFF */}
+              <rect
+                x={31}
+                y={mcbClosed ? 78 : 94}
+                width={46}
+                height={18}
+                rx={4}
+                fill={mcbClosed ? '#1E293B' : '#334155'}
+                stroke="#0F172A"
+                strokeWidth={1.2}
+              />
+              <rect
+                x={35}
+                y={mcbClosed ? 81 : 97}
+                width={38}
+                height={4}
+                rx={2}
+                fill={mcbClosed ? '#FACC15' : '#94A3B8'}
+              />
+            </g>
+          </>
+        )}
+
+        {kind === 'switch-single' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            {/* Interactive 2.5D Rocker */}
+            <g
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSwitch(id)
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={26}
+                y={46}
+                width={68}
+                height={64}
+                rx={7}
+                fill={switchStates[id] ? '#F8FAFC' : '#CBD5E1'}
+                stroke="#64748B"
+                strokeWidth={1.4}
+              />
+              <rect
+                x={28}
+                y={switchStates[id] ? 48 : 88}
+                width={64}
+                height={20}
+                rx={5}
+                fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
+                opacity={0.75}
+              />
+              {/* Neon locator bar */}
+              <rect
+                x={46}
+                y={75}
+                width={28}
+                height={5}
+                rx={2.5}
+                fill={switchStates[id] ? '#F59E0B' : '#64748B'}
+              />
+              <text
+                x={60}
+                y={124}
+                textAnchor="middle"
+                fill="#334155"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={10}
+                fontWeight={700}
+              >
+                {tag} · {switchStates[id] ? 'ON' : 'OFF'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'switch-series' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            {[1, 2].map((gang) => {
+              const key = `${id}:${gang}`
+              const isOn = Boolean(switchStates[key])
+              const gx = gang === 1 ? 18 : 78
+              return (
+                <g
+                  key={key}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onToggleSwitch(key)
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <rect
+                    x={gx}
+                    y={46}
+                    width={52}
+                    height={64}
+                    rx={6}
+                    fill={isOn ? '#F8FAFC' : '#CBD5E1'}
+                    stroke="#64748B"
+                    strokeWidth={1.3}
+                  />
+                  <rect
+                    x={gx + 2}
+                    y={isOn ? 48 : 88}
+                    width={48}
+                    height={20}
+                    rx={4}
+                    fill={isOn ? '#E2E8F0' : '#94A3B8'}
+                    opacity={0.75}
+                  />
+                  <rect
+                    x={gx + 14}
+                    y={75}
+                    width={24}
+                    height={5}
+                    rx={2.5}
+                    fill={isOn ? '#F59E0B' : '#64748B'}
+                  />
+                  <text
+                    x={gx + 26}
+                    y={124}
+                    textAnchor="middle"
+                    fill="#334155"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={9.5}
+                    fontWeight={700}
+                  >
+                    S{gang} {isOn ? 'ON' : 'OFF'}
+                  </text>
+                </g>
+              )
+            })}
+          </>
+        )}
+
+        {kind === 'switch-hotel' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            <g
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSwitch(id)
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={31}
+                y={46}
+                width={84}
+                height={64}
+                rx={7}
+                fill={switchStates[id] ? '#F8FAFC' : '#CBD5E1'}
+                stroke="#64748B"
+                strokeWidth={1.4}
+              />
+              <rect
+                x={33}
+                y={switchStates[id] ? 48 : 88}
+                width={80}
+                height={20}
+                rx={5}
+                fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
+                opacity={0.75}
+              />
+              <text
+                x={73}
+                y={83}
+                textAnchor="middle"
+                fill={switchStates[id] ? '#D97706' : '#475569'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={13}
+                fontWeight={700}
+              >
+                {switchStates[id] ? '⇄ T2' : '⇄ T1'}
+              </text>
+              <text
+                x={73}
+                y={124}
+                textAnchor="middle"
+                fill="#334155"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {tag}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'lamp' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#fixtureBody)"
+              stroke={isSelected ? '#FACC15' : '#3B475C'}
+              strokeWidth={isSelected ? 2.2 : 1.3}
+            />
+            {/* Warm radial glow when energized */}
+            {isEnergized && (
+              <circle
+                cx={width / 2}
+                cy={58}
+                r={52}
+                fill="url(#lampGlow)"
+                pointerEvents="none"
+              />
+            )}
+            {/* Ceiling socket base ring */}
+            <circle cx={width / 2} cy={58} r={34} fill="#1E293B" stroke="#475569" strokeWidth={2} />
+            {/* Semi-3D Glass Bulb */}
+            <circle
+              cx={width / 2}
+              cy={58}
+              r={26}
+              fill={isEnergized ? 'url(#bulbOn)' : 'url(#bulbOff)'}
+              stroke={isEnergized ? '#FDE047' : '#64748B'}
+              strokeWidth={1.5}
+            />
+            {/* Tungsten filament */}
+            <path
+              d={`M ${width / 2 - 8} 66 L ${width / 2 - 4} 50 L ${width / 2} 57 L ${width / 2 + 4} 50 L ${width / 2 + 8} 66`}
+              fill="none"
+              stroke={isEnergized ? '#FFFFFF' : '#94A3B8'}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Glass specular highlight */}
+            <path
+              d={`M ${width / 2 - 15} 48 A 18 18 0 0 1 ${width / 2 - 2} 36`}
+              fill="none"
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            <text
+              x={width / 2}
+              y={108}
+              textAnchor="middle"
+              fill="#CBD5E1"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={10.5}
+              fontWeight={700}
+            >
+              {tag} · 230V
+            </text>
+          </>
+        )}
+
+        {kind === 'socket' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#switchFrame)"
+              stroke={isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={isSelected ? 2.4 : 1.3}
+            />
+            {/* Recessed Type-F circular socket well */}
+            <circle cx={width / 2} cy={82} r={34} fill="#CBD5E1" stroke="#64748B" strokeWidth={2} />
+            <circle cx={width / 2} cy={82} r={28} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
+            {/* Brass PE grounding clips top & bottom */}
+            <rect x={width / 2 - 4} y={50} width={8} height={9} rx={1.5} fill="#CA8A04" />
+            <rect x={width / 2 - 4} y={105} width={8} height={9} rx={1.5} fill="#CA8A04" />
+            {/* Twin L / N apertures */}
+            <circle cx={width / 2 - 13} cy={82} r={5.5} fill="#0F172A" />
+            <circle cx={width / 2 + 13} cy={82} r={5.5} fill="#0F172A" />
+            <text
+              x={width / 2}
+              y={128}
+              textAnchor="middle"
+              fill="#334155"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={700}
+            >
+              {tag} · 16A
+            </text>
+          </>
+        )}
+      </g>
+
+      {/* Component caption below hardware block */}
+      <text
+        x={width / 2}
+        y={height + 24}
+        textAnchor="middle"
+        fill="#94A3B8"
+        fontSize={11}
+        fontWeight={600}
+      >
+        {label}
+      </text>
+
+      {/* Interactive 2.5D Brass Terminal Pins */}
+      {pins.map((pin) => {
+        const isPending =
+          pendingPin?.componentId === id && pendingPin?.pinId === pin.id
+        const ringColor = PIN_RING_COLOR[pin.role] ?? '#FACC15'
+        const isTopPin = pin.dy < height / 2
+
+        return (
+          <g
+            key={pin.id}
+            transform={`translate(${pin.dx}, ${pin.dy})`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onPinClick(id, pin.id)
+            }}
+            style={{ cursor: 'crosshair' }}
+            className="terminal-pin"
+            role="button"
+            aria-label={`${tag} terminal ${pin.label}`}
+          >
+            {/* Generous hit target */}
+            <circle r={15} fill="transparent" />
+
+            {/* Pulsing selection ring when active */}
+            {isPending && (
+              <circle
+                r={12}
+                fill="rgba(250, 204, 21, 0.22)"
+                stroke="#FACC15"
+                strokeWidth={2}
+                className="pin-pulse"
+              />
+            )}
+
+            {/* Outer colored collar */}
+            <circle
+              r={8.5}
+              fill="#0F172A"
+              stroke={isPending ? '#FACC15' : ringColor}
+              strokeWidth={2}
+            />
+
+            {/* Brass screw head */}
+            <circle r={5.2} fill="url(#brassScrew)" />
+            <line
+              x1={-3.2}
+              y1={-2.2}
+              x2={3.2}
+              y2={2.2}
+              stroke="#713F12"
+              strokeWidth={1.3}
+              strokeLinecap="round"
+            />
+
+            {/* Pin label */}
+            <text
+              x={0}
+              y={isTopPin ? -13 : 21}
+              textAnchor="middle"
+              fill={isPending ? '#FACC15' : '#E2E8F0'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={700}
+              pointerEvents="none"
+            >
+              {pin.label}
+            </text>
+          </g>
+        )
+      })}
+    </g>
+  )
+}

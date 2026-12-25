@@ -1,13 +1,17 @@
 import {
   Activity,
+  AlertTriangle,
   Bot,
-  Cpu,
+  CheckCircle2,
   GraduationCap,
   Power,
   ShieldAlert,
+  Trash2,
   Wrench,
   Zap,
 } from 'lucide-react'
+import { WiringBoard25D } from './components/board/WiringBoard25D'
+import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { useLabStore } from './store/useLabStore'
 import type { MentorTabId } from './types/circuit'
@@ -19,16 +23,29 @@ export function App() {
     selectedWireType,
     activeMentorTab,
     mcbClosed,
+    wires,
+    selectedComponentId,
     setLocale,
     setActiveExercise,
     setSelectedWireType,
     setActiveMentorTab,
     toggleMcb,
+    loadPreset,
+    clearWires,
   } = useLabStore()
 
   const t = TRANSLATIONS[locale]
   const currentExercise =
     EXERCISES.find((ex) => ex.id === activeExercise) ?? EXERCISES[0]
+
+  const currentLayout =
+    activeExercise === 'motor-dol'
+      ? LIGHTING_LAYOUTS['lighting-single']
+      : LIGHTING_LAYOUTS[activeExercise]
+
+  const selectedComponent = currentLayout.components.find(
+    (c) => c.id === selectedComponentId,
+  )
 
   const mentorTabs: { id: MentorTabId; label: string }[] = [
     { id: 'inspector', label: t.tabInspector },
@@ -119,7 +136,11 @@ export function App() {
 
           <section>
             <h2 className="section-label">{t.wirePaletteHeading}</h2>
-            <div className="wire-list" role="group" aria-label={t.wirePaletteHeading}>
+            <div
+              className="wire-list"
+              role="group"
+              aria-label={t.wirePaletteHeading}
+            >
               {WIRE_SPECS.map((wire) => {
                 const swatchStyle = wire.stripeHex
                   ? {
@@ -185,28 +206,54 @@ export function App() {
           </div>
 
           <div className="preset-row" aria-label={t.presetsHeading}>
-            <button type="button" className="preset-btn" disabled>
+            <button
+              id="preset-correct"
+              type="button"
+              className="preset-btn"
+              onClick={() => loadPreset('correct')}
+            >
+              <CheckCircle2 size={14} color="#22C55E" />
               {t.presetCorrect}
             </button>
-            <button type="button" className="preset-btn" disabled>
+            <button
+              id="preset-short"
+              type="button"
+              className="preset-btn"
+              onClick={() => loadPreset('short')}
+            >
+              <AlertTriangle size={14} color="#EF4444" />
               {t.presetShort}
             </button>
-            <button type="button" className="preset-btn" disabled>
+            <button
+              id="preset-neutral"
+              type="button"
+              className="preset-btn"
+              onClick={() => loadPreset('neutral-switch')}
+            >
+              <ShieldAlert size={14} color="#F59E0B" />
               {t.presetNeutralSwitch}
+            </button>
+            <button
+              id="btn-clear-wires"
+              type="button"
+              className="preset-btn preset-btn-clear"
+              disabled={wires.length === 0}
+              onClick={clearWires}
+            >
+              <Trash2 size={14} />
+              {t.clearWires}
             </button>
           </div>
 
-          <div className="board-stage">
-            <span className="board-badge">{t.workbenchReadyBadge}</span>
-            <Cpu size={36} color="#FACC15" aria-hidden="true" />
-            <h3 className="board-stage-title">{t.workbenchPlaceholderTitle}</h3>
-            <p className="board-stage-body">{t.workbenchPlaceholderBody}</p>
-          </div>
+          <WiringBoard25D />
         </section>
 
         <aside className="studio-mentor" aria-label={t.mentorHeading}>
           <div>
-            <h2 className="workbench-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+            <h2
+              className="workbench-heading"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+            >
               <Bot size={18} color="#FACC15" aria-hidden="true" />
               {t.mentorHeading}
             </h2>
@@ -231,14 +278,53 @@ export function App() {
 
           {activeMentorTab === 'trace' ? (
             <div className="trace-box" role="tabpanel">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem', color: '#FACC15' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  marginBottom: '0.5rem',
+                  color: '#FACC15',
+                }}
+              >
                 <Activity size={14} />
-                <span>PIPELINE · STANDBY</span>
+                <span>NETLIST · {wires.length} CONNECTIONS</span>
               </div>
-              <p>{t.traceNote}</p>
+              <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '0.7rem' }}>
+                {JSON.stringify(
+                  {
+                    exercise: activeExercise,
+                    mcbClosed,
+                    wires: wires.map((w) => ({
+                      from: `${w.fromComponentId}.${w.fromPinId}`,
+                      to: `${w.toComponentId}.${w.toPinId}`,
+                      type: w.wireType,
+                    })),
+                  },
+                  null,
+                  2,
+                )}
+              </pre>
             </div>
           ) : (
             <div className="agent-stack" role="tabpanel">
+              {selectedComponent && (
+                <article className="agent-card agent-card-active">
+                  <h3 className="agent-card-title">
+                    <GraduationCap size={15} color="#22C55E" aria-hidden="true" />
+                    {selectedComponent.tag} ·{' '}
+                    {locale === 'en'
+                      ? selectedComponent.labelEn
+                      : selectedComponent.labelId}
+                  </h3>
+                  <p className="agent-card-desc">
+                    {locale === 'en'
+                      ? selectedComponent.coachEn
+                      : selectedComponent.coachId}
+                  </p>
+                </article>
+              )}
+
               <article
                 className={`agent-card ${activeMentorTab === 'inspector' ? 'agent-card-active' : ''}`}
               >
@@ -260,13 +346,15 @@ export function App() {
               </article>
 
               <article
-                className={`agent-card ${activeMentorTab === 'coach' ? 'agent-card-active' : ''}`}
+                className={`agent-card ${activeMentorTab === 'coach' && !selectedComponent ? 'agent-card-active' : ''}`}
               >
                 <h3 className="agent-card-title">
                   <GraduationCap size={15} color="#22C55E" aria-hidden="true" />
                   {t.agent3Title}
                 </h3>
-                <p className="agent-card-desc">{t.agent3Desc}</p>
+                <p className="agent-card-desc">
+                  {selectedComponent ? t.coachSelectHint : t.agent3Desc}
+                </p>
               </article>
             </div>
           )}
@@ -275,7 +363,7 @@ export function App() {
 
       <footer className="studio-footer">
         <span>{t.footerStatus}</span>
-        <span>FuseRay v0.1.0</span>
+        <span>FuseRay v0.2.0 · 2.5D Panel</span>
       </footer>
     </div>
   )

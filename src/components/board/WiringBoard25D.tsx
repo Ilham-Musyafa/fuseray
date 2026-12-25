@@ -1,0 +1,397 @@
+import { useEffect, useRef, useState } from 'react'
+import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
+import { TRANSLATIONS } from '../../i18n/translations'
+import { useLabStore } from '../../store/useLabStore'
+import type { BoardComponentDef, WireType } from '../../types/circuit'
+import { Component25D } from './Component25D'
+
+const WIRE_COLORS: Record<WireType, string> = {
+  L1: '#D97706',
+  L2: '#374151',
+  L3: '#94A3B8',
+  N: '#38BDF8',
+  PE: '#84CC16',
+}
+
+function getPinCoords(
+  components: BoardComponentDef[],
+  componentId: string,
+  pinId: string,
+): { x: number; y: number } | null {
+  const comp = components.find((c) => c.id === componentId)
+  if (!comp) return null
+  const pin = comp.pins.find((p) => p.id === pinId)
+  if (!pin) return null
+  return { x: comp.x + pin.dx, y: comp.y + pin.dy }
+}
+
+function buildWirePath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  indexOffset = 0,
+): string {
+  const dx = Math.abs(x2 - x1)
+  const dy = Math.abs(y2 - y1)
+  const bow = Math.min(95, Math.max(36, (dx + dy) * 0.22)) + (indexOffset % 3) * 10
+  const midY = (y1 + y2) / 2
+  const c1y = y1 < y2 ? y1 + bow : y1 - bow
+  const c2y = y2 > y1 ? y2 - bow : y2 + bow
+
+  if (dy < 35) {
+    const arcY = y1 > 260 ? y1 - bow * 0.85 : y1 + bow * 0.85
+    return `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`
+  }
+
+  return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${midY === y2 ? c2y : c2y}, ${x2} ${y2}`
+}
+
+export function WiringBoard25D() {
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
+    null,
+  )
+  const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
+
+  const {
+    locale,
+    activeExercise,
+    selectedWireType,
+    mcbClosed,
+    wires,
+    pendingPin,
+    switchStates,
+    selectedComponentId,
+    handlePinClick,
+    cancelPendingPin,
+    removeWire,
+    toggleMcb,
+    toggleSwitch,
+    selectComponent,
+  } = useLabStore()
+
+  const t = TRANSLATIONS[locale]
+  const layout =
+    activeExercise === 'motor-dol'
+      ? LIGHTING_LAYOUTS['lighting-single']
+      : LIGHTING_LAYOUTS[activeExercise]
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && pendingPin) {
+        cancelPendingPin()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [pendingPin, cancelPendingPin])
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pendingPin || !svgRef.current) return
+    const rect = svgRef.current.getBoundingClientRect()
+    const scaleX = 920 / rect.width
+    const scaleY = 540 / rect.height
+    setCursorPos({
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    })
+  }
+
+  const pendingCoords = pendingPin
+    ? getPinCoords(layout.components, pendingPin.componentId, pendingPin.pinId)
+    : null
+
+  return (
+    <div className="board-canvas-wrap">
+      <div className="board-hud">
+        <span className="board-badge">{t.workbenchReadyBadge}</span>
+        <span className="board-hint">
+          {pendingPin ? t.pendingPinHint : t.wiringHint}
+        </span>
+        <span className="board-wire-count">
+          {t.wireCountLabel}: <strong>{wires.length}</strong>
+        </span>
+      </div>
+
+      <svg
+        ref={svgRef}
+        viewBox="0 0 920 540"
+        className="wiring-svg"
+        onPointerMove={handlePointerMove}
+        onClick={() => {
+          if (pendingPin) cancelPendingPin()
+        }}
+        role="img"
+        aria-label={t.workbenchTitle}
+      >
+        <defs>
+          <filter id="compShadow" x="-15%" y="-15%" width="140%" height="140%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="4" />
+            <feOffset dx="2" dy="4" />
+            <feComponentTransfer>
+              <feFuncA type="linear" slope="0.55" />
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <linearGradient id="panelBackplate" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#141923" />
+            <stop offset="100%" stopColor="#0C1017" />
+          </linearGradient>
+
+          <linearGradient id="dinRailMetal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#475569" />
+            <stop offset="28%" stopColor="#94A3B8" />
+            <stop offset="50%" stopColor="#334155" />
+            <stop offset="82%" stopColor="#64748B" />
+            <stop offset="100%" stopColor="#1E293B" />
+          </linearGradient>
+
+          <linearGradient id="supplyBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#263042" />
+            <stop offset="100%" stopColor="#181F2C" />
+          </linearGradient>
+
+          <linearGradient id="breakerBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F8FAFC" />
+            <stop offset="100%" stopColor="#CBD5E1" />
+          </linearGradient>
+
+          <linearGradient id="switchFrame" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F1F5F9" />
+            <stop offset="100%" stopColor="#CBD5E1" />
+          </linearGradient>
+
+          <linearGradient id="fixtureBody" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#232C3C" />
+            <stop offset="100%" stopColor="#151B26" />
+          </linearGradient>
+
+          <radialGradient id="brassScrew" cx="35%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#FEF08A" />
+            <stop offset="55%" stopColor="#CA8A04" />
+            <stop offset="100%" stopColor="#854D0E" />
+          </radialGradient>
+
+          <radialGradient id="bulbOff" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#64748B" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#1E293B" stopOpacity="0.9" />
+          </radialGradient>
+
+          <radialGradient id="bulbOn" cx="40%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#FFFFFF" />
+            <stop offset="45%" stopColor="#FEF08A" />
+            <stop offset="100%" stopColor="#F59E0B" />
+          </radialGradient>
+
+          <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FACC15" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#FACC15" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Industrial Enclosure Backplate */}
+        <rect
+          x={12}
+          y={12}
+          width={896}
+          height={516}
+          rx={16}
+          fill="url(#panelBackplate)"
+          stroke="#273142"
+          strokeWidth={1.5}
+        />
+
+        {/* Corner mounting bolts */}
+        {[
+          [32, 32],
+          [888, 32],
+          [32, 508],
+          [888, 508],
+        ].map(([cx, cy], idx) => (
+          <g key={idx} transform={`translate(${cx}, ${cy})`}>
+            <circle r={6} fill="#1E293B" stroke="#475569" strokeWidth={1.2} />
+            <line x1={-3} y1={-3} x2={3} y2={3} stroke="#64748B" strokeWidth={1.2} />
+          </g>
+        ))}
+
+        {/* Top 35mm Metallic DIN Rail (Supply / MCB / Lamps) */}
+        <g transform="translate(36, 134)">
+          <rect x={0} y={8} width={848} height={28} rx={3} fill="rgba(0,0,0,0.45)" />
+          <rect x={0} y={0} width={848} height={28} rx={3} fill="url(#dinRailMetal)" />
+          <line x1={8} y1={6} x2={840} y2={6} stroke="#E2E8F0" strokeOpacity={0.3} strokeWidth={1} />
+          <line x1={8} y1={22} x2={840} y2={22} stroke="#0F172A" strokeOpacity={0.5} strokeWidth={1} />
+        </g>
+
+        {/* Bottom Wall-Mount Rail (Switches / Sockets) */}
+        <g transform="translate(36, 388)">
+          <rect x={0} y={8} width={848} height={26} rx={3} fill="rgba(0,0,0,0.45)" />
+          <rect x={0} y={0} width={848} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
+        </g>
+
+        {/* Wiring Cable Trunking Channel Hint (Middle Conduit) */}
+        <rect
+          x={42}
+          y={258}
+          width={836}
+          height={42}
+          rx={6}
+          fill="#0B0F16"
+          stroke="#1E293B"
+          strokeDasharray="6 6"
+        />
+        <text
+          x={460}
+          y={283}
+          textAnchor="middle"
+          fill="#334155"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={10}
+          letterSpacing="0.16em"
+        >
+          IEC 60364 / PUIL CONDUIT CHANNEL
+        </text>
+
+        {/* 2.5D Hardware Components */}
+        {layout.components.map((comp) => (
+          <Component25D
+            key={comp.id}
+            component={comp}
+            locale={locale}
+            mcbClosed={mcbClosed}
+            switchStates={switchStates}
+            pendingPin={pendingPin}
+            isSelected={selectedComponentId === comp.id}
+            onPinClick={handlePinClick}
+            onToggleMcb={toggleMcb}
+            onToggleSwitch={toggleSwitch}
+            onSelectComponent={selectComponent}
+          />
+        ))}
+
+        {/* Connected 2.5D Multi-Layer Wires */}
+        <g className="wire-layer">
+          {wires.map((wire, idx) => {
+            const p1 = getPinCoords(
+              layout.components,
+              wire.fromComponentId,
+              wire.fromPinId,
+            )
+            const p2 = getPinCoords(
+              layout.components,
+              wire.toComponentId,
+              wire.toPinId,
+            )
+            if (!p1 || !p2) return null
+
+            const d = buildWirePath(p1.x, p1.y, p2.x, p2.y, idx)
+            const color = WIRE_COLORS[wire.wireType]
+            const isHovered = hoveredWireId === wire.id
+
+            return (
+              <g
+                key={wire.id}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  removeWire(wire.id)
+                }}
+                onPointerEnter={() => setHoveredWireId(wire.id)}
+                onPointerLeave={() => setHoveredWireId(null)}
+                style={{ cursor: 'pointer' }}
+              >
+                <title>{t.clickWireRemove}</title>
+
+                {/* 2.5D Wire drop shadow on backplate */}
+                <path
+                  d={d}
+                  transform="translate(2, 6)"
+                  fill="none"
+                  stroke="rgba(0,0,0,0.45)"
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                />
+
+                {/* Hover halo */}
+                {isHovered && (
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="#EF4444"
+                    strokeWidth={12}
+                    strokeLinecap="round"
+                    strokeOpacity={0.35}
+                  />
+                )}
+
+                {/* Main IEC/PUIL insulated cable */}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                />
+
+                {/* PE Green-Yellow authentic stripe */}
+                {wire.wireType === 'PE' && (
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="#FACC15"
+                    strokeWidth={6}
+                    strokeDasharray="10 10"
+                    strokeLinecap="butt"
+                  />
+                )}
+
+                {/* 3D tubular top specular sheen */}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.34)"
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                />
+
+                {/* Copper crimp ferrules at pins */}
+                <circle cx={p1.x} cy={p1.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+                <circle cx={p2.x} cy={p2.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+
+                {/* Wide invisible click hitbox */}
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={18}
+                  strokeLinecap="round"
+                />
+              </g>
+            )
+          })}
+
+          {/* Live rubber-band preview wire while drawing */}
+          {pendingCoords && cursorPos && (
+            <path
+              d={buildWirePath(
+                pendingCoords.x,
+                pendingCoords.y,
+                cursorPos.x,
+                cursorPos.y,
+              )}
+              fill="none"
+              stroke={WIRE_COLORS[selectedWireType]}
+              strokeWidth={4.5}
+              strokeDasharray="8 6"
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          )}
+        </g>
+      </svg>
+    </div>
+  )
+}
