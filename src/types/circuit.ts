@@ -91,3 +91,37 @@ export interface ExerciseLayout {
   components: BoardComponentDef[]
   presets: Record<PresetKind, Omit<WireConnection, 'id'>[]>
 }
+
+export type ViolationSeverity = 'error' | 'warning'
+
+export type ViolationCode =
+  | 'SHORT_CIRCUIT'
+  | 'MCB_BYPASS'
+  | 'NEUTRAL_SWITCH_VIOLATION'
+  | 'MISSING_EARTH_PE'
+  | 'WIRE_COLOR_MISMATCH'
+
+export interface CircuitViolation {
+  code: ViolationCode
+  severity: ViolationSeverity
+  titleEn: string
+  titleId: string
+  detailEn: string
+  detailId: string
+  affectedPins: string[]
+}
+
+export interface SimulationResult {
+  shortCircuit: boolean
+  mcbTripped: boolean
+  energizedLampIds: string[]
+  energizedSocketIds: string[]
+  groundedSocketIds: string[]
+  activeWireIds: string[]
+  livePhaseNodes: string[]
+  loadWatts: number
+  loadAmps: number
+  violations: CircuitViolation[]
+  isSafePass: boolean
+}
+

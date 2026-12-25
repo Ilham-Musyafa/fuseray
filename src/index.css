@@ -387,6 +387,63 @@
     animation: pinPulse 1.2s ease-in-out infinite;
   }
 
+  .wire-current-flow {
+    animation: wireFlow 0.7s linear infinite;
+  }
+
+  .trip-flash {
+    animation: tripFlash 0.65s ease-in-out infinite;
+  }
+
+  .sim-pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.26rem 0.72rem;
+    border-radius: var(--radius-pill);
+  }
+
+  .sim-pill-safe {
+    background-color: var(--status-safe-soft);
+    color: var(--status-safe);
+  }
+
+  .sim-pill-danger {
+    background-color: var(--status-danger-soft);
+    color: var(--status-danger);
+  }
+
+  .sim-pill-warn {
+    background-color: var(--accent-ray-bg);
+    color: var(--accent-ray);
+  }
+
+  .violation-item {
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    line-height: 1.45;
+    border: 1px solid transparent;
+  }
+
+  .violation-error {
+    background-color: var(--status-danger-soft);
+    border-color: rgb(220 38 38 / 28%);
+    color: var(--text-primary);
+  }
+
+  .violation-warning {
+    background-color: var(--accent-ray-bg);
+    border-color: rgb(217 119 6 / 30%);
+    color: var(--text-primary);
+  }
+
+  .violation-title {
+    font-weight: 700;
+    margin-block-end: 0.2rem;
+    display: block;
+  }
+
   @keyframes pinPulse {
     0%,
     100% {
@@ -394,6 +451,25 @@
     }
     50% {
       opacity: 1;
+    }
+  }
+
+  @keyframes wireFlow {
+    from {
+      stroke-dashoffset: 20;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes tripFlash {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.45;
     }
   }
 

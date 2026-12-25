@@ -5,10 +5,14 @@ interface Component25DProps {
   locale: Locale
   theme: ThemeMode
   mcbClosed: boolean
+  mcbTripped?: boolean
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
   isEnergized?: boolean
+  isSocketLive?: boolean
+  isSocketGrounded?: boolean
+  faultPins?: string[]
   onPinClick: (componentId: string, pinId: string) => void
   onToggleMcb: () => void
   onToggleSwitch: (switchKey: string) => void
@@ -29,10 +33,14 @@ export function Component25D({
   locale,
   theme,
   mcbClosed,
+  mcbTripped = false,
   switchStates,
   pendingPin,
   isSelected,
   isEnergized = false,
+  isSocketLive = false,
+  isSocketGrounded = false,
+  faultPins = [],
   onPinClick,
   onToggleMcb,
   onToggleSwitch,
@@ -147,25 +155,26 @@ export function Component25D({
 
             {/* Mechanical status flag window */}
             <rect
-              x={30}
+              x={26}
               y={52}
-              width={48}
-              height={14}
+              width={56}
+              height={15}
               rx={3}
-              fill={mcbClosed ? '#EF4444' : '#22C55E'}
+              fill={mcbTripped ? '#DC2626' : mcbClosed ? '#EF4444' : '#22C55E'}
               stroke="#334155"
               strokeWidth={1}
+              className={mcbTripped ? 'trip-flash' : undefined}
             />
             <text
               x={54}
-              y={62}
+              y={63}
               textAnchor="middle"
               fill="#FFFFFF"
               fontFamily="JetBrains Mono, monospace"
               fontSize={8.5}
               fontWeight={700}
             >
-              {mcbClosed ? 'I · ON' : 'O · OFF'}
+              {mcbTripped ? '⚡ TRIP!' : mcbClosed ? 'I · ON' : 'O · OFF'}
             </text>
 
             {/* Interactive 3D Breaker Toggle Lever */}
@@ -182,28 +191,28 @@ export function Component25D({
                 width={60}
                 height={42}
                 rx={6}
-                fill="#CBD5E1"
-                stroke="#64748B"
-                strokeWidth={1}
+                fill={mcbTripped ? '#FEE2E2' : '#CBD5E1'}
+                stroke={mcbTripped ? '#DC2626' : '#64748B'}
+                strokeWidth={mcbTripped ? 1.5 : 1}
               />
-              {/* 3D lever handle shifts up when ON, down when OFF */}
+              {/* 3D lever handle shifts UP (ON), MID (TRIP), or DOWN (OFF) */}
               <rect
                 x={31}
-                y={mcbClosed ? 76 : 92}
+                y={mcbTripped ? 84 : mcbClosed ? 76 : 92}
                 width={46}
                 height={18}
                 rx={4}
-                fill={mcbClosed ? '#1E293B' : '#334155'}
+                fill={mcbTripped ? '#991B1B' : mcbClosed ? '#1E293B' : '#334155'}
                 stroke="#0F172A"
                 strokeWidth={1.2}
               />
               <rect
                 x={35}
-                y={mcbClosed ? 79 : 95}
+                y={mcbTripped ? 87 : mcbClosed ? 79 : 95}
                 width={38}
                 height={4}
                 rx={2}
-                fill={mcbClosed ? '#FACC15' : '#94A3B8'}
+                fill={mcbTripped ? '#FCA5A5' : mcbClosed ? '#FACC15' : '#94A3B8'}
               />
             </g>
             <text
@@ -491,6 +500,21 @@ export function Component25D({
             {/* Twin L / N apertures */}
             <circle cx={width / 2 - 13} cy={82} r={5.5} fill="#0F172A" />
             <circle cx={width / 2 + 13} cy={82} r={5.5} fill="#0F172A" />
+            {/* Live / Grounded status LED */}
+            <circle
+              cx={width - 18}
+              cy={50}
+              r={4.5}
+              fill={
+                isSocketLive
+                  ? isSocketGrounded
+                    ? '#22C55E'
+                    : '#F59E0B'
+                  : '#94A3B8'
+              }
+              stroke="#FFFFFF"
+              strokeWidth={1}
+            />
             <text
               x={width / 2}
               y={128}
@@ -500,7 +524,11 @@ export function Component25D({
               fontSize={9.5}
               fontWeight={700}
             >
-              {tag} · 16A
+              {isSocketLive
+                ? isSocketGrounded
+                  ? `${tag} · 230V PE✓`
+                  : `${tag} · NO PE!`
+                : `${tag} · 16A`}
             </text>
           </>
         )}
@@ -522,7 +550,10 @@ export function Component25D({
       {pins.map((pin) => {
         const isPending =
           pendingPin?.componentId === id && pendingPin?.pinId === pin.id
-        const ringColor = PIN_RING_COLOR[pin.role] ?? '#FACC15'
+        const isFault = faultPins.includes(`${id}:${pin.id}`)
+        const ringColor = isFault
+          ? '#EF4444'
+          : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
         const labelY = isTopPin ? -15 : 22
 
@@ -542,12 +573,16 @@ export function Component25D({
             {/* Generous hit target */}
             <circle r={15} fill="transparent" />
 
-            {/* Pulsing selection ring when active */}
-            {isPending && (
+            {/* Pulsing selection or fault ring */}
+            {(isPending || isFault) && (
               <circle
-                r={12}
-                fill="rgba(250, 204, 21, 0.28)"
-                stroke="#F59E0B"
+                r={12.5}
+                fill={
+                  isFault
+                    ? 'rgba(239, 68, 68, 0.25)'
+                    : 'rgba(250, 204, 21, 0.28)'
+                }
+                stroke={isFault ? '#EF4444' : '#F59E0B'}
                 strokeWidth={2}
                 className="pin-pulse"
               />
