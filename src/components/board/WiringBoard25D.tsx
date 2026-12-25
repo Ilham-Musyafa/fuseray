@@ -73,6 +73,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     pendingPin,
     switchStates,
     selectedComponentId,
+    highlightedPins,
     handlePinClick,
     cancelPendingPin,
     removeWire,
@@ -88,7 +89,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       ? LIGHTING_LAYOUTS['lighting-single']
       : LIGHTING_LAYOUTS[activeExercise]
 
-  const faultPins = sim.violations.flatMap((v) => v.affectedPins)
+  const faultPins = Array.from(
+    new Set([
+      ...sim.violations.flatMap((v) => v.affectedPins),
+      ...highlightedPins,
+    ]),
+  )
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

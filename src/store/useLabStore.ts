@@ -24,6 +24,7 @@ interface LabState {
   pendingPin: PinRef | null
   switchStates: Record<string, boolean>
   selectedComponentId: string | null
+  highlightedPins: string[]
   setLocale: (locale: Locale) => void
   toggleTheme: () => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
@@ -37,6 +38,7 @@ interface LabState {
   clearWires: () => void
   loadPreset: (kind: PresetKind) => void
   selectComponent: (componentId: string | null) => void
+  setHighlightedPins: (pins: string[]) => void
 }
 
 function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
@@ -65,6 +67,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     'sw-h2': false,
   },
   selectedComponentId: null,
+  highlightedPins: [],
 
   setLocale: (locale) => set({ locale }),
 
@@ -79,6 +82,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: [],
       pendingPin: null,
       selectedComponentId: null,
+      highlightedPins: [],
     }),
 
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
@@ -182,4 +186,6 @@ export const useLabStore = create<LabState>((set, get) => ({
       selectedComponentId,
       activeMentorTab: selectedComponentId ? 'coach' : state.activeMentorTab,
     })),
+
+  setHighlightedPins: (highlightedPins) => set({ highlightedPins }),
 }))

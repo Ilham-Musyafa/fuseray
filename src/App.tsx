@@ -1,24 +1,25 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Activity,
   AlertTriangle,
-  Bot,
   CheckCircle2,
-  GraduationCap,
   Moon,
   Power,
   ShieldAlert,
   Sun,
   Trash2,
-  Wrench,
   Zap,
 } from 'lucide-react'
+import {
+  type MentorPipelineResult,
+  runMentorPipeline,
+} from './agents/mentorPipeline'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
+import { MentorPanel } from './components/mentor/MentorPanel'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { useLabStore } from './store/useLabStore'
-import type { ExerciseId, MentorTabId } from './types/circuit'
+import type { ExerciseId } from './types/circuit'
 
 export function App() {
   const {
@@ -26,7 +27,6 @@ export function App() {
     theme,
     activeExercise,
     selectedWireType,
-    activeMentorTab,
     mcbClosed,
     wires,
     switchStates,
@@ -35,11 +35,15 @@ export function App() {
     toggleTheme,
     setActiveExercise,
     setSelectedWireType,
-    setActiveMentorTab,
     toggleMcb,
     loadPreset,
     clearWires,
   } = useLabStore()
+
+  const [mentorReport, setMentorReport] = useState<MentorPipelineResult | null>(
+    null,
+  )
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -56,16 +60,36 @@ export function App() {
     [currentLayout.components, wires, mcbClosed, switchStates],
   )
 
-  const selectedComponent = currentLayout.components.find(
-    (c) => c.id === selectedComponentId,
-  )
+  const executePipeline = useCallback(async () => {
+    setIsAnalyzing(true)
+    try {
+      const result = await runMentorPipeline({
+        exerciseId: activeExercise,
+        locale,
+        components: currentLayout.components,
+        wires,
+        mcbClosed,
+        sim,
+        selectedComponentId,
+        useLiveAdaption: false,
+      })
+      setMentorReport(result)
+    } finally {
+      setIsAnalyzing(false)
+    }
+  }, [
+    activeExercise,
+    locale,
+    currentLayout.components,
+    wires,
+    mcbClosed,
+    sim,
+    selectedComponentId,
+  ])
 
-  const mentorTabs: { id: MentorTabId; label: string }[] = [
-    { id: 'inspector', label: t.tabInspector },
-    { id: 'troubleshooter', label: t.tabTroubleshooter },
-    { id: 'coach', label: t.tabCoach },
-    { id: 'trace', label: t.tabTrace },
-  ]
+  useEffect(() => {
+    void executePipeline()
+  }, [executePipeline])
 
   return (
     <div className="pro-shell" data-theme={theme}>
@@ -96,7 +120,9 @@ export function App() {
           >
             {EXERCISES.map((ex) => (
               <option key={ex.id} value={ex.id} disabled={!ex.ready}>
-                {ex.moduleId === 'lighting' ? `M1 · L${ex.level} — ` : 'M2 · 3Φ — '}
+                {ex.moduleId === 'lighting'
+                  ? `M1 · L${ex.level} — `
+                  : 'M2 · 3Φ — '}
                 {locale === 'en' ? ex.titleEn : ex.titleId}
                 {!ex.ready ? ` (${t.comingSoon})` : ''}
               </option>
@@ -177,173 +203,18 @@ export function App() {
         </div>
       </header>
 
-      {/* Expansive Center 2.5D Canvas + Floating Right AI Mentor Card */}
+      {/* Expansive Center 2.5D Canvas + Floating Right 3-Agent AI Mentor Card */}
       <main className="pro-workspace">
         <section className="canvas-column" aria-label={t.workbenchTitle}>
           <WiringBoard25D sim={sim} />
         </section>
 
-        <aside className="floating-mentor" aria-label={t.mentorHeading}>
-          <div>
-            <div className="mentor-head">
-              <h2 className="mentor-title">
-                <Bot size={17} color="var(--accent-primary)" aria-hidden="true" />
-                {t.mentorHeading}
-              </h2>
-              <span className="mentor-status-pill">3 AGENTS</span>
-            </div>
-            <p className="mentor-subtitle">{t.mentorSubtitle}</p>
-          </div>
-
-          <div
-            className="mentor-tabs"
-            role="tablist"
-            aria-label={t.mentorHeading}
-          >
-            {mentorTabs.map((tab) => (
-              <button
-                key={tab.id}
-                id={`mentor-tab-${tab.id}`}
-                type="button"
-                role="tab"
-                className="mentor-tab"
-                aria-selected={activeMentorTab === tab.id}
-                onClick={() => setActiveMentorTab(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {activeMentorTab === 'trace' ? (
-            <div className="trace-box" role="tabpanel">
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  marginBottom: '0.5rem',
-                  color: 'var(--accent-primary)',
-                  fontWeight: 700,
-                }}
-              >
-                <Activity size={14} />
-                <span>NETLIST &amp; SOLVER · {wires.length} WIRES</span>
-              </div>
-              <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontSize: '0.7rem' }}>
-                {JSON.stringify(
-                  {
-                    exercise: activeExercise,
-                    mcbClosed,
-                    mcbTripped: sim.mcbTripped,
-                    energizedLamps: sim.energizedLampIds,
-                    loadWatts: sim.loadWatts,
-                    violations: sim.violations.map((v) => v.code),
-                    wires: wires.map((w) => ({
-                      from: `${w.fromComponentId}.${w.fromPinId}`,
-                      to: `${w.toComponentId}.${w.toPinId}`,
-                      type: w.wireType,
-                    })),
-                  },
-                  null,
-                  2,
-                )}
-              </pre>
-            </div>
-          ) : (
-            <div className="agent-stack" role="tabpanel">
-              {sim.violations.length > 0 && (
-                <div className="agent-stack">
-                  {sim.violations.map((v) => (
-                    <div
-                      key={v.code}
-                      className={`violation-item ${
-                        v.severity === 'error'
-                          ? 'violation-error'
-                          : 'violation-warning'
-                      }`}
-                    >
-                      <span className="violation-title">
-                        {locale === 'en' ? v.titleEn : v.titleId}
-                      </span>
-                      <span>{locale === 'en' ? v.detailEn : v.detailId}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {sim.isSafePass && (
-                <div
-                  className="violation-item"
-                  style={{
-                    backgroundColor: 'var(--status-safe-soft)',
-                    borderColor: 'rgb(22 163 74 / 30%)',
-                  }}
-                >
-                  <span className="violation-title">
-                    {locale === 'en'
-                      ? '✓ IEC 60364 / PUIL Compliant'
-                      : '✓ Lulus Standar PUIL / IEC 60364'}
-                  </span>
-                  <span>
-                    {locale === 'en'
-                      ? `Lamp energized safely (${sim.loadWatts}W · ${sim.loadAmps}A) with Phase switched and PE grounded.`
-                      : `Lampu menyala aman (${sim.loadWatts}W · ${sim.loadAmps}A), Fase diputus saklar, dan stop kontak ber-PE.`}
-                  </span>
-                </div>
-              )}
-
-              {selectedComponent && (
-                <article className="agent-card agent-card-active">
-                  <h3 className="agent-card-title">
-                    <GraduationCap size={15} color="#16A34A" aria-hidden="true" />
-                    {selectedComponent.tag} ·{' '}
-                    {locale === 'en'
-                      ? selectedComponent.labelEn
-                      : selectedComponent.labelId}
-                  </h3>
-                  <p className="agent-card-desc">
-                    {locale === 'en'
-                      ? selectedComponent.coachEn
-                      : selectedComponent.coachId}
-                  </p>
-                </article>
-              )}
-
-              <article
-                className={`agent-card ${activeMentorTab === 'inspector' ? 'agent-card-active' : ''}`}
-              >
-                <h3 className="agent-card-title">
-                  <ShieldAlert size={15} color="#D97706" aria-hidden="true" />
-                  {t.agent1Title}
-                </h3>
-                <p className="agent-card-desc">{t.agent1Desc}</p>
-              </article>
-
-              <article
-                className={`agent-card ${activeMentorTab === 'troubleshooter' ? 'agent-card-active' : ''}`}
-              >
-                <h3 className="agent-card-title">
-                  <Wrench size={15} color="#2563EB" aria-hidden="true" />
-                  {t.agent2Title}
-                </h3>
-                <p className="agent-card-desc">{t.agent2Desc}</p>
-              </article>
-
-              <article
-                className={`agent-card ${activeMentorTab === 'coach' && !selectedComponent ? 'agent-card-active' : ''}`}
-              >
-                <h3 className="agent-card-title">
-                  <GraduationCap size={15} color="#16A34A" aria-hidden="true" />
-                  {t.agent3Title}
-                </h3>
-                <p className="agent-card-desc">
-                  {selectedComponent ? t.coachSelectHint : t.agent3Desc}
-                </p>
-              </article>
-            </div>
-          )}
-        </aside>
+        <MentorPanel
+          sim={sim}
+          report={mentorReport}
+          isRunning={isAnalyzing}
+          onRunAnalysis={() => void executePipeline()}
+        />
       </main>
 
       {/* Style 3 Floating Bottom Conductor & Power Dock */}
@@ -385,7 +256,7 @@ export function App() {
         >
           <Power size={14} />
           <span>
-            {t.mcbLabel}: {mcbClosed ? t.mcbOn : t.mcbOff}
+            {t.mcbLabel}: {sim.mcbTripped ? 'TRIP!' : mcbClosed ? t.mcbOn : t.mcbOff}
           </span>
         </button>
 
