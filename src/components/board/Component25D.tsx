@@ -138,7 +138,7 @@ export function Component25D({
               y={44}
               textAnchor="middle"
               fill="#0F172A"
-              fontFamily="Space Grotesk, sans-serif"
+              fontFamily="Google Sans, system-ui, sans-serif"
               fontSize={12}
               fontWeight={700}
             >

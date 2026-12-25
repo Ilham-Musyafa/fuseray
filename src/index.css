@@ -32,8 +32,8 @@
     --status-danger: #dc2626;
     --status-danger-soft: rgb(220 38 38 / 12%);
 
-    --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-display: 'Google Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-sans: 'Google Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
     --radius-sm: 8px;
