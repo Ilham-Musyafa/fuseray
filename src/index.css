@@ -614,6 +614,81 @@
     border-color: var(--border-strong);
   }
 
+  /* Docked Wire Color Studio at bottom of right AI Mentor panel */
+  .wire-color-panel {
+    margin-block-start: auto;
+    padding: 0.8rem 0.85rem;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .wire-color-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .wire-color-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .wire-type-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.16rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-surface-solid);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+  }
+
+  .wire-type-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+  }
+
+  .wire-color-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .paint-mode-full-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    inline-size: 100%;
+    padding: 0.48rem 0.75rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .paint-mode-full-btn[aria-pressed='true'] {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #ffffff;
+  }
+
   .mcb-dock-btn {
     display: inline-flex;
     align-items: center;

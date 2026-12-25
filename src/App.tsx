@@ -4,9 +4,7 @@ import {
   CheckCircle2,
   Download,
   Moon,
-  Paintbrush,
   Power,
-  RotateCcw,
   ShieldAlert,
   Sun,
   Trash2,
@@ -25,15 +23,6 @@ import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from './store/useLabStore'
 import type { CircuitLoadoutJson, ExerciseId } from './types/circuit'
 
-const QUICK_WIRE_SWATCHES = [
-  { hex: '#D97706', label: 'IEC Brown (L1)' },
-  { hex: '#DC2626', label: 'Red (R / Phase)' },
-  { hex: '#1E293B', label: 'Black (S / L2)' },
-  { hex: '#38BDF8', label: 'IEC Blue (N)' },
-  { hex: '#EAB308', label: 'Yellow (Control)' },
-  { hex: '#9333EA', label: 'Purple (Traveler)' },
-]
-
 export function App() {
   const {
     locale,
@@ -41,7 +30,6 @@ export function App() {
     activeExercise,
     selectedWireType,
     wireColorOverrides,
-    paintMode,
     mcbClosed,
     torTripped,
     wires,
@@ -51,9 +39,6 @@ export function App() {
     toggleTheme,
     setActiveExercise,
     setSelectedWireType,
-    setWireColor,
-    resetWireColors,
-    togglePaintMode,
     toggleMcb,
     loadPreset,
     loadCustomLoadout,
@@ -369,76 +354,6 @@ export function App() {
             </button>
           )
         })}
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        {/* Interactive Custom Wire Color Palette + Color Wheel + Paint Mode */}
-        <div
-          className="color-picker-group"
-          role="group"
-          aria-label={locale === 'en' ? 'Custom wire color' : 'Pilih warna kabel'}
-        >
-          {QUICK_WIRE_SWATCHES.map((sw) => {
-            const isActive =
-              wireColorOverrides[selectedWireType].toLowerCase() ===
-              sw.hex.toLowerCase()
-            return (
-              <button
-                key={sw.hex}
-                type="button"
-                className="color-dot-btn"
-                aria-label={sw.label}
-                aria-pressed={isActive}
-                title={sw.label}
-                style={{ backgroundColor: sw.hex }}
-                onClick={() => setWireColor(selectedWireType, sw.hex)}
-              />
-            )
-          })}
-
-          <label
-            className="custom-color-wheel"
-            title={locale === 'en' ? 'Pick any custom wire color' : 'Pilih warna kabel bebas'}
-          >
-            <input
-              id="wire-color-input"
-              type="color"
-              value={wireColorOverrides[selectedWireType]}
-              onChange={(e) => setWireColor(selectedWireType, e.target.value)}
-              aria-label={locale === 'en' ? 'Custom wire color picker' : 'Pemilih warna kabel kustom'}
-            />
-          </label>
-
-          <button
-            id="btn-paint-mode"
-            type="button"
-            className="wire-pill paint-pill"
-            aria-pressed={paintMode}
-            onClick={togglePaintMode}
-            title={
-              locale === 'en'
-                ? 'Paint Mode: click any existing wire on the board to repaint it'
-                : 'Mode Cat: klik kabel yang sudah terpasang untuk mengganti warnanya'
-            }
-          >
-            <Paintbrush size={13} />
-            <span>{locale === 'en' ? 'Paint' : 'Cat Kabel'}</span>
-          </button>
-
-          {wireColorOverrides[selectedWireType] !==
-            DEFAULT_WIRE_COLORS[selectedWireType] && (
-            <button
-              id="btn-reset-wire-colors"
-              type="button"
-              className="color-reset-btn"
-              onClick={resetWireColors}
-              title={locale === 'en' ? 'Reset to IEC/PUIL standard colors' : 'Kembalikan ke warna standar PUIL'}
-              aria-label="Reset wire colors to PUIL"
-            >
-              <RotateCcw size={13} />
-            </button>
-          )}
-        </div>
 
         <span className="dock-divider" aria-hidden="true" />
 

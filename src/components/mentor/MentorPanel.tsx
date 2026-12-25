@@ -4,14 +4,26 @@ import {
   Bot,
   Crosshair,
   GraduationCap,
+  Paintbrush,
+  Palette,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
   Wrench,
 } from 'lucide-react'
 import type { MentorPipelineResult } from '../../agents/mentorPipeline'
 import { TRANSLATIONS } from '../../i18n/translations'
-import { useLabStore } from '../../store/useLabStore'
+import { DEFAULT_WIRE_COLORS, useLabStore } from '../../store/useLabStore'
 import type { MentorTabId, SimulationResult } from '../../types/circuit'
+
+const QUICK_WIRE_SWATCHES = [
+  { hex: '#D97706', label: 'IEC Brown (L1)' },
+  { hex: '#DC2626', label: 'Red (R / Phase)' },
+  { hex: '#1E293B', label: 'Black (S / L2)' },
+  { hex: '#38BDF8', label: 'IEC Blue (N)' },
+  { hex: '#EAB308', label: 'Yellow (Control)' },
+  { hex: '#9333EA', label: 'Purple (Traveler)' },
+]
 
 interface MentorPanelProps {
   sim: SimulationResult
@@ -30,9 +42,15 @@ export function MentorPanel({
     locale,
     activeMentorTab,
     highlightedPins,
+    selectedWireType,
+    wireColorOverrides,
+    paintMode,
     setActiveMentorTab,
     setHighlightedPins,
     setActiveExercise,
+    setWireColor,
+    resetWireColors,
+    togglePaintMode,
   } = useLabStore()
 
   const t = TRANSLATIONS[locale]
@@ -290,6 +308,104 @@ export function MentorPanel({
           </div>
         </div>
       )}
+
+      {/* Docked Wire Color Studio inside right panel */}
+      <section
+        className="wire-color-panel"
+        aria-label={locale === 'en' ? 'Wire Color Settings' : 'Pengaturan Warna Kabel'}
+      >
+        <div className="wire-color-head">
+          <h3 className="agent-card-title">
+            <Palette size={14} color="var(--accent-primary)" aria-hidden="true" />
+            {locale === 'en' ? 'Wire Color Studio' : 'Pengaturan Warna Kabel'}
+          </h3>
+          <div className="wire-color-head-right">
+            <span className="wire-type-chip">
+              <span
+                className="wire-type-dot"
+                style={{ backgroundColor: wireColorOverrides[selectedWireType] }}
+                aria-hidden="true"
+              />
+              {selectedWireType}
+            </span>
+            {wireColorOverrides[selectedWireType] !==
+              DEFAULT_WIRE_COLORS[selectedWireType] && (
+              <button
+                id="btn-reset-wire-colors"
+                type="button"
+                className="color-reset-btn"
+                onClick={resetWireColors}
+                title={
+                  locale === 'en'
+                    ? 'Reset to IEC/PUIL standard colors'
+                    : 'Kembalikan ke warna standar PUIL'
+                }
+                aria-label="Reset wire colors to PUIL"
+              >
+                <RotateCcw size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="wire-color-row">
+          <div className="color-picker-group" role="group" aria-label="Wire color presets">
+            {QUICK_WIRE_SWATCHES.map((sw) => {
+              const isActive =
+                wireColorOverrides[selectedWireType].toLowerCase() ===
+                sw.hex.toLowerCase()
+              return (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  className="color-dot-btn"
+                  aria-label={sw.label}
+                  aria-pressed={isActive}
+                  title={sw.label}
+                  style={{ backgroundColor: sw.hex }}
+                  onClick={() => setWireColor(selectedWireType, sw.hex)}
+                />
+              )
+            })}
+          </div>
+
+          <label
+            className="custom-color-wheel"
+            title={locale === 'en' ? 'Pick any custom wire color' : 'Pilih warna kabel bebas'}
+          >
+            <input
+              id="wire-color-input"
+              type="color"
+              value={wireColorOverrides[selectedWireType]}
+              onChange={(e) => setWireColor(selectedWireType, e.target.value)}
+              aria-label={
+                locale === 'en'
+                  ? 'Custom wire color picker'
+                  : 'Pemilih warna kabel kustom'
+              }
+            />
+          </label>
+        </div>
+
+        <button
+          id="btn-paint-mode"
+          type="button"
+          className="paint-mode-full-btn"
+          aria-pressed={paintMode}
+          onClick={togglePaintMode}
+        >
+          <Paintbrush size={14} />
+          <span>
+            {paintMode
+              ? locale === 'en'
+                ? 'Paint Mode ON — Click any wire'
+                : 'Mode Cat AKTIF — Klik kabel di papan'
+              : locale === 'en'
+                ? 'Paint Existing Wires'
+                : 'Cat Ulang Kabel Terpasang'}
+          </span>
+        </button>
+      </section>
     </aside>
   )
 }
