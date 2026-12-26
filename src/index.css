@@ -763,6 +763,30 @@
     gap: 0.4rem;
   }
 
+  .tool-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .avo-btn[aria-pressed='true'] {
+    background-color: #d97706;
+    border-color: #d97706;
+    color: #ffffff;
+  }
+
+  .standard-select {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.3rem 0.55rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
   .arc-flash-burst {
     animation: arcSpark 0.45s ease-in-out infinite alternate;
     transform-box: fill-box;

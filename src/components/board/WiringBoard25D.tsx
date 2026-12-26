@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
+import { REGIONAL_STANDARDS } from '../../data/regionalStandards'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
   BoardComponentDef,
   SimulationResult,
+  WireConnection,
   WirePoint,
   WireRoutingStyle,
   WireType,
@@ -16,6 +18,60 @@ import {
   playTestpenBeep,
 } from '../../utils/soundFx'
 import { Component25D } from './Component25D'
+
+function checkContinuity(
+  wires: WireConnection[],
+  switchStates: Record<string, boolean>,
+  mcbClosed: boolean,
+  torTripped: boolean,
+  startKey: string,
+  targetKey: string,
+): boolean {
+  if (startKey === targetKey) return true
+  const adj = new Map<string, Set<string>>()
+  const link = (a: string, b: string) => {
+    if (!adj.has(a)) adj.set(a, new Set())
+    if (!adj.has(b)) adj.set(b, new Set())
+    adj.get(a)!.add(b)
+    adj.get(b)!.add(a)
+  }
+  for (const w of wires) {
+    link(`${w.fromComponentId}:${w.fromPinId}`, `${w.toComponentId}:${w.toPinId}`)
+  }
+  if (mcbClosed) {
+    link('mcb1:IN', 'mcb1:OUT')
+    link('mcb2:IN', 'mcb2:OUT')
+  }
+  if (switchStates.sw1) link('sw1:COM', 'sw1:L1')
+  if (switchStates['sw-ser:1']) link('sw-ser:COM', 'sw-ser:L1')
+  if (switchStates['sw-ser:2']) link('sw-ser:COM', 'sw-ser:L2')
+  link('sw-h1:COM', switchStates['sw-h1'] ? 'sw-h1:T2' : 'sw-h1:T1')
+  link('sw-h2:COM', switchStates['sw-h2'] ? 'sw-h2:T2' : 'sw-h2:T1')
+  if (switchStates['sw-cross']) {
+    link('sw-cross:A1', 'sw-cross:B2')
+    link('sw-cross:A2', 'sw-cross:B1')
+  } else {
+    link('sw-cross:A1', 'sw-cross:B1')
+    link('sw-cross:A2', 'sw-cross:B2')
+  }
+  if (!torTripped) link('tor1:95', 'tor1:96')
+  if (!switchStates['pb-stop']) link('pb-stop:1', 'pb-stop:2')
+  if (switchStates['pb-start']) link('pb-start:3', 'pb-start:4')
+
+  const visited = new Set<string>([startKey])
+  const queue = [startKey]
+  while (queue.length > 0) {
+    const curr = queue.shift()!
+    if (curr === targetKey) return true
+    for (const next of adj.get(curr) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next)
+        queue.push(next)
+      }
+    }
+  }
+  return false
+}
 
 const WIRE_COLORS: Record<WireType, string> = {
   L1: '#D97706',
@@ -175,6 +231,13 @@ interface TestedPinState {
   isLive: boolean
 }
 
+interface ProbePin {
+  componentId: string
+  pinId: string
+  x: number
+  y: number
+}
+
 interface WiringBoard25DProps {
   sim: SimulationResult
 }
@@ -188,17 +251,21 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
+  const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
+  const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
 
   const {
     locale,
     theme,
+    regionalStandard,
     activeExercise,
     selectedWireType,
     wireColorOverrides,
     wireRoutingStyle,
     paintMode,
     testpenMode,
+    multimeterMode,
     soundEnabled,
     mcbClosed,
     torTripped,
@@ -222,6 +289,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const isLight = theme === 'light'
   const t = TRANSLATIONS[locale]
   const layout = LIGHTING_LAYOUTS[activeExercise]
+  const standardSpec = REGIONAL_STANDARDS[regionalStandard]
 
   // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
   useEffect(() => {
@@ -273,6 +341,37 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   }
 
   const onBoardPinClick = (componentId: string, pinId: string) => {
+    if (multimeterMode) {
+      const coords = getPinCoords(layout.components, componentId, pinId)
+      if (!coords) return
+      const probe: ProbePin = { componentId, pinId, x: coords.x, y: coords.y }
+      if (!redProbe || (redProbe && blackProbe)) {
+        setRedProbe(probe)
+        setBlackProbe(null)
+        playTestpenBeep(soundEnabled, false)
+      } else {
+        setBlackProbe(probe)
+        const k1 = `${redProbe.componentId}:${redProbe.pinId}`
+        const k2 = `${componentId}:${pinId}`
+        if (mcbClosed && !sim.mcbTripped) {
+          const p1Live = sim.livePhaseNodes.includes(k1)
+          const p2Live = sim.livePhaseNodes.includes(k2)
+          playTestpenBeep(soundEnabled, p1Live !== p2Live)
+        } else {
+          const isCont = checkContinuity(
+            wires,
+            switchStates,
+            mcbClosed,
+            torTripped,
+            k1,
+            k2,
+          )
+          playTestpenBeep(soundEnabled, isCont)
+        }
+      }
+      return
+    }
+
     if (testpenMode) {
       const coords = getPinCoords(layout.components, componentId, pinId)
       const isLive =
@@ -292,6 +391,38 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     setTestedPin(null)
     handlePinClick(componentId, pinId)
   }
+
+  // Compute live Digital Multimeter reading when both Red & Black probes are placed
+  const multimeterReading = (() => {
+    if (!multimeterMode || !redProbe || !blackProbe) return null
+    const k1 = `${redProbe.componentId}:${redProbe.pinId}`
+    const k2 = `${blackProbe.componentId}:${blackProbe.pinId}`
+    if (mcbClosed && !sim.mcbTripped) {
+      const p1Live = sim.livePhaseNodes.includes(k1)
+      const p2Live = sim.livePhaseNodes.includes(k2)
+      const volts = p1Live !== p2Live ? `${standardSpec.voltage}.0 V AC` : '0.0 V AC'
+      return {
+        mode: 'AC VOLT',
+        value: volts,
+        alert: p1Live !== p2Live,
+        pins: `${k1} ↔ ${k2}`,
+      }
+    }
+    const isContinuous = checkContinuity(
+      wires,
+      switchStates,
+      mcbClosed,
+      torTripped,
+      k1,
+      k2,
+    )
+    return {
+      mode: 'OHM / BEEP',
+      value: isContinuous ? '0.2 Ω · BEEP' : 'OL (OPEN)',
+      alert: isContinuous,
+      pins: `${k1} ↔ ${k2}`,
+    }
+  })()
 
   const pendingCoords = pendingPin
     ? getPinCoords(layout.components, pendingPin.componentId, pendingPin.pinId)
@@ -321,22 +452,26 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         : sim.motorRunning
           ? `✓ 3Φ MOTOR RUNNING · ${sim.loadWatts}W (${sim.loadAmps}A)`
           : sim.isSafePass
-            ? `✓ IEC/PUIL PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+            ? `✓ ${standardSpec.shortLabel.split(' ')[0]} PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
             : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
 
-  const boardHintText = testpenMode
+  const boardHintText = multimeterMode
     ? locale === 'en'
-      ? '⚡ Testpen 230V Active — Click any brass terminal pin to probe live voltage'
-      : '⚡ Testpen 230V Aktif — Klik baut terminal mana saja untuk cek tegangan fase'
-    : paintMode
+      ? '📟 AVO Meter Active — Click Pin 1 (Red +) then Pin 2 (Black COM) to measure Volt AC or Ohm/Beep'
+      : '📟 Multimeter Aktif — Klik Pin 1 (Merah +) lalu Pin 2 (Hitam COM) untuk ukur Volt AC / Ohm'
+    : testpenMode
       ? locale === 'en'
-        ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
-        : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
-      : pendingPin
+        ? `⚡ Testpen ${standardSpec.voltage}V Active — Click any brass terminal pin to probe live voltage`
+        : `⚡ Testpen ${standardSpec.voltage}V Aktif — Klik baut terminal mana saja untuk cek tegangan fase`
+      : paintMode
         ? locale === 'en'
-          ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
-          : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
-        : t.wiringHint
+          ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
+          : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
+        : pendingPin
+          ? locale === 'en'
+            ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
+            : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
+          : t.wiringHint
 
   return (
     <div className="board-canvas-wrap">
@@ -554,6 +689,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             component={comp}
             locale={locale}
             theme={theme}
+            standardSpec={standardSpec}
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
             torTripped={torTripped}
@@ -577,7 +713,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         {/* Connected 2.5D Multi-Layer Wires */}
         <g
           className="wire-layer"
-          pointerEvents={testpenMode ? 'none' : undefined}
+          pointerEvents={testpenMode || multimeterMode ? 'none' : undefined}
         >
           {wires.map((wire, idx) => {
             const p1 = getPinCoords(
@@ -663,8 +799,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   strokeLinecap="round"
                 />
 
-                {/* PE Green-Yellow authentic stripe (when using default green PE) */}
+                {/* PE Green-Yellow authentic stripe (IEC/BS standards only) */}
                 {wire.wireType === 'PE' &&
+                  standardSpec.usePeStripe &&
                   (!wire.customColor || wire.customColor === '#84CC16') && (
                     <path
                       d={d}
@@ -801,7 +938,70 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 fontSize={10.5}
                 fontWeight={700}
               >
-                {testedPin.isLive ? '⚡ 230V LIVE' : '✓ 0V SAFE'}
+                {testedPin.isLive
+                  ? `⚡ ${standardSpec.voltage}V LIVE`
+                  : '✓ 0V SAFE'}
+              </text>
+            </g>
+          )}
+
+          {/* 2-Probe Digital Multimeter Markers & Floating LCD Display */}
+          {multimeterMode && redProbe && (
+            <g transform={`translate(${redProbe.x}, ${redProbe.y})`} pointerEvents="none">
+              <circle r={12} fill="rgba(220, 38, 38, 0.25)" stroke="#DC2626" strokeWidth={2.2} />
+              <text x={0} y={-16} textAnchor="middle" fill="#DC2626" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+                + RED
+              </text>
+            </g>
+          )}
+          {multimeterMode && blackProbe && (
+            <g transform={`translate(${blackProbe.x}, ${blackProbe.y})`} pointerEvents="none">
+              <circle r={12} fill="rgba(15, 23, 42, 0.25)" stroke="#0F172A" strokeWidth={2.2} />
+              <text x={0} y={-16} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+                − COM
+              </text>
+            </g>
+          )}
+          {multimeterMode && (
+            <g transform="translate(716, 20)" pointerEvents="none">
+              <rect
+                x={0}
+                y={0}
+                width={176}
+                height={66}
+                rx={10}
+                fill="#0F172A"
+                stroke="#F59E0B"
+                strokeWidth={2}
+              />
+              <rect x={8} y={8} width={160} height={36} rx={5} fill="#14532D" stroke="#22C55E" strokeWidth={1} />
+              <text
+                x={88}
+                y={31}
+                textAnchor="middle"
+                fill="#BBF7D0"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={14}
+                fontWeight={700}
+              >
+                {multimeterReading
+                  ? multimeterReading.value
+                  : redProbe
+                    ? 'PICK COM (−)'
+                    : 'PICK RED (+)'}
+              </text>
+              <text
+                x={88}
+                y={57}
+                textAnchor="middle"
+                fill="#FACC15"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={8.5}
+                fontWeight={700}
+              >
+                {multimeterReading
+                  ? `${multimeterReading.mode} · ${multimeterReading.pins}`
+                  : 'DIGITAL AVO METER'}
               </text>
             </g>
           )}

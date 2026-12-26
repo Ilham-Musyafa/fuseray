@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bot,
   Crosshair,
+  Gauge,
   GraduationCap,
   Paintbrush,
   Palette,
@@ -50,6 +51,7 @@ export function MentorPanel({
     wireRoutingStyle,
     paintMode,
     testpenMode,
+    multimeterMode,
     setActiveMentorTab,
     setHighlightedPins,
     setActiveExercise,
@@ -58,6 +60,7 @@ export function MentorPanel({
     setWireRoutingStyle,
     togglePaintMode,
     toggleTestpenMode,
+    toggleMultimeterMode,
   } = useLabStore()
 
   const t = TRANSLATIONS[locale]
@@ -421,7 +424,7 @@ export function MentorPanel({
           </button>
         </div>
 
-        <div className="tool-grid-2">
+        <div className="tool-grid-3">
           <button
             id="btn-paint-mode"
             type="button"
@@ -430,7 +433,7 @@ export function MentorPanel({
             onClick={togglePaintMode}
           >
             <Paintbrush size={13} />
-            <span>{locale === 'en' ? 'Paint' : 'Cat Kabel'}</span>
+            <span>{locale === 'en' ? 'Paint' : 'Cat'}</span>
           </button>
 
           <button
@@ -441,7 +444,18 @@ export function MentorPanel({
             onClick={toggleTestpenMode}
           >
             <Zap size={13} />
-            <span>{locale === 'en' ? 'Testpen 230V' : 'Testpen 230V'}</span>
+            <span>Testpen</span>
+          </button>
+
+          <button
+            id="btn-multimeter-mode"
+            type="button"
+            className="paint-mode-full-btn avo-btn"
+            aria-pressed={multimeterMode}
+            onClick={toggleMultimeterMode}
+          >
+            <Gauge size={13} />
+            <span>AVO</span>
           </button>
         </div>
       </section>
