@@ -365,8 +365,8 @@ describe('FuseRay deterministic circuitSolver', () => {
       (v) => v.code === 'MISSING_EARTH_PE' && v.affectedPins.includes('mcb1:PE'),
     )
     expect(mcbPeWarn).toBeDefined()
-    expect(mcbPeWarn?.titleEn).toContain('Panel Enclosure Missing PE Ground')
-    expect(mcbPeWarn?.titleId).toContain('Belum Terhubung Ground (PE)')
+    expect(mcbPeWarn?.titleEn).toContain('Panel DIN-Rail Enclosure')
+    expect(mcbPeWarn?.titleId).toContain('Belum Ter-grounding (PE)')
     expect(res.isSafePass).toBe(false)
   })
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import circuitBank from '../../public/fuseray-lighting-bank.json'
 import { LIGHTING_LAYOUTS } from './lightingExercises'
 import {
   LIGHTING_HARDWARE_CATALOG,
@@ -6,7 +7,7 @@ import {
   swapComponentWithCatalog,
 } from './lightingCatalog'
 import { solveCircuit } from '../engine/circuitSolver'
-import type { WireConnection } from '../types/circuit'
+import type { ExerciseId, WireConnection } from '../types/circuit'
 
 describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
   it('contains all 17 residential switch types, 12 lamp fixtures, plus protection, T-Dos, and loads', () => {
@@ -110,6 +111,35 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     expect(grounded.loadWatts).toBe(100)
     expect(grounded.violations).toHaveLength(0)
     expect(grounded.isSafePass).toBe(true)
+  })
+
+  it('keeps every downloadable fuseray-lighting-bank.json exercise 100/100 SAFE under current PE rules', () => {
+    for (const ex of circuitBank.exercises) {
+      const layout = LIGHTING_LAYOUTS[ex.id as ExerciseId]
+      expect(layout).toBeDefined()
+      const wires: WireConnection[] = ex.wires.map((w, idx) => ({
+        id: `bank-${ex.id}-${idx}`,
+        fromComponentId: w.fromComponentId,
+        fromPinId: w.fromPinId,
+        toComponentId: w.toComponentId,
+        toPinId: w.toPinId,
+        wireType: w.wireType as WireConnection['wireType'],
+      }))
+      const switchStates: Record<string, boolean> = {
+        sw1: true,
+        'sw-ser:1': true,
+        'sw-ser:2': true,
+        'sw-h1': false,
+        'sw-h2': false,
+        'sw-cross': false,
+        'pb-start': true,
+        'pb-stop': false,
+      }
+      const res = solveCircuit(layout.components, wires, ex.mcbClosed, switchStates)
+      expect(res.violations, `Exercise ${ex.id} had violations`).toEqual([])
+      expect(res.shortCircuit, `Exercise ${ex.id} should not short`).toBe(false)
+      expect(res.isSafePass, `Exercise ${ex.id} should pass safe`).toBe(true)
+    }
   })
 })
 

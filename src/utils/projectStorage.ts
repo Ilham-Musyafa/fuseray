@@ -17,6 +17,10 @@ export interface SavedProject {
   exerciseId: ExerciseId
   moduleId: ModuleId
   mcbClosed: boolean
+  switchStates?: Record<string, boolean>
+  torTripped?: boolean
+  elcbTripped?: boolean
+  ldrNightMode?: boolean
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
@@ -146,6 +150,10 @@ export function saveProjectSnapshot(
     exerciseId: input.exerciseId,
     moduleId: input.moduleId,
     mcbClosed: input.mcbClosed,
+    ...(input.switchStates ? { switchStates: cloneSnapshot(input.switchStates) } : {}),
+    ...(typeof input.torTripped === 'boolean' ? { torTripped: input.torTripped } : {}),
+    ...(typeof input.elcbTripped === 'boolean' ? { elcbTripped: input.elcbTripped } : {}),
+    ...(typeof input.ldrNightMode === 'boolean' ? { ldrNightMode: input.ldrNightMode } : {}),
     wires: cloneSnapshot(input.wires),
     positionOverrides: cloneSnapshot(input.positionOverrides),
     customComponents: cloneSnapshot(input.customComponents),

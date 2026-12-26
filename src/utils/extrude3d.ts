@@ -70,6 +70,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'switch-remote':
       return 24
     case 'lamp-downlight':
+      return 14
     case 'lamp-panel':
     case 'lamp-tl':
     case 'lamp-spotlight':
@@ -123,8 +124,8 @@ export function computeExtrusionProjection(
     }
   }
 
-  // Clamp minimum effective tilt so toggling 3D Desk always gives unmistakable 3D relief
-  const effTilt = Math.max(8, Math.min(36, view3d.tiltDeg))
+  // Matches Tilt slider min={6} max={34} so every degree produces smooth, honest 3D motion
+  const effTilt = Math.max(6, Math.min(34, view3d.tiltDeg))
   const tiltRad = (effTilt * Math.PI) / 180
   const yawRad = (view3d.yawDeg * Math.PI) / 180
 

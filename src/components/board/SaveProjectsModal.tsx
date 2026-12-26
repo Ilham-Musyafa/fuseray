@@ -88,6 +88,7 @@ export function SaveProjectsModal({
   const [draftTitle, setDraftTitle] = useState<string | null>(null)
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
   const titleInput = draftTitle ?? activeProject?.name ?? defaultTitle
 
@@ -95,6 +96,7 @@ export function SaveProjectsModal({
     setDraftTitle(null)
     setRenamingId(null)
     setRenameDraft('')
+    setConfirmDeleteId(null)
     onClose()
   }
 
@@ -105,17 +107,20 @@ export function SaveProjectsModal({
         if (renamingId) {
           setRenamingId(null)
           setRenameDraft('')
+        } else if (confirmDeleteId) {
+          setConfirmDeleteId(null)
         } else {
           setDraftTitle(null)
           setRenamingId(null)
           setRenameDraft('')
+          setConfirmDeleteId(null)
           onClose()
         }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, renamingId, onClose])
+  }, [open, renamingId, confirmDeleteId, onClose])
 
   if (!open) return null
 
@@ -333,13 +338,14 @@ export function SaveProjectsModal({
           </span>
           <span
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.66rem',
-              fontWeight: 600,
+              fontSize: '0.68rem',
+              fontWeight: 500,
               color: 'var(--text-muted)',
             }}
           >
-            localStorage
+            {isEn
+              ? 'Stored on this device · Use Export JSON to move computers'
+              : 'Tersimpan di perangkat ini · Pakai Ekspor JSON untuk pindah PC'}
           </span>
         </div>
 
@@ -605,16 +611,42 @@ export function SaveProjectsModal({
                       <Pencil size={12} />
                       <span>{isEn ? 'Rename' : 'Ubah'}</span>
                     </button>
-                    <button
-                      id={`btn-delete-project-${project.id}`}
-                      type="button"
-                      className="ctx-btn ctx-btn-danger"
-                      onClick={() => onDelete(project.id)}
-                      aria-label={isEn ? 'Delete project' : 'Hapus proyek'}
-                    >
-                      <Trash2 size={12} />
-                      <span>{isEn ? 'Delete' : 'Hapus'}</span>
-                    </button>
+                    {confirmDeleteId === project.id ? (
+                      <>
+                        <button
+                          id={`btn-confirm-delete-project-${project.id}`}
+                          type="button"
+                          className="ctx-btn ctx-btn-danger"
+                          onClick={() => {
+                            onDelete(project.id)
+                            setConfirmDeleteId(null)
+                          }}
+                          aria-label={isEn ? 'Confirm delete project' : 'Konfirmasi hapus proyek'}
+                        >
+                          <Check size={12} />
+                          <span>{isEn ? 'Confirm?' : 'Yakin?'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="ctx-btn"
+                          onClick={() => setConfirmDeleteId(null)}
+                          aria-label={isEn ? 'Cancel delete' : 'Batal hapus'}
+                        >
+                          <X size={12} />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        id={`btn-delete-project-${project.id}`}
+                        type="button"
+                        className="ctx-btn ctx-btn-danger"
+                        onClick={() => setConfirmDeleteId(project.id)}
+                        aria-label={isEn ? 'Delete project' : 'Hapus proyek'}
+                      >
+                        <Trash2 size={12} />
+                        <span>{isEn ? 'Delete' : 'Hapus'}</span>
+                      </button>
+                    )}
                   </div>
                 </article>
               )

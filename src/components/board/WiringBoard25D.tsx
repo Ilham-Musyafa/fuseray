@@ -329,6 +329,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
+  const [showStudioZoom, setShowStudioZoom] = useState(false)
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -2101,64 +2102,100 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </g>
           )}
 
-          {/* Floating 2.5D Neon Testpen 230V Probe Readout */}
-          {testedPin && (
-            <g
-              transform={`translate(${Math.min(770, Math.max(80, testedPin.x))}, ${
-                testedPin.y > 220 ? testedPin.y - 54 : testedPin.y + 42
-              })`}
-              pointerEvents="none"
-            >
-              <rect
-                x={-72}
-                y={-20}
-                width={144}
-                height={36}
-                rx={10}
-                fill={testedPin.isLive ? '#991B1B' : '#14532D'}
-                stroke={testedPin.isLive ? '#FCA5A5' : '#86EFAC'}
-                strokeWidth={1.8}
-              />
-              <circle
-                cx={-54}
-                cy={-2}
-                r={6}
-                fill={testedPin.isLive ? '#FF4500' : '#22C55E'}
-                className={testedPin.isLive ? 'trip-flash' : undefined}
-              />
-              <text
-                x={8}
-                y={2}
-                textAnchor="middle"
-                fill="#FFFFFF"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={10.5}
-                fontWeight={700}
-              >
-                {testedPin.isLive
-                  ? `⚡ ${standardSpec.voltage}V LIVE`
-                  : '✓ 0V SAFE'}
-              </text>
-            </g>
-          )}
+          {/* Floating 2.5D/3D Neon Testpen Probe Readout (dynamically tracks 3D tilt/rotate & live power state) */}
+          {testedPin &&
+            (() => {
+              const livePos =
+                getPinCoords(
+                  effectiveComponents,
+                  testedPin.componentId,
+                  testedPin.pinId,
+                  view3dState,
+                ) ?? { x: testedPin.x, y: testedPin.y }
+              const isLiveNow =
+                sim.livePhaseNodes.includes(
+                  `${testedPin.componentId}:${testedPin.pinId}`,
+                ) && !sim.mcbTripped
+              return (
+                <g
+                  transform={`translate(${Math.min(1100, Math.max(80, livePos.x))}, ${
+                    livePos.y > 220 ? livePos.y - 54 : livePos.y + 42
+                  })`}
+                  pointerEvents="none"
+                >
+                  <rect
+                    x={-72}
+                    y={-20}
+                    width={144}
+                    height={36}
+                    rx={10}
+                    fill={isLiveNow ? '#991B1B' : '#14532D'}
+                    stroke={isLiveNow ? '#FCA5A5' : '#86EFAC'}
+                    strokeWidth={1.8}
+                  />
+                  <circle
+                    cx={-54}
+                    cy={-2}
+                    r={6}
+                    fill={isLiveNow ? '#FF4500' : '#22C55E'}
+                    className={isLiveNow ? 'trip-flash' : undefined}
+                  />
+                  <text
+                    x={8}
+                    y={2}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={10.5}
+                    fontWeight={700}
+                  >
+                    {isLiveNow
+                      ? `⚡ ${standardSpec.voltage}V LIVE`
+                      : '✓ 0V SAFE'}
+                  </text>
+                </g>
+              )
+            })()}
 
-          {/* 2-Probe Digital Multimeter Markers & Floating LCD Display */}
-          {multimeterMode && redProbe && (
-            <g transform={`translate(${redProbe.x}, ${redProbe.y})`} pointerEvents="none">
-              <circle r={12} fill="rgba(220, 38, 38, 0.25)" stroke="#DC2626" strokeWidth={2.2} />
-              <text x={0} y={-16} textAnchor="middle" fill="#DC2626" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
-                + RED
-              </text>
-            </g>
-          )}
-          {multimeterMode && blackProbe && (
-            <g transform={`translate(${blackProbe.x}, ${blackProbe.y})`} pointerEvents="none">
-              <circle r={12} fill="rgba(15, 23, 42, 0.25)" stroke="#0F172A" strokeWidth={2.2} />
-              <text x={0} y={-16} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
-                − COM
-              </text>
-            </g>
-          )}
+          {/* 2-Probe Digital Multimeter Markers (dynamically locked to 3D elevated pins) */}
+          {multimeterMode &&
+            redProbe &&
+            (() => {
+              const pos =
+                getPinCoords(
+                  effectiveComponents,
+                  redProbe.componentId,
+                  redProbe.pinId,
+                  view3dState,
+                ) ?? { x: redProbe.x, y: redProbe.y }
+              return (
+                <g transform={`translate(${pos.x}, ${pos.y})`} pointerEvents="none">
+                  <circle r={12} fill="rgba(220, 38, 38, 0.25)" stroke="#DC2626" strokeWidth={2.2} />
+                  <text x={0} y={-16} textAnchor="middle" fill="#DC2626" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+                    + RED
+                  </text>
+                </g>
+              )
+            })()}
+          {multimeterMode &&
+            blackProbe &&
+            (() => {
+              const pos =
+                getPinCoords(
+                  effectiveComponents,
+                  blackProbe.componentId,
+                  blackProbe.pinId,
+                  view3dState,
+                ) ?? { x: blackProbe.x, y: blackProbe.y }
+              return (
+                <g transform={`translate(${pos.x}, ${pos.y})`} pointerEvents="none">
+                  <circle r={12} fill="rgba(15, 23, 42, 0.25)" stroke="#0F172A" strokeWidth={2.2} />
+                  <text x={0} y={-16} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+                    − COM
+                  </text>
+                </g>
+              )
+            })()}
           {multimeterMode && (
             <g transform="translate(996, 26)" pointerEvents="none">
               <rect
@@ -2315,7 +2352,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="input-3d-tilt"
             type="range"
             className="board-3d-slider"
-            min={0}
+            min={6}
             max={34}
             step={1}
             value={tiltDeg}
@@ -2477,11 +2514,51 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           aria-label={locale === 'en' ? 'Selected Component Actions' : 'Aksi Komponen Terpilih'}
         >
           {getHardwareStudioPreview(selectedComp.kind) && (
-            <img
-              src={getHardwareStudioPreview(selectedComp.kind)}
-              alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
-              className="floating-studio-thumb"
-            />
+            <div className="floating-studio-wrap">
+              <button
+                id="btn-studio-photo-zoom"
+                type="button"
+                className="floating-studio-btn"
+                onClick={() => setShowStudioZoom((prev) => !prev)}
+                aria-expanded={showStudioZoom}
+                title={
+                  locale === 'en'
+                    ? 'Click to inspect real-world hardware photo'
+                    : 'Klik untuk memperbesar foto alat asli'
+                }
+              >
+                <img
+                  src={getHardwareStudioPreview(selectedComp.kind)}
+                  alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+                  className="floating-studio-thumb"
+                />
+              </button>
+              {showStudioZoom && (
+                <div
+                  id="studio-photo-zoom-card"
+                  className="studio-photo-zoom-card"
+                  role="dialog"
+                  aria-label={locale === 'en' ? 'Real-world hardware photo' : 'Foto alat listrik asli'}
+                >
+                  <img
+                    src={getHardwareStudioPreview(selectedComp.kind)}
+                    alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+                    className="studio-photo-zoom-img"
+                  />
+                  <div className="studio-photo-zoom-caption">
+                    <span>{locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}</span>
+                    <button
+                      type="button"
+                      className="ctx-icon-close"
+                      onClick={() => setShowStudioZoom(false)}
+                      aria-label="Close photo preview"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
           <span className="floating-comp-tag">{selectedComp.tag}</span>
           <span className="floating-bar-title">
