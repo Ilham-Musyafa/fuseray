@@ -547,7 +547,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         ))}
 
         {/* Connected 2.5D Multi-Layer Wires */}
-        <g className="wire-layer">
+        <g
+          className="wire-layer"
+          pointerEvents={testpenMode ? 'none' : undefined}
+        >
           {wires.map((wire, idx) => {
             const p1 = getPinCoords(
               layout.components,
