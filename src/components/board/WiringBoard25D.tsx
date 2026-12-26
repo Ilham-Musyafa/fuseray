@@ -14,7 +14,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
-import { swapComponentWithCatalog } from '../../data/lightingCatalog'
+import {
+  getDefaultWattsForKind,
+  getWattageOptionsForKind,
+  swapComponentWithCatalog,
+} from '../../data/lightingCatalog'
 import {
   LIGHTING_LAYOUTS,
   type SpawnableComponentKind,
@@ -319,6 +323,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     positionOverrides,
     customComponents,
     componentSwaps,
+    wattageOverrides,
     historyPast,
     historyFuture,
     completedExercises,
@@ -343,6 +348,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     addCustomComponent,
     addCatalogComponent,
     swapComponent,
+    setComponentWatts,
     removeCustomComponent,
     resetLayout,
     toggleMcb,
@@ -378,8 +384,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const effectiveComponents: BoardComponentDef[] = [
     ...layout.components.map((c) => {
       const swapId = componentSwaps[c.id]
-      if (!swapId) return c
-      return swapComponentWithCatalog(c, swapId) ?? c
+      const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
+      const w = wattageOverrides[c.id]
+      return w !== undefined ? { ...swapped, watts: w } : swapped
     }),
     ...customComponents,
   ].map((c) =>
@@ -400,6 +407,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const canSwapSelected = Boolean(
     selectedComp && !nonSwappableKinds.has(selectedComp.kind),
   )
+  const selectedWattOptions = selectedComp
+    ? getWattageOptionsForKind(selectedComp.kind)
+    : []
 
   const customCompIds = new Set(customComponents.map((c) => c.id))
 
@@ -691,6 +701,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               <ArrowLeftRight size={13} />
               <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
             </button>
+          )}
+          {selectedComp && selectedWattOptions.length > 0 && (
+            <select
+              id="select-lamp-watts"
+              className="board-watt-select"
+              aria-label={locale === 'en' ? 'Lamp Wattage' : 'Daya Watt Lampu'}
+              value={selectedComp.watts ?? getDefaultWattsForKind(selectedComp.kind)}
+              onChange={(e) =>
+                setComponentWatts(selectedComp.id, Number(e.target.value))
+              }
+            >
+              {selectedWattOptions.map((w) => (
+                <option key={w} value={w}>
+                  ⚡ {w}W
+                </option>
+              ))}
+            </select>
           )}
           <button
             id="btn-guided-mode"
@@ -1566,11 +1593,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             : undefined
         }
         locale={locale}
-        onSelect={(catalogId) => {
+        onSelect={(catalogId, watts) => {
           if (pickerMode === 'swap' && selectedComponentId) {
-            swapComponent(selectedComponentId, catalogId)
+            swapComponent(selectedComponentId, catalogId, watts)
           } else {
-            addCatalogComponent(catalogId)
+            addCatalogComponent(catalogId, watts)
           }
         }}
         onClose={() => setPickerMode(null)}

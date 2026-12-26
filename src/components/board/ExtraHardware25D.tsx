@@ -448,6 +448,7 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'lamp-tl') {
+    const w = component.watts ?? 36
     return (
       <>
         <rect
@@ -469,7 +470,160 @@ export function ExtraHardware25D({
           strokeWidth={2}
         />
         <text x={width / 2} y={70} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
-          {tag} · 36W TL {isEnergized ? 'ON' : 'OFF'}
+          {tag} · {w}W TL {isEnergized ? 'ON' : 'OFF'}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-downlight') {
+    const w = component.watts ?? 12
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FDE047' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        <circle cx={width / 2} cy={48} r={30} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={2} />
+        <circle cx={width / 2} cy={48} r={22} fill={isEnergized ? '#FEF9C3' : '#334155'} stroke={isEnergized ? '#FACC15' : '#475569'} strokeWidth={1.6} />
+        <text x={width / 2} y={90} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W DOWNLIGHT
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-panel') {
+    const w = component.watts ?? 24
+    return (
+      <>
+        <rect width={width} height={height} rx={10} fill="url(#fixtureBody)" stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        <rect x={22} y={14} width={width - 44} height={60} rx={4} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.6} />
+        <rect x={28} y={20} width={width - 56} height={48} rx={2} fill={isEnergized ? '#F8FAFC' : '#475569'} stroke={isEnergized ? '#7DD3FC' : '#64748B'} strokeWidth={1.2} />
+        <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W PANEL
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-spotlight') {
+    const w = component.watts ?? 15
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        <rect x={26} y={16} width={width - 52} height={8} rx={3} fill="#64748B" />
+        <rect x={width / 2 - 4} y={24} width={8} height={14} rx={2} fill="#94A3B8" />
+        <rect x={width / 2 - 16} y={36} width={32} height={30} rx={6} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
+        <ellipse cx={width / 2} cy={66} rx={13} ry={5} fill={isEnergized ? '#FEF08A' : '#1E293B'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.3} />
+        <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W SPOT
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-sconce') {
+    const w = component.watts ?? 10
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#F59E0B' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        {isEnergized && (
+          <>
+            <polygon points={`${width / 2 - 16},34 ${width / 2 + 16},34 ${width / 2 + 28},12 ${width / 2 - 28},12`} fill="rgba(253,224,71,0.38)" />
+            <polygon points={`${width / 2 - 16},64 ${width / 2 + 16},64 ${width / 2 + 28},84 ${width / 2 - 28},84`} fill="rgba(253,224,71,0.38)" />
+          </>
+        )}
+        <rect x={width / 2 - 18} y={34} width={36} height={30} rx={5} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
+        <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W WALL
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-pendant') {
+    const w = component.watts ?? 25
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        <line x1={width / 2} y1={12} x2={width / 2} y2={34} stroke="#94A3B8" strokeWidth={2.2} />
+        <path d={`M ${width / 2 - 30} 66 Q ${width / 2} 22 ${width / 2 + 30} 66 Z`} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
+        <ellipse cx={width / 2} cy={66} rx={26} ry={6} fill={isEnergized ? '#FEF08A' : '#1E293B'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.4} />
+        <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W PENDANT
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-strip') {
+    const w = component.watts ?? 20
+    return (
+      <>
+        <rect width={width} height={height} rx={10} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        {/* 12V DC Driver block */}
+        <rect x={16} y={24} width={44} height={28} rx={4} fill="#334155" stroke="#94A3B8" strokeWidth={1.3} />
+        <text x={38} y={41} textAnchor="middle" fill="#E2E8F0" fontFamily="JetBrains Mono, monospace" fontSize={8} fontWeight={700}>
+          12V DC
+        </text>
+        {/* Glowing SMD LED Strip */}
+        <rect x={68} y={32} width={width - 84} height={12} rx={6} fill={isEnergized ? '#FEF08A' : '#475569'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.5} />
+        {[78, 94, 110, 126, 142].map((cx) => (
+          <circle key={cx} cx={cx} cy={38} r={2.4} fill={isEnergized ? '#FFFFFF' : '#94A3B8'} />
+        ))}
+        <text x={width / 2} y={76} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W LED STRIP
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-floodlight') {
+    const w = component.watts ?? 50
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        {/* Aluminum IP65 housing + mounting yoke */}
+        <rect x={24} y={16} width={width - 48} height={54} rx={6} fill="#1E293B" stroke="#94A3B8" strokeWidth={2} />
+        <rect x={32} y={23} width={width - 64} height={40} rx={3} fill={isEnergized ? '#F0F9FF' : '#334155'} stroke={isEnergized ? '#38BDF8' : '#64748B'} strokeWidth={1.4} />
+        {isEnergized && (
+          <circle cx={width / 2} cy={43} r={10} fill="#FEF08A" />
+        )}
+        <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W IP65 PE
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-bollard') {
+    const w = component.watts ?? 15
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        {/* Garden Bollard Pillar */}
+        <rect x={width / 2 - 14} y={16} width={28} height={18} rx={4} fill={isEnergized ? '#FEF08A' : '#475569'} stroke={isEnergized ? '#F59E0B' : '#94A3B8'} strokeWidth={1.5} />
+        <rect x={width / 2 - 11} y={34} width={22} height={40} rx={2} fill="#334155" stroke="#94A3B8" strokeWidth={1.4} />
+        <rect x={width / 2 - 20} y={72} width={40} height={6} rx={2} fill="#64748B" />
+        <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W GARDEN
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-pju') {
+    const w = component.watts ?? 100
+    return (
+      <>
+        <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
+        {/* Curved Cobra PJU Street Light arm + head */}
+        <path d="M 28 74 L 28 34 Q 28 20 48 20 L 82 20" fill="none" stroke="#94A3B8" strokeWidth={5} strokeLinecap="round" />
+        <rect x={76} y={14} width={58} height={18} rx={7} fill="#475569" stroke="#CBD5E1" strokeWidth={1.5} />
+        <rect x={84} y={28} width={42} height={7} rx={3} fill={isEnergized ? '#FEF08A' : '#1E293B'} />
+        {isEnergized && (
+          <polygon points="86,35 124,35 142,74 68,74" fill="rgba(253,224,71,0.28)" />
+        )}
+        <text x={width / 2} y={90} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · {w}W PJU PE
         </text>
       </>
     )

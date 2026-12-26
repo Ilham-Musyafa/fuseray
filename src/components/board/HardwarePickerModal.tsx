@@ -13,7 +13,7 @@ interface HardwarePickerModalProps {
   mode: 'add' | 'swap'
   swapTargetLabel?: string
   locale: Locale
-  onSelect: (catalogId: string) => void
+  onSelect: (catalogId: string, watts?: number) => void
   onClose: () => void
 }
 
@@ -272,6 +272,88 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <rect x="14" y="26" width="68" height="15" rx="7.5" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.6" />
         </>
       )}
+      {kind === 'lamp-downlight' && (
+        <>
+          {/* Real Flush-Mount Recessed LED Downlight with metallic trim bezel */}
+          <circle cx="48" cy="34" r="26" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.8" />
+          <circle cx="48" cy="34" r="19" fill="#FEF9C3" stroke="#F59E0B" strokeWidth="1.6" />
+          <circle cx="48" cy="34" r="11" fill="#FFFFFF" opacity="0.65" />
+        </>
+      )}
+      {kind === 'lamp-panel' && (
+        <>
+          {/* Real 60x60 Slim Aluminum Architectural LED Ceiling Panel */}
+          <rect x="16" y="8" width="64" height="52" rx="4" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.6" />
+          <rect x="21" y="13" width="54" height="42" rx="2" fill="#F0F9FF" stroke="#38BDF8" strokeWidth="1.4" />
+          <line x1="21" y1="34" x2="75" y2="34" stroke="#BAE6FD" strokeWidth="1" />
+          <line x1="48" y1="13" x2="48" y2="55" stroke="#BAE6FD" strokeWidth="1" />
+        </>
+      )}
+      {kind === 'lamp-spotlight' && (
+        <>
+          {/* Real Track Rail Accent Spotlight with swivel canister */}
+          <rect x="16" y="8" width="64" height="7" rx="2.5" fill="#475569" />
+          <rect x="44" y="15" width="8" height="9" rx="2" fill="#94A3B8" />
+          <path d="M 35 24 L 61 24 L 57 48 L 39 48 Z" fill="#1E293B" stroke="#64748B" strokeWidth="1.5" strokeLinejoin="round" />
+          <ellipse cx="48" cy="48" rx="9" ry="3.5" fill="#FEF08A" stroke="#F59E0B" strokeWidth="1.3" />
+          <polygon points="40,51 56,51 64,63 32,63" fill="rgba(250,204,21,0.3)" />
+        </>
+      )}
+      {kind === 'lamp-sconce' && (
+        <>
+          {/* Real Architectural Up-Down Wall Sconce */}
+          <polygon points="36,24 60,24 70,6 26,6" fill="rgba(250,204,21,0.4)" />
+          <polygon points="36,44 60,44 70,62 26,62" fill="rgba(250,204,21,0.4)" />
+          <rect x="33" y="23" width="30" height="22" rx="4" fill="#1E293B" stroke="#64748B" strokeWidth="1.5" />
+        </>
+      )}
+      {kind === 'lamp-pendant' && (
+        <>
+          {/* Real Modern Suspended Dome Pendant Lamp */}
+          <rect x="38" y="4" width="20" height="5" rx="2" fill="#475569" />
+          <line x1="48" y1="9" x2="48" y2="23" stroke="#64748B" strokeWidth="2" />
+          <path d="M 22 49 Q 48 14 74 49 Z" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+          <ellipse cx="48" cy="49" rx="22" ry="5" fill="#FEF08A" stroke="#F59E0B" strokeWidth="1.4" />
+        </>
+      )}
+      {kind === 'lamp-strip' && (
+        <>
+          {/* Real 12V LED Driver Adapter + Glowing SMD Strip */}
+          <rect x="8" y="20" width="32" height="28" rx="4" fill="#334155" stroke="#64748B" strokeWidth="1.4" />
+          <text x="24" y="37" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">12V</text>
+          <path d="M 40 34 L 48 34" stroke="#D97706" strokeWidth="2.2" />
+          <rect x="48" y="27" width="40" height="14" rx="7" fill="#FEF08A" stroke="#F59E0B" strokeWidth="1.5" />
+          {[56, 66, 76, 84].map((cx) => (
+            <rect key={cx} x={cx - 2} y="32" width="4" height="4" rx="0.8" fill="#FFFFFF" stroke="#D97706" strokeWidth="0.7" />
+          ))}
+        </>
+      )}
+      {kind === 'lamp-floodlight' && (
+        <>
+          {/* Real Die-Cast Aluminum IP65 Outdoor Floodlight + U-Bracket */}
+          <path d="M 24 58 L 24 38 M 72 58 L 72 38 M 20 58 L 76 58" fill="none" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+          <rect x="18" y="10" width="60" height="40" rx="5" fill="#1E293B" stroke="#64748B" strokeWidth="1.8" />
+          <rect x="24" y="16" width="48" height="28" rx="3" fill="#F0F9FF" stroke="#38BDF8" strokeWidth="1.5" />
+          <circle cx="48" cy="30" r="8" fill="#FEF08A" />
+        </>
+      )}
+      {kind === 'lamp-bollard' && (
+        <>
+          {/* Real Metal Garden Bollard Pathway Pillar */}
+          <rect x="35" y="8" width="26" height="16" rx="4" fill="#FEF08A" stroke="#F59E0B" strokeWidth="1.6" />
+          <rect x="38" y="24" width="20" height="32" rx="2" fill="#334155" stroke="#64748B" strokeWidth="1.4" />
+          <rect x="28" y="55" width="40" height="6" rx="2" fill="#64748B" />
+        </>
+      )}
+      {kind === 'lamp-pju' && (
+        <>
+          {/* Real Curved Cobra Aluminum PJU Street Light */}
+          <path d="M 18 62 L 18 26 Q 18 14 34 14 L 54 14" fill="none" stroke="#64748B" strokeWidth="4.5" strokeLinecap="round" />
+          <rect x="48" y="9" width="38" height="13" rx="6" fill="#334155" stroke="#94A3B8" strokeWidth="1.4" />
+          <rect x="54" y="19" width="26" height="5" rx="2.5" fill="#FEF08A" />
+          <polygon points="56,24 78,24 88,60 44,60" fill="rgba(250,204,21,0.3)" />
+        </>
+      )}
       {kind === 'lamp-emergency' && (
         <>
           <rect x="12" y="12" width="72" height="44" rx="8" fill="#1E293B" stroke="#22C55E" strokeWidth="1.8" />
@@ -322,6 +404,7 @@ export function HardwarePickerModal({
 }: HardwarePickerModalProps) {
   const [activeCategory, setActiveCategory] = useState<CatalogCategoryId>('switches-mech')
   const [query, setQuery] = useState('')
+  const [chosenWatts, setChosenWatts] = useState<Record<string, number>>({})
 
   const filteredItems: HardwareCatalogItem[] = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -367,11 +450,11 @@ export function HardwarePickerModal({
               <p className="hw-modal-sub">
                 {mode === 'swap'
                   ? locale === 'en'
-                    ? 'Choose any switch or hardware below to replace the selected unit in-place.'
-                    : 'Pilih saklar atau komponen di bawah untuk mengganti komponen terpilih di posisinya.'
+                    ? 'Choose any switch, lamp, and standard wattage to replace the selected unit in-place.'
+                    : 'Pilih saklar, lampu, dan ukuran Watt standar untuk mengganti komponen terpilih.'
                   : locale === 'en'
-                    ? 'Click any visual preview card to place it onto your 2.5D panel.'
-                    : 'Klik kartu preview gambar mana saja untuk menambahkannya ke papan 2.5D.'}
+                    ? 'Pick a standard wattage (for lamps) and click any visual preview card to place it on your 2.5D panel.'
+                    : 'Pilih ukuran Watt standar (untuk lampu) lalu klik kartu preview untuk menambahkannya ke papan 2.5D.'}
               </p>
             </div>
           </div>
@@ -426,46 +509,84 @@ export function HardwarePickerModal({
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
                 locale === 'en'
-                  ? 'Search PIR, dimmer, timer, touch, T-Dos...'
-                  : 'Cari PIR, dimmer, timer, sentuh, T-Dos...'
+                  ? 'Search downlight, floodlight, PIR, timer...'
+                  : 'Cari downlight, sorot, PIR, timer...'
               }
             />
           </div>
         </div>
 
         <div className="hw-grid">
-          {filteredItems.map((item) => (
-            <button
-              key={item.id}
-              id={`hw-card-${item.id}`}
-              type="button"
-              className="hw-card"
-              onClick={() => {
-                onSelect(item.id)
-                onClose()
-              }}
-            >
-              <div className="hw-card-preview">
-                <MiniHardwarePreview kind={item.kind} />
-                <span className="hw-card-badge">{item.standardBadge}</span>
-              </div>
-              <div className="hw-card-body">
-                <strong className="hw-card-name">
-                  {locale === 'en' ? item.nameEn : item.nameId}
-                </strong>
-                <span className="hw-card-desc">
-                  {locale === 'en' ? item.shortDescEn : item.shortDescId}
-                </span>
-                <div className="hw-card-pins">
-                  {item.pins.map((p) => (
-                    <span key={p.id} className="hw-pin-chip">
-                      {p.label}
-                    </span>
-                  ))}
+          {filteredItems.map((item) => {
+            const activeW = chosenWatts[item.id] ?? item.defaultWatts
+            return (
+              <div
+                key={item.id}
+                id={`hw-card-${item.id}`}
+                role="button"
+                tabIndex={0}
+                className="hw-card"
+                onClick={() => {
+                  onSelect(item.id, activeW)
+                  onClose()
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onSelect(item.id, activeW)
+                    onClose()
+                  }
+                }}
+              >
+                <div className="hw-card-preview">
+                  <MiniHardwarePreview kind={item.kind} />
+                  <span className="hw-card-badge">
+                    {activeW ? `${activeW}W` : item.standardBadge}
+                  </span>
+                </div>
+                <div className="hw-card-body">
+                  <strong className="hw-card-name">
+                    {locale === 'en' ? item.nameEn : item.nameId}
+                  </strong>
+                  <span className="hw-card-desc">
+                    {locale === 'en' ? item.shortDescEn : item.shortDescId}
+                  </span>
+                  {item.wattageOptions && item.wattageOptions.length > 0 && (
+                    <div
+                      className="hw-watt-row"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {item.wattageOptions.map((w) => (
+                        <button
+                          key={w}
+                          id={`hw-watt-${item.id}-${w}`}
+                          type="button"
+                          className={
+                            activeW === w
+                              ? 'hw-watt-chip hw-watt-chip-active'
+                              : 'hw-watt-chip'
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setChosenWatts((prev) => ({ ...prev, [item.id]: w }))
+                          }}
+                        >
+                          {w}W
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="hw-card-pins">
+                    {item.pins.map((p) => (
+                      <span key={p.id} className="hw-pin-chip">
+                        {p.label}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </button>
-          ))}
+            )
+          })}
         </div>
       </div>
     </div>
