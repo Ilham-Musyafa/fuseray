@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  Bot,
   CheckCircle2,
+  Cpu,
   Download,
   Moon,
   Power,
   ShieldAlert,
+  SlidersHorizontal,
   Sun,
   Trash2,
   Upload,
@@ -54,6 +57,9 @@ export function App() {
     null,
   )
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [mobileView, setMobileView] = useState<'board' | 'mentor' | 'tools'>(
+    'board',
+  )
 
   const handleExportLoadout = () => {
     const payload: CircuitLoadoutJson = {
@@ -204,9 +210,18 @@ export function App() {
         : 'Lupa Pengunci 13–14'
       : t.presetNeutralSwitch
 
+  const thirdPresetShort =
+    activeExercise === 'motor-dol'
+      ? locale === 'en'
+        ? 'No 13–14'
+        : 'Lupa 13–14'
+      : locale === 'en'
+        ? 'Neutral Fault'
+        : 'Salah Netral'
+
   return (
-    <div className="pro-shell" data-theme={theme}>
-      {/* Style 3 Floating Top Toolbar */}
+    <div className="pro-shell" data-theme={theme} data-mobile-view={mobileView}>
+      {/* Style 3 Floating Top Toolbar (Crisp 1-Row on Desktop) */}
       <header className="floating-topbar">
         <div className="brand-group">
           <div className="brand-logo" aria-hidden="true">
@@ -247,28 +262,31 @@ export function App() {
               id="preset-correct"
               type="button"
               className="preset-chip"
+              title={t.presetCorrect}
               onClick={() => loadPreset('correct')}
             >
               <CheckCircle2 size={14} color="#16A34A" />
-              <span>{t.presetCorrect}</span>
+              <span>{locale === 'en' ? 'Correct' : 'Benar'}</span>
             </button>
             <button
               id="preset-short"
               type="button"
               className="preset-chip"
+              title={t.presetShort}
               onClick={() => loadPreset('short')}
             >
               <AlertTriangle size={14} color="#DC2626" />
-              <span>{t.presetShort}</span>
+              <span>{locale === 'en' ? 'Short' : 'Korslet'}</span>
             </button>
             <button
               id="preset-neutral"
               type="button"
               className="preset-chip"
+              title={thirdPresetLabel}
               onClick={() => loadPreset('neutral-switch')}
             >
               <ShieldAlert size={14} color="#D97706" />
-              <span>{thirdPresetLabel}</span>
+              <span>{thirdPresetShort}</span>
             </button>
           </div>
         </div>
@@ -329,7 +347,7 @@ export function App() {
       </header>
 
       {/* Expansive Center 2.5D Canvas + Floating Right 3-Agent AI Mentor Card */}
-      <main className="pro-workspace">
+      <main className="pro-workspace" data-mobile-view={mobileView}>
         <section className="canvas-column" aria-label={t.workbenchTitle}>
           <WiringBoard25D sim={sim} />
         </section>
@@ -339,6 +357,7 @@ export function App() {
           report={mentorReport}
           isRunning={isAnalyzing}
           onRunAnalysis={() => void handleManualAnalyze()}
+          mobileView={mobileView}
         />
       </main>
 
@@ -432,6 +451,45 @@ export function App() {
           aria-label="Import FuseRay JSON Loadout"
         />
       </footer>
+
+      {/* Native-App Mobile Bottom Tab Navigation (visible <= 768px) */}
+      <nav className="mobile-tab-bar" aria-label="Mobile workspace views">
+        <button
+          id="mobile-tab-board"
+          type="button"
+          className="mobile-tab-item"
+          aria-current={mobileView === 'board' ? 'page' : undefined}
+          onClick={() => setMobileView('board')}
+        >
+          <Cpu size={18} />
+          <span>{locale === 'en' ? 'Board' : 'Papan'}</span>
+        </button>
+        <button
+          id="mobile-tab-mentor"
+          type="button"
+          className="mobile-tab-item"
+          aria-current={mobileView === 'mentor' ? 'page' : undefined}
+          onClick={() => setMobileView('mentor')}
+        >
+          <span className="mobile-tab-icon-wrap">
+            <Bot size={18} />
+            {sim.violations.length > 0 && (
+              <span className="mobile-fault-dot" aria-hidden="true" />
+            )}
+          </span>
+          <span>{locale === 'en' ? 'AI Mentor' : 'AI Mentor'}</span>
+        </button>
+        <button
+          id="mobile-tab-tools"
+          type="button"
+          className="mobile-tab-item"
+          aria-current={mobileView === 'tools' ? 'page' : undefined}
+          onClick={() => setMobileView('tools')}
+        >
+          <SlidersHorizontal size={18} />
+          <span>{locale === 'en' ? 'Tools' : 'Alat & Warna'}</span>
+        </button>
+      </nav>
     </div>
   )
 }
