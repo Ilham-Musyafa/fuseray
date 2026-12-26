@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ZoomIn, ZoomOut } from 'lucide-react'
-import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
+import { Plus, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  LIGHTING_LAYOUTS,
+  type SpawnableComponentKind,
+} from '../../data/lightingExercises'
 import { REGIONAL_STANDARDS } from '../../data/regionalStandards'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
@@ -254,6 +257,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
+  const [dragging, setDragging] = useState<{
+    id: string
+    offsetX: number
+    offsetY: number
+  } | null>(null)
 
   const {
     locale,
@@ -266,10 +274,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     paintMode,
     testpenMode,
     multimeterMode,
+    editLayoutMode,
     soundEnabled,
     mcbClosed,
     torTripped,
     wires,
+    positionOverrides,
+    customComponents,
     pendingPin,
     pendingWaypoints,
     switchStates,
@@ -280,6 +291,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     cancelPendingPin,
     removeWire,
     recolorWire,
+    moveComponent,
+    addCustomComponent,
+    removeCustomComponent,
+    resetLayout,
     toggleMcb,
     toggleTorTrip,
     toggleSwitch,
@@ -290,6 +305,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const t = TRANSLATIONS[locale]
   const layout = LIGHTING_LAYOUTS[activeExercise]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
+
+  const effectiveComponents: BoardComponentDef[] = [
+    ...layout.components,
+    ...customComponents,
+  ].map((c) =>
+    positionOverrides[c.id]
+      ? { ...c, x: positionOverrides[c.id].x, y: positionOverrides[c.id].y }
+      : c,
+  )
+
+  const customCompIds = new Set(customComponents.map((c) => c.id))
 
   // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
   useEffect(() => {
@@ -323,7 +349,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pendingPin, cancelPendingPin])
 
-  const getSvgCoords = (e: React.MouseEvent<SVGSVGElement>): WirePoint | null => {
+  const getSvgCoords = (e: React.MouseEvent<SVGElement>): WirePoint | null => {
     if (!svgRef.current) return null
     const rect = svgRef.current.getBoundingClientRect()
     const scaleX = 920 / rect.width
@@ -334,15 +360,41 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
   }
 
+  const handleStartDrag = (
+    componentId: string,
+    e: React.PointerEvent<SVGGElement>,
+  ) => {
+    const pt = getSvgCoords(e)
+    const comp = effectiveComponents.find((c) => c.id === componentId)
+    if (!pt || !comp) return
+    setDragging({
+      id: componentId,
+      offsetX: pt.x - comp.x,
+      offsetY: pt.y - comp.y,
+    })
+  }
+
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (dragging) {
+      const pt = getSvgCoords(e)
+      if (pt) {
+        moveComponent(
+          dragging.id,
+          pt.x - dragging.offsetX,
+          pt.y - dragging.offsetY,
+        )
+      }
+      return
+    }
     if (!pendingPin) return
     const pt = getSvgCoords(e)
     if (pt) setCursorPos(pt)
   }
 
   const onBoardPinClick = (componentId: string, pinId: string) => {
+    if (editLayoutMode) return
     if (multimeterMode) {
-      const coords = getPinCoords(layout.components, componentId, pinId)
+      const coords = getPinCoords(effectiveComponents, componentId, pinId)
       if (!coords) return
       const probe: ProbePin = { componentId, pinId, x: coords.x, y: coords.y }
       if (!redProbe || (redProbe && blackProbe)) {
@@ -373,7 +425,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
 
     if (testpenMode) {
-      const coords = getPinCoords(layout.components, componentId, pinId)
+      const coords = getPinCoords(effectiveComponents, componentId, pinId)
       const isLive =
         sim.livePhaseNodes.includes(`${componentId}:${pinId}`) && !sim.mcbTripped
       playTestpenBeep(soundEnabled, isLive)
@@ -425,7 +477,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   })()
 
   const pendingCoords = pendingPin
-    ? getPinCoords(layout.components, pendingPin.componentId, pendingPin.pinId)
+    ? getPinCoords(effectiveComponents, pendingPin.componentId, pendingPin.pinId)
     : null
 
   const statusPillClass =
@@ -455,23 +507,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             ? `✓ ${standardSpec.shortLabel.split(' ')[0]} PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
             : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
 
-  const boardHintText = multimeterMode
+  const boardHintText = editLayoutMode
     ? locale === 'en'
-      ? '📟 AVO Meter Active — Click Pin 1 (Red +) then Pin 2 (Black COM) to measure Volt AC or Ohm/Beep'
-      : '📟 Multimeter Aktif — Klik Pin 1 (Merah +) lalu Pin 2 (Hitam COM) untuk ukur Volt AC / Ohm'
-    : testpenMode
+      ? '✋ Edit Layout Active — Drag any component to reposition · Add new hardware above'
+      : '✋ Mode Edit Tata Letak — Geser komponen mana saja di papan · Tambah komponen baru di atas'
+    : multimeterMode
       ? locale === 'en'
-        ? `⚡ Testpen ${standardSpec.voltage}V Active — Click any brass terminal pin to probe live voltage`
-        : `⚡ Testpen ${standardSpec.voltage}V Aktif — Klik baut terminal mana saja untuk cek tegangan fase`
-      : paintMode
+        ? '📟 AVO Meter Active — Click Pin 1 (Red +) then Pin 2 (Black COM) to measure Volt AC or Ohm/Beep'
+        : '📟 Multimeter Aktif — Klik Pin 1 (Merah +) lalu Pin 2 (Hitam COM) untuk ukur Volt AC / Ohm'
+      : testpenMode
         ? locale === 'en'
-          ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
-          : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
-        : pendingPin
+          ? `⚡ Testpen ${standardSpec.voltage}V Active — Click any brass terminal pin to probe live voltage`
+          : `⚡ Testpen ${standardSpec.voltage}V Aktif — Klik baut terminal mana saja untuk cek tegangan fase`
+        : paintMode
           ? locale === 'en'
-            ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
-            : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
-          : t.wiringHint
+            ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
+            : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
+          : pendingPin
+            ? locale === 'en'
+              ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
+              : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
+            : t.wiringHint
+
+  const spawnOptions: { kind: SpawnableComponentKind; labelEn: string; labelId: string }[] = [
+    { kind: 'mcb', labelEn: 'MCB', labelId: 'MCB' },
+    { kind: 'switch-single', labelEn: 'Switch', labelId: 'Saklar' },
+    { kind: 'switch-hotel', labelEn: '2-Way', labelId: 'Tukar' },
+    { kind: 'switch-cross', labelEn: 'Cross', labelId: 'Silang' },
+    { kind: 'lamp', labelEn: 'Lamp', labelId: 'Lampu' },
+    { kind: 'socket', labelEn: 'Socket', labelId: 'Stop Kontak' },
+  ]
 
   return (
     <div className="board-canvas-wrap">
@@ -504,6 +569,39 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       </div>
 
+      {/* Sandbox / Edit Layout Spawner Bar */}
+      {editLayoutMode && (
+        <div className="sandbox-add-bar" role="toolbar" aria-label="Add hardware components">
+          <span className="sandbox-bar-label">
+            {locale === 'en' ? 'Add Hardware:' : 'Tambah Komponen:'}
+          </span>
+          {spawnOptions.map((opt) => (
+            <button
+              key={opt.kind}
+              id={`btn-add-${opt.kind}`}
+              type="button"
+              className="sandbox-add-chip"
+              onClick={() => addCustomComponent(opt.kind)}
+            >
+              <Plus size={12} />
+              <span>{locale === 'en' ? opt.labelEn : opt.labelId}</span>
+            </button>
+          ))}
+          {(Object.keys(positionOverrides).length > 0 ||
+            customComponents.length > 0) && (
+            <button
+              id="btn-reset-layout"
+              type="button"
+              className="sandbox-reset-chip"
+              onClick={resetLayout}
+            >
+              <RotateCcw size={12} />
+              <span>{locale === 'en' ? 'Reset' : 'Reset'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
       <div
         className={
           boardZoomed ? 'board-svg-scroller board-zoomed' : 'board-svg-scroller'
@@ -513,7 +611,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           ref={svgRef}
           viewBox="0 0 920 540"
           className="wiring-svg"
-        onPointerMove={handlePointerMove}
+          onPointerMove={handlePointerMove}
+          onPointerUp={() => setDragging(null)}
+          onPointerLeave={() => setDragging(null)}
         onClick={(e) => {
           if (pendingPin) {
             const pt = getSvgCoords(e)
@@ -683,7 +783,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </text>
 
         {/* 2.5D Hardware Components */}
-        {layout.components.map((comp) => (
+        {effectiveComponents.map((comp) => (
           <Component25D
             key={comp.id}
             component={comp}
@@ -702,27 +802,33 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             isSocketLive={sim.energizedSocketIds.includes(comp.id)}
             isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
             faultPins={faultPins}
+            editLayoutMode={editLayoutMode}
+            isCustom={customCompIds.has(comp.id)}
             onPinClick={onBoardPinClick}
             onToggleMcb={toggleMcb}
             onToggleTorTrip={toggleTorTrip}
             onToggleSwitch={toggleSwitch}
             onSelectComponent={selectComponent}
+            onStartDrag={handleStartDrag}
+            onRemoveCustom={removeCustomComponent}
           />
         ))}
 
         {/* Connected 2.5D Multi-Layer Wires */}
         <g
           className="wire-layer"
-          pointerEvents={testpenMode || multimeterMode ? 'none' : undefined}
+          pointerEvents={
+            testpenMode || multimeterMode || editLayoutMode ? 'none' : undefined
+          }
         >
           {wires.map((wire, idx) => {
             const p1 = getPinCoords(
-              layout.components,
+              effectiveComponents,
               wire.fromComponentId,
               wire.fromPinId,
             )
             const p2 = getPinCoords(
-              layout.components,
+              effectiveComponents,
               wire.toComponentId,
               wire.toPinId,
             )

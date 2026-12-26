@@ -775,6 +775,65 @@
     color: #ffffff;
   }
 
+  .edit-layout-btn[aria-pressed='true'] {
+    background-color: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+
+  .sandbox-add-bar {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.65rem;
+    border-radius: var(--radius-md);
+    background-color: var(--accent-primary-soft);
+    border: 1px dashed var(--accent-primary);
+  }
+
+  .sandbox-bar-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+    margin-inline-end: 0.25rem;
+  }
+
+  .sandbox-add-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    padding: 0.24rem 0.56rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sandbox-add-chip:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  .sandbox-reset-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    margin-inline-start: auto;
+    padding: 0.24rem 0.56rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgb(220 38 38 / 35%);
+    background-color: var(--bg-surface-solid);
+    color: var(--status-danger);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   .standard-select {
     font-family: var(--font-mono);
     font-size: 0.7rem;

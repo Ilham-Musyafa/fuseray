@@ -5,6 +5,7 @@ import {
   Crosshair,
   Gauge,
   GraduationCap,
+  Move,
   Paintbrush,
   Palette,
   RotateCcw,
@@ -52,6 +53,7 @@ export function MentorPanel({
     paintMode,
     testpenMode,
     multimeterMode,
+    editLayoutMode,
     setActiveMentorTab,
     setHighlightedPins,
     setActiveExercise,
@@ -61,6 +63,7 @@ export function MentorPanel({
     togglePaintMode,
     toggleTestpenMode,
     toggleMultimeterMode,
+    toggleEditLayoutMode,
   } = useLabStore()
 
   const t = TRANSLATIONS[locale]
@@ -424,7 +427,7 @@ export function MentorPanel({
           </button>
         </div>
 
-        <div className="tool-grid-3">
+        <div className="tool-grid-2">
           <button
             id="btn-paint-mode"
             type="button"
@@ -456,6 +459,17 @@ export function MentorPanel({
           >
             <Gauge size={13} />
             <span>AVO</span>
+          </button>
+
+          <button
+            id="btn-edit-layout"
+            type="button"
+            className="paint-mode-full-btn edit-layout-btn"
+            aria-pressed={editLayoutMode}
+            onClick={toggleEditLayoutMode}
+          >
+            <Move size={13} />
+            <span>{locale === 'en' ? 'Move / Edit' : 'Geser / Edit'}</span>
           </button>
         </div>
       </section>

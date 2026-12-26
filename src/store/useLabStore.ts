@@ -1,10 +1,15 @@
 import { create } from 'zustand'
-import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
+import {
+  createCustomComponent,
+  LIGHTING_LAYOUTS,
+  type SpawnableComponentKind,
+} from '../data/lightingExercises'
 import {
   REGIONAL_STANDARDS,
   type RegionalStandardId,
 } from '../data/regionalStandards'
 import type {
+  BoardComponentDef,
   ExerciseId,
   Locale,
   MentorTabId,
@@ -31,10 +36,13 @@ interface LabState {
   paintMode: boolean
   testpenMode: boolean
   multimeterMode: boolean
+  editLayoutMode: boolean
   soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
   wires: WireConnection[]
+  positionOverrides: Record<string, WirePoint>
+  customComponents: BoardComponentDef[]
   pendingPin: PinRef | null
   pendingWaypoints: WirePoint[]
   switchStates: Record<string, boolean>
@@ -52,6 +60,11 @@ interface LabState {
   togglePaintMode: () => void
   toggleTestpenMode: () => void
   toggleMultimeterMode: () => void
+  toggleEditLayoutMode: () => void
+  moveComponent: (componentId: string, x: number, y: number) => void
+  addCustomComponent: (kind: SpawnableComponentKind) => void
+  removeCustomComponent: (componentId: string) => void
+  resetLayout: () => void
   toggleSound: () => void
   recolorWire: (wireId: string, hex: string) => void
   setActiveMentorTab: (tab: MentorTabId) => void
@@ -69,6 +82,8 @@ interface LabState {
     moduleId: ModuleId,
     wires: Omit<WireConnection, 'id'>[],
     mcbClosed?: boolean,
+    positionOverrides?: Record<string, WirePoint>,
+    customComponents?: BoardComponentDef[],
   ) => void
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
@@ -85,6 +100,7 @@ function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
 }
 
 let wireCounter = 1
+let customCompCounter = 1
 
 export const useLabStore = create<LabState>((set, get) => ({
   locale: 'en',
@@ -98,10 +114,13 @@ export const useLabStore = create<LabState>((set, get) => ({
   paintMode: false,
   testpenMode: false,
   multimeterMode: false,
+  editLayoutMode: false,
   soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
   wires: [],
+  positionOverrides: {},
+  customComponents: [],
   pendingPin: null,
   pendingWaypoints: [],
   switchStates: {
@@ -136,10 +155,13 @@ export const useLabStore = create<LabState>((set, get) => ({
       mcbClosed: false,
       torTripped: false,
       wires: [],
+      positionOverrides: {},
+      customComponents: [],
       pendingPin: null,
       pendingWaypoints: [],
       selectedComponentId: null,
       highlightedPins: [],
+      editLayoutMode: activeExercise === 'lighting-sandbox',
     }),
 
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
@@ -166,6 +188,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       paintMode: !state.paintMode,
       testpenMode: false,
       multimeterMode: false,
+      editLayoutMode: false,
     })),
 
   toggleTestpenMode: () =>
@@ -173,6 +196,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       testpenMode: !state.testpenMode,
       paintMode: false,
       multimeterMode: false,
+      editLayoutMode: false,
       pendingPin: null,
       pendingWaypoints: [],
     })),
@@ -182,9 +206,56 @@ export const useLabStore = create<LabState>((set, get) => ({
       multimeterMode: !state.multimeterMode,
       paintMode: false,
       testpenMode: false,
+      editLayoutMode: false,
       pendingPin: null,
       pendingWaypoints: [],
     })),
+
+  toggleEditLayoutMode: () =>
+    set((state) => ({
+      editLayoutMode: !state.editLayoutMode,
+      paintMode: false,
+      testpenMode: false,
+      multimeterMode: false,
+      pendingPin: null,
+      pendingWaypoints: [],
+    })),
+
+  moveComponent: (componentId, rawX, rawY) =>
+    set((state) => {
+      const snappedX = Math.max(24, Math.min(760, Math.round(rawX / 10) * 10))
+      const snappedY = Math.max(46, Math.min(370, Math.round(rawY / 10) * 10))
+      return {
+        positionOverrides: {
+          ...state.positionOverrides,
+          [componentId]: { x: snappedX, y: snappedY },
+        },
+      }
+    }),
+
+  addCustomComponent: (kind) =>
+    set((state) => {
+      const comp = createCustomComponent(kind, customCompCounter++)
+      playSwitchClick(state.soundEnabled)
+      return {
+        customComponents: [...state.customComponents, comp],
+      }
+    }),
+
+  removeCustomComponent: (componentId) =>
+    set((state) => ({
+      customComponents: state.customComponents.filter((c) => c.id !== componentId),
+      wires: state.wires.filter(
+        (w) =>
+          w.fromComponentId !== componentId && w.toComponentId !== componentId,
+      ),
+    })),
+
+  resetLayout: () =>
+    set({
+      positionOverrides: {},
+      customComponents: [],
+    }),
 
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
 
@@ -367,7 +438,14 @@ export const useLabStore = create<LabState>((set, get) => ({
     }))
   },
 
-  loadCustomLoadout: (exerciseId, moduleId, rawWires, mcbClosed = true) => {
+  loadCustomLoadout: (
+    exerciseId,
+    moduleId,
+    rawWires,
+    mcbClosed = true,
+    positionOverrides = {},
+    customComponents = [],
+  ) => {
     const loadedWires = rawWires.map((w) => ({
       ...w,
       id: `wire-${wireCounter++}`,
@@ -376,6 +454,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeExercise: exerciseId,
       activeModule: moduleId,
       wires: loadedWires,
+      positionOverrides,
+      customComponents,
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed,

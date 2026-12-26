@@ -534,6 +534,70 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
     },
   },
 
+  'lighting-sandbox': {
+    exerciseId: 'lighting-sandbox',
+    components: [
+      SUPPLY_BLOCK,
+      MCB_1P,
+      {
+        id: 'lamp1',
+        kind: 'lamp',
+        tag: 'H1',
+        labelEn: 'Ceiling Lamp 1',
+        labelId: 'Lampu Plafon 1',
+        x: 520,
+        y: 80,
+        width: 144,
+        height: 126,
+        pins: [
+          { id: 'L', label: 'L', dx: 44, dy: 112, role: 'switched' },
+          { id: 'N', label: 'N', dx: 100, dy: 112, role: 'neutral' },
+        ],
+        coachEn:
+          'Sandbox Lamp H1. Turn on Edit Layout to drag its position or add more lamps and switches.',
+        coachId:
+          'Lampu Sandbox H1. Aktifkan mode Geser/Edit untuk memindahkan posisinya atau menambah lampu & saklar baru.',
+      },
+      {
+        id: 'sw1',
+        kind: 'switch-single',
+        tag: 'S1',
+        labelEn: 'Single-Pole Switch',
+        labelId: 'Saklar Tunggal',
+        x: 220,
+        y: 332,
+        width: 120,
+        height: 136,
+        pins: [
+          { id: 'COM', label: 'COM', dx: 34, dy: 18, role: 'common' },
+          { id: 'L1', label: 'OUT', dx: 86, dy: 18, role: 'switched' },
+        ],
+        coachEn:
+          'Sandbox Switch S1. Drag it anywhere on the panel in Edit Layout mode.',
+        coachId:
+          'Saklar Sandbox S1. Geser ke mana saja di papan saat mode Geser/Edit aktif.',
+      },
+    ],
+    presets: {
+      correct: [
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'sw1', toPinId: 'COM', wireType: 'L1' },
+        { fromComponentId: 'sw1', fromPinId: 'L1', toComponentId: 'lamp1', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'lamp1', toPinId: 'N', wireType: 'N' },
+      ],
+      short: [
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'pln', toPinId: 'N', wireType: 'L1' },
+      ],
+      'neutral-switch': [
+        { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'lamp1', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'sw1', toPinId: 'COM', wireType: 'N' },
+        { fromComponentId: 'sw1', fromPinId: 'L1', toComponentId: 'lamp1', toPinId: 'N', wireType: 'N' },
+      ],
+    },
+  },
+
   'motor-dol': {
     exerciseId: 'motor-dol',
     components: [
@@ -672,3 +736,127 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
     },
   },
 }
+
+export type SpawnableComponentKind =
+  | 'mcb'
+  | 'switch-single'
+  | 'switch-hotel'
+  | 'switch-cross'
+  | 'lamp'
+  | 'socket'
+
+export function createCustomComponent(
+  kind: SpawnableComponentKind,
+  seq: number,
+): BoardComponentDef {
+  const jitter = ((seq - 1) % 3) * 30
+  if (kind === 'mcb') {
+    return {
+      ...MCB_1P,
+      id: `mcb-c${seq}`,
+      tag: `Q${seq + 1} · 10A`,
+      labelEn: `Extra Breaker Q${seq + 1}`,
+      labelId: `MCB Tambahan Q${seq + 1}`,
+      x: Math.min(760, 396 + jitter),
+      y: 72,
+    }
+  }
+  if (kind === 'lamp') {
+    return {
+      id: `lamp-c${seq}`,
+      kind: 'lamp',
+      tag: `H${seq + 1}`,
+      labelEn: `Custom Lamp H${seq + 1}`,
+      labelId: `Lampu Kustom H${seq + 1}`,
+      x: Math.min(740, 700 - jitter),
+      y: 80,
+      width: 144,
+      height: 126,
+      pins: [
+        { id: 'L', label: 'L', dx: 44, dy: 112, role: 'switched' },
+        { id: 'N', label: 'N', dx: 100, dy: 112, role: 'neutral' },
+      ],
+      coachEn: 'Custom Ceiling Lamp added in Sandbox/Edit mode.',
+      coachId: 'Lampu plafon tambahan yang dipasang di mode Sandbox/Edit.',
+    }
+  }
+  if (kind === 'socket') {
+    return {
+      id: `sock-c${seq}`,
+      kind: 'socket',
+      tag: `X${seq + 1}`,
+      labelEn: `Custom Socket X${seq + 1}`,
+      labelId: `Stop Kontak X${seq + 1}`,
+      x: Math.min(720, 640 - jitter),
+      y: 330,
+      width: 148,
+      height: 140,
+      pins: [
+        { id: 'L', label: 'L', dx: 32, dy: 18, role: 'phase' },
+        { id: 'PE', label: 'PE', dx: 74, dy: 18, role: 'earth' },
+        { id: 'N', label: 'N', dx: 116, dy: 18, role: 'neutral' },
+      ],
+      coachEn: 'Custom Wall Socket — remember to connect PE Earth!',
+      coachId: 'Stop kontak tambahan — jangan lupa pasang kabel ground PE!',
+    }
+  }
+  if (kind === 'switch-hotel') {
+    return {
+      id: `swh-c${seq}`,
+      kind: 'switch-hotel',
+      tag: `SH${seq}`,
+      labelEn: `2-Way Switch SH${seq}`,
+      labelId: `Saklar Tukar SH${seq}`,
+      x: Math.min(720, 420 + jitter),
+      y: 332,
+      width: 146,
+      height: 136,
+      pins: [
+        { id: 'COM', label: 'COM', dx: 30, dy: 18, role: 'common' },
+        { id: 'T1', label: 'T1', dx: 73, dy: 18, role: 'traveler' },
+        { id: 'T2', label: 'T2', dx: 116, dy: 18, role: 'traveler' },
+      ],
+      coachEn: 'Custom Two-Way (SPDT / 3-Way) switch.',
+      coachId: 'Saklar Tukar (SPDT) tambahan.',
+    }
+  }
+  if (kind === 'switch-cross') {
+    return {
+      id: `swc-c${seq}`,
+      kind: 'switch-cross',
+      tag: `SC${seq}`,
+      labelEn: `Cross Switch SC${seq}`,
+      labelId: `Saklar Silang SC${seq}`,
+      x: Math.min(700, 400 + jitter),
+      y: 332,
+      width: 184,
+      height: 136,
+      pins: [
+        { id: 'A1', label: 'A1', dx: 28, dy: 18, role: 'traveler' },
+        { id: 'A2', label: 'A2', dx: 72, dy: 18, role: 'traveler' },
+        { id: 'B1', label: 'B1', dx: 116, dy: 18, role: 'traveler' },
+        { id: 'B2', label: 'B2', dx: 158, dy: 18, role: 'traveler' },
+      ],
+      coachEn: 'Custom 4-pin Intermediate Cross switch.',
+      coachId: 'Saklar Silang 4-pin tambahan.',
+    }
+  }
+  return {
+    id: `sw-c${seq}`,
+    kind: 'switch-single',
+    tag: `S${seq + 1}`,
+    labelEn: `Custom Switch S${seq + 1}`,
+    labelId: `Saklar Tunggal S${seq + 1}`,
+    x: Math.min(740, 420 + jitter),
+    y: 332,
+    width: 120,
+    height: 136,
+    pins: [
+      { id: 'COM', label: 'COM', dx: 34, dy: 18, role: 'common' },
+      { id: 'L1', label: 'OUT', dx: 86, dy: 18, role: 'switched' },
+    ],
+    coachEn: 'Custom Single-Pole switch added in Edit/Sandbox mode.',
+    coachId: 'Saklar tunggal tambahan di mode Edit/Sandbox.',
+  }
+}
+

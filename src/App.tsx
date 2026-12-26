@@ -44,6 +44,8 @@ export function App() {
     mcbClosed,
     torTripped,
     wires,
+    positionOverrides,
+    customComponents,
     switchStates,
     selectedComponentId,
     setLocale,
@@ -92,6 +94,8 @@ export function App() {
           ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
         }),
       ),
+      ...(Object.keys(positionOverrides).length > 0 ? { positionOverrides } : {}),
+      ...(customComponents.length > 0 ? { customComponents } : {}),
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -123,6 +127,10 @@ export function App() {
               meta.moduleId,
               parsed.wires,
               parsed.mcbClosed ?? true,
+              parsed.positionOverrides ?? {},
+              Array.isArray(parsed.customComponents)
+                ? parsed.customComponents
+                : [],
             )
           }
         }
@@ -140,17 +148,21 @@ export function App() {
 
   const t = TRANSLATIONS[locale]
   const currentLayout = LIGHTING_LAYOUTS[activeExercise]
+  const activeComponents = useMemo(
+    () => [...currentLayout.components, ...customComponents],
+    [currentLayout.components, customComponents],
+  )
 
   const sim = useMemo(
     () =>
       solveCircuit(
-        currentLayout.components,
+        activeComponents,
         wires,
         mcbClosed,
         switchStates,
         torTripped,
       ),
-    [currentLayout.components, wires, mcbClosed, switchStates, torTripped],
+    [activeComponents, wires, mcbClosed, switchStates, torTripped],
   )
 
   const handleManualAnalyze = useCallback(async () => {
@@ -159,7 +171,7 @@ export function App() {
       const result = await runMentorPipeline({
         exerciseId: activeExercise,
         locale,
-        components: currentLayout.components,
+        components: activeComponents,
         wires,
         mcbClosed,
         sim,
@@ -173,7 +185,7 @@ export function App() {
   }, [
     activeExercise,
     locale,
-    currentLayout.components,
+    activeComponents,
     wires,
     mcbClosed,
     sim,
@@ -185,7 +197,7 @@ export function App() {
     void runMentorPipeline({
       exerciseId: activeExercise,
       locale,
-      components: currentLayout.components,
+      components: activeComponents,
       wires,
       mcbClosed,
       sim,
@@ -202,7 +214,7 @@ export function App() {
   }, [
     activeExercise,
     locale,
-    currentLayout.components,
+    activeComponents,
     wires,
     mcbClosed,
     sim,
