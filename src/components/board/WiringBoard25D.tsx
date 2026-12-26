@@ -478,12 +478,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return `${formatWireLabel(hoveredWire)} · ${hoveredWire.wireType} · ${voltBadge}`
   })()
 
+  const pinWireCounts = (() => {
+    const counts = new Map<string, number>()
+    for (const w of wires) {
+      const k1 = `${w.fromComponentId}:${w.fromPinId}`
+      const k2 = `${w.toComponentId}:${w.toPinId}`
+      counts.set(k1, (counts.get(k1) ?? 0) + 1)
+      counts.set(k2, (counts.get(k2) ?? 0) + 1)
+    }
+    return counts
+  })()
+
   const hoveredPinText = (() => {
     if (!hoveredPin) return null
     const comp = effectiveComponents.find((c) => c.id === hoveredPin.componentId)
     const pin = comp?.pins.find((p) => p.id === hoveredPin.pinId)
     if (!comp || !pin) return null
-    return describePinRole(comp, pin, locale, standardSpec.voltage)
+    const base = describePinRole(comp, pin, locale, standardSpec.voltage)
+    const cnt = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
+    if (cnt === 0) return base
+    const suffix =
+      locale === 'en'
+        ? cnt === 1
+          ? ' · 1 wire (click to couple)'
+          : ` · ${cnt} wires coupled`
+        : cnt === 1
+          ? ' · 1 kabel (klik untuk kopel)'
+          : ` · ${cnt} kabel dikopel`
+    return `${base}${suffix}`
   })()
 
   // Magnetic Pin Snap: lock rubber-band wire to nearest valid target pin within 28px
@@ -1506,7 +1528,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <g
           className="wire-layer"
           pointerEvents={
-            testpenMode || multimeterMode || editLayoutMode ? 'none' : undefined
+            testpenMode || multimeterMode || editLayoutMode || pendingPin
+              ? 'none'
+              : undefined
           }
         >
           {wires.map((wire, idx) => {
@@ -1859,6 +1883,75 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             />
           )}
         </g>
+
+        {/* Top-most Interactive Pin Hit-Target Layer (ensures occupied pins can always be coupled/looped without hitting existing wires) */}
+        {!editLayoutMode && (
+          <g className="pin-hit-layer">
+            {effectiveComponents.map((comp) =>
+              comp.pins.map((pin) => {
+                const cx = comp.x + pin.dx
+                const cy = comp.y + pin.dy
+                const wireCount = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
+                const isPendingThis =
+                  pendingPin?.componentId === comp.id &&
+                  pendingPin?.pinId === pin.id
+                const isHoveredThis =
+                  hoveredPin?.componentId === comp.id &&
+                  hoveredPin?.pinId === pin.id
+
+                return (
+                  <g key={`pin-top-${comp.id}-${pin.id}`}>
+                    {/* Coupled multi-wire terminal indicator ring */}
+                    {wireCount >= 2 && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={8}
+                        fill="none"
+                        stroke="#FACC15"
+                        strokeWidth={1.6}
+                        strokeDasharray="3 2"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {/* Subtle hover halo when pointing at an occupied or free pin */}
+                    {isHoveredThis && !isPendingThis && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={11}
+                        fill="rgba(59, 130, 246, 0.16)"
+                        stroke="#3B82F6"
+                        strokeWidth={1.5}
+                        pointerEvents="none"
+                      />
+                    )}
+                    {/* Always-reachable pin hit target on top of wire layer */}
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={12}
+                      fill="transparent"
+                      style={{
+                        cursor:
+                          testpenMode || multimeterMode ? 'crosshair' : 'pointer',
+                      }}
+                      data-pin-top={`${comp.id}:${pin.id}`}
+                      onPointerEnter={() =>
+                        setHoveredPin({ componentId: comp.id, pinId: pin.id })
+                      }
+                      onPointerLeave={() => setHoveredPin(null)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onBoardPinClick(comp.id, pin.id)
+                      }}
+                    />
+                  </g>
+                )
+              }),
+            )}
+          </g>
+        )}
         </svg>
       </div>
 
