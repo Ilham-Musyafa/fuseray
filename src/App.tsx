@@ -50,6 +50,7 @@ export function App() {
     customComponents,
     switchStates,
     selectedComponentId,
+    completedExercises,
     setLocale,
     toggleTheme,
     setRegionalStandard,
@@ -60,6 +61,9 @@ export function App() {
     loadPreset,
     loadCustomLoadout,
     clearWires,
+    markExerciseCompleted,
+    undo,
+    redo,
   } = useLabStore()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -177,6 +181,28 @@ export function App() {
     ],
   )
 
+  useEffect(() => {
+    if (sim.isSafePass) {
+      markExerciseCompleted(activeExercise)
+    }
+  }, [sim.isSafePass, activeExercise, markExerciseCompleted])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        undo()
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        e.preventDefault()
+        redo()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [undo, redo])
+
   const handleManualAnalyze = useCallback(async () => {
     setIsAnalyzing(true)
     try {
@@ -278,6 +304,7 @@ export function App() {
           >
             {EXERCISES.map((ex) => (
               <option key={ex.id} value={ex.id} disabled={!ex.ready}>
+                {completedExercises.includes(ex.id) ? '✓ ' : ''}
                 {ex.moduleId === 'lighting'
                   ? `M1 · L${ex.level} — `
                   : 'M2 · 3Φ — '}

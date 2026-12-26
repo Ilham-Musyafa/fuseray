@@ -21,9 +21,11 @@ interface Component25DProps {
   isSocketLive?: boolean
   isSocketGrounded?: boolean
   faultPins?: string[]
+  guidedPins?: string[]
   editLayoutMode?: boolean
   isCustom?: boolean
   onPinClick: (componentId: string, pinId: string) => void
+  onPinHover?: (componentId: string, pinId: string | null) => void
   onToggleMcb: () => void
   onToggleTorTrip?: () => void
   onToggleElcbTrip?: () => void
@@ -63,9 +65,11 @@ export function Component25D({
   isSocketLive = false,
   isSocketGrounded = false,
   faultPins = [],
+  guidedPins = [],
   editLayoutMode = false,
   isCustom = false,
   onPinClick,
+  onPinHover,
   onToggleMcb,
   onToggleTorTrip,
   onToggleElcbTrip,
@@ -1229,9 +1233,12 @@ export function Component25D({
         const isPending =
           pendingPin?.componentId === id && pendingPin?.pinId === pin.id
         const isFault = faultPins.includes(`${id}:${pin.id}`)
+        const isGuided = guidedPins.includes(`${id}:${pin.id}`)
         const ringColor = isFault
           ? '#EF4444'
-          : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
+          : isGuided
+            ? '#10B981'
+            : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
         const isMcb = kind === 'mcb'
         const labelX = isMcb ? 28 : 0
@@ -1245,6 +1252,8 @@ export function Component25D({
               e.stopPropagation()
               onPinClick(id, pin.id)
             }}
+            onMouseEnter={() => onPinHover?.(id, pin.id)}
+            onMouseLeave={() => onPinHover?.(id, null)}
             style={{ cursor: 'crosshair' }}
             className="terminal-pin"
             role="button"
@@ -1253,17 +1262,25 @@ export function Component25D({
             {/* Generous hit target */}
             <circle r={15} fill="transparent" />
 
-            {/* Pulsing selection or fault ring */}
-            {(isPending || isFault) && (
+            {/* Pulsing selection, fault, or guided target ring */}
+            {(isPending || isFault || isGuided) && (
               <circle
-                r={12.5}
+                r={13.5}
                 fill={
                   isFault
                     ? 'rgba(239, 68, 68, 0.25)'
-                    : 'rgba(250, 204, 21, 0.28)'
+                    : isGuided && !isPending
+                      ? 'rgba(16, 185, 129, 0.28)'
+                      : 'rgba(250, 204, 21, 0.28)'
                 }
-                stroke={isFault ? '#EF4444' : '#F59E0B'}
-                strokeWidth={2}
+                stroke={
+                  isFault
+                    ? '#EF4444'
+                    : isGuided && !isPending
+                      ? '#10B981'
+                      : '#F59E0B'
+                }
+                strokeWidth={2.2}
                 className="pin-pulse"
               />
             )}
