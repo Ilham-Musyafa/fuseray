@@ -9,8 +9,11 @@ import type {
   PresetKind,
   ThemeMode,
   WireConnection,
+  WirePoint,
+  WireRoutingStyle,
   WireType,
 } from '../types/circuit'
+import { playMcbSnap, playSwitchClick } from '../utils/soundFx'
 
 interface LabState {
   locale: Locale
@@ -19,11 +22,15 @@ interface LabState {
   activeExercise: ExerciseId
   selectedWireType: WireType
   wireColorOverrides: Record<WireType, string>
+  wireRoutingStyle: WireRoutingStyle
   paintMode: boolean
+  testpenMode: boolean
+  soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
   wires: WireConnection[]
   pendingPin: PinRef | null
+  pendingWaypoints: WirePoint[]
   switchStates: Record<string, boolean>
   torTripped: boolean
   selectedComponentId: string | null
@@ -34,13 +41,17 @@ interface LabState {
   setSelectedWireType: (wireType: WireType) => void
   setWireColor: (wireType: WireType, hex: string) => void
   resetWireColors: () => void
+  setWireRoutingStyle: (style: WireRoutingStyle) => void
   togglePaintMode: () => void
+  toggleTestpenMode: () => void
+  toggleSound: () => void
   recolorWire: (wireId: string, hex: string) => void
   setActiveMentorTab: (tab: MentorTabId) => void
   toggleMcb: () => void
   toggleSwitch: (switchKey: string) => void
   toggleTorTrip: () => void
   handlePinClick: (componentId: string, pinId: string) => void
+  addPendingWaypoint: (pt: WirePoint) => void
   cancelPendingPin: () => void
   removeWire: (wireId: string) => void
   clearWires: () => void
@@ -78,11 +89,15 @@ export const useLabStore = create<LabState>((set, get) => ({
   activeExercise: 'lighting-single',
   selectedWireType: 'L1',
   wireColorOverrides: { ...DEFAULT_WIRE_COLORS },
+  wireRoutingStyle: 'duct90',
   paintMode: false,
+  testpenMode: false,
+  soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
   wires: [],
   pendingPin: null,
+  pendingWaypoints: [],
   switchStates: {
     sw1: false,
     'sw-ser:1': false,
@@ -110,6 +125,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       torTripped: false,
       wires: [],
       pendingPin: null,
+      pendingWaypoints: [],
       selectedComponentId: null,
       highlightedPins: [],
     }),
@@ -129,7 +145,23 @@ export const useLabStore = create<LabState>((set, get) => ({
       wireColorOverrides: { ...DEFAULT_WIRE_COLORS },
     }),
 
-  togglePaintMode: () => set((state) => ({ paintMode: !state.paintMode })),
+  setWireRoutingStyle: (wireRoutingStyle) => set({ wireRoutingStyle }),
+
+  togglePaintMode: () =>
+    set((state) => ({
+      paintMode: !state.paintMode,
+      testpenMode: false,
+    })),
+
+  toggleTestpenMode: () =>
+    set((state) => ({
+      testpenMode: !state.testpenMode,
+      paintMode: false,
+      pendingPin: null,
+      pendingWaypoints: [],
+    })),
+
+  toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
 
   recolorWire: (wireId, hex) =>
     set((state) => ({
@@ -140,10 +172,16 @@ export const useLabStore = create<LabState>((set, get) => ({
 
   setActiveMentorTab: (activeMentorTab) => set({ activeMentorTab }),
 
-  toggleMcb: () => set((state) => ({ mcbClosed: !state.mcbClosed })),
+  toggleMcb: () =>
+    set((state) => {
+      const next = !state.mcbClosed
+      playMcbSnap(state.soundEnabled, next)
+      return { mcbClosed: next }
+    }),
 
   toggleSwitch: (switchKey) =>
     set((state) => {
+      playSwitchClick(state.soundEnabled)
       if (switchKey === 'pb-start') {
         return {
           switchStates: {
@@ -171,17 +209,28 @@ export const useLabStore = create<LabState>((set, get) => ({
     }),
 
   toggleTorTrip: () =>
-    set((state) => ({
-      torTripped: !state.torTripped,
-      switchStates: !state.torTripped
-        ? { ...state.switchStates, 'pb-start': false }
-        : state.switchStates,
-    })),
+    set((state) => {
+      playMcbSnap(state.soundEnabled, state.torTripped)
+      return {
+        torTripped: !state.torTripped,
+        switchStates: !state.torTripped
+          ? { ...state.switchStates, 'pb-start': false }
+          : state.switchStates,
+      }
+    }),
 
   handlePinClick: (componentId, pinId) => {
-    const { pendingPin, wires, selectedWireType, wireColorOverrides } = get()
+    const {
+      pendingPin,
+      pendingWaypoints,
+      wires,
+      selectedWireType,
+      wireColorOverrides,
+      soundEnabled,
+    } = get()
     if (!pendingPin) {
-      set({ pendingPin: { componentId, pinId } })
+      playSwitchClick(soundEnabled)
+      set({ pendingPin: { componentId, pinId }, pendingWaypoints: [] })
       return
     }
 
@@ -189,7 +238,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingPin.componentId === componentId &&
       pendingPin.pinId === pinId
     ) {
-      set({ pendingPin: null })
+      set({ pendingPin: null, pendingWaypoints: [] })
       return
     }
 
@@ -211,7 +260,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     )
 
     if (exists) {
-      set({ pendingPin: null })
+      set({ pendingPin: null, pendingWaypoints: [] })
       return
     }
 
@@ -227,15 +276,30 @@ export const useLabStore = create<LabState>((set, get) => ({
         activeColor !== DEFAULT_WIRE_COLORS[selectedWireType]
           ? activeColor
           : undefined,
+      waypoints: pendingWaypoints.length > 0 ? pendingWaypoints : undefined,
     }
 
+    playSwitchClick(soundEnabled)
     set({
       wires: [...wires, nextWire],
       pendingPin: null,
+      pendingWaypoints: [],
     })
   },
 
-  cancelPendingPin: () => set({ pendingPin: null }),
+  addPendingWaypoint: (pt) =>
+    set((state) => {
+      if (!state.pendingPin) return state
+      const snapped = {
+        x: Math.round(pt.x / 10) * 10,
+        y: Math.round(pt.y / 10) * 10,
+      }
+      return {
+        pendingWaypoints: [...state.pendingWaypoints, snapped],
+      }
+    }),
+
+  cancelPendingPin: () => set({ pendingPin: null, pendingWaypoints: [] }),
 
   removeWire: (wireId) =>
     set((state) => ({
@@ -246,6 +310,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     set({
       wires: [],
       pendingPin: null,
+      pendingWaypoints: [],
       mcbClosed: false,
       torTripped: false,
       highlightedPins: [],
@@ -262,6 +327,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     set((state) => ({
       wires: presetWires,
       pendingPin: null,
+      pendingWaypoints: [],
       mcbClosed: true,
       torTripped: false,
       highlightedPins: [],
@@ -286,6 +352,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeModule: moduleId,
       wires: loadedWires,
       pendingPin: null,
+      pendingWaypoints: [],
       mcbClosed,
       torTripped: false,
       highlightedPins: [],

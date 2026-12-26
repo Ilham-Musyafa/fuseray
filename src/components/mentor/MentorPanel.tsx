@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   Sparkles,
   Wrench,
+  Zap,
 } from 'lucide-react'
 import type { MentorPipelineResult } from '../../agents/mentorPipeline'
 import { TRANSLATIONS } from '../../i18n/translations'
@@ -44,13 +45,17 @@ export function MentorPanel({
     highlightedPins,
     selectedWireType,
     wireColorOverrides,
+    wireRoutingStyle,
     paintMode,
+    testpenMode,
     setActiveMentorTab,
     setHighlightedPins,
     setActiveExercise,
     setWireColor,
     resetWireColors,
+    setWireRoutingStyle,
     togglePaintMode,
+    toggleTestpenMode,
   } = useLabStore()
 
   const t = TRANSLATIONS[locale]
@@ -387,24 +392,50 @@ export function MentorPanel({
           </label>
         </div>
 
-        <button
-          id="btn-paint-mode"
-          type="button"
-          className="paint-mode-full-btn"
-          aria-pressed={paintMode}
-          onClick={togglePaintMode}
-        >
-          <Paintbrush size={14} />
-          <span>
-            {paintMode
-              ? locale === 'en'
-                ? 'Paint Mode ON — Click any wire'
-                : 'Mode Cat AKTIF — Klik kabel di papan'
-              : locale === 'en'
-                ? 'Paint Existing Wires'
-                : 'Cat Ulang Kabel Terpasang'}
-          </span>
-        </button>
+        <div className="route-toggle-row" role="group" aria-label="Wire routing style">
+          <button
+            id="btn-route-duct90"
+            type="button"
+            className="route-toggle-btn"
+            aria-pressed={wireRoutingStyle === 'duct90'}
+            onClick={() => setWireRoutingStyle('duct90')}
+          >
+            {locale === 'en' ? '90° Panel Duct' : 'Tekuk 90° Panel'}
+          </button>
+          <button
+            id="btn-route-curved"
+            type="button"
+            className="route-toggle-btn"
+            aria-pressed={wireRoutingStyle === 'curved'}
+            onClick={() => setWireRoutingStyle('curved')}
+          >
+            {locale === 'en' ? 'Curved Wire' : 'Kabel Lengkung'}
+          </button>
+        </div>
+
+        <div className="tool-grid-2">
+          <button
+            id="btn-paint-mode"
+            type="button"
+            className="paint-mode-full-btn"
+            aria-pressed={paintMode}
+            onClick={togglePaintMode}
+          >
+            <Paintbrush size={13} />
+            <span>{locale === 'en' ? 'Paint' : 'Cat Kabel'}</span>
+          </button>
+
+          <button
+            id="btn-testpen-mode"
+            type="button"
+            className="paint-mode-full-btn testpen-btn"
+            aria-pressed={testpenMode}
+            onClick={toggleTestpenMode}
+          >
+            <Zap size={13} />
+            <span>{locale === 'en' ? 'Testpen 230V' : 'Testpen 230V'}</span>
+          </button>
+        </div>
       </section>
     </aside>
   )

@@ -2,7 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
-import type { BoardComponentDef, SimulationResult, WireType } from '../../types/circuit'
+import type {
+  BoardComponentDef,
+  SimulationResult,
+  WirePoint,
+  WireRoutingStyle,
+  WireType,
+} from '../../types/circuit'
+import {
+  playContactorClack,
+  playShortCircuitZap,
+  playTestpenBeep,
+} from '../../utils/soundFx'
 import { Component25D } from './Component25D'
 
 const WIRE_COLORS: Record<WireType, string> = {
@@ -25,7 +36,49 @@ function getPinCoords(
   return { x: comp.x + pin.dx, y: comp.y + pin.dy }
 }
 
-function buildWirePath(
+/**
+ * Converts a list of bend points into an SVG path with clean rounded 90-degree corners.
+ */
+function buildRoundedPolyline(points: WirePoint[], radius = 10): string {
+  if (points.length < 2) return ''
+  if (points.length === 2) {
+    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`
+  }
+
+  let d = `M ${points[0].x} ${points[0].y}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]
+    const curr = points[i]
+    const next = points[i + 1]
+
+    const v1x = curr.x - prev.x
+    const v1y = curr.y - prev.y
+    const len1 = Math.hypot(v1x, v1y)
+
+    const v2x = next.x - curr.x
+    const v2y = next.y - curr.y
+    const len2 = Math.hypot(v2x, v2y)
+
+    if (len1 < 1 || len2 < 1) {
+      d += ` L ${curr.x} ${curr.y}`
+      continue
+    }
+
+    const r = Math.min(radius, len1 / 2, len2 / 2)
+    const p1x = curr.x - (v1x / len1) * r
+    const p1y = curr.y - (v1y / len1) * r
+    const p2x = curr.x + (v2x / len2) * r
+    const p2y = curr.y + (v2y / len2) * r
+
+    d += ` L ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${curr.x} ${curr.y}, ${p2x.toFixed(1)} ${p2y.toFixed(1)}`
+  }
+
+  const last = points[points.length - 1]
+  d += ` L ${last.x} ${last.y}`
+  return d
+}
+
+function buildCurvedWirePath(
   x1: number,
   y1: number,
   x2: number,
@@ -36,7 +89,6 @@ function buildWirePath(
   const dy = Math.abs(y2 - y1)
   const bow = Math.min(82, Math.max(36, (dx + dy) * 0.2)) + (indexOffset % 3) * 8
 
-  // Bottom-pin on top row (e.g. PLN L1) going to top-pin on top row (e.g. MCB IN)
   if (y1 > 180 && y1 < 250 && y2 < 120) {
     const midX = (x1 + x2) / 2 + 12
     return `M ${x1} ${y1} C ${x1} ${y1 + 42}, ${midX} ${y1 + 42}, ${midX} ${(y1 + y2) / 2} C ${midX} ${y2 - 36}, ${x2} ${y2 - 36}, ${x2} ${y2}`
@@ -52,16 +104,89 @@ function buildWirePath(
   return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`
 }
 
+function buildWirePath(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  indexOffset = 0,
+  routingStyle: WireRoutingStyle = 'duct90',
+  waypoints?: WirePoint[],
+): string {
+  if (waypoints && waypoints.length > 0) {
+    return buildRoundedPolyline([{ x: x1, y: y1 }, ...waypoints, { x: x2, y: y2 }], 11)
+  }
+
+  if (routingStyle === 'curved') {
+    return buildCurvedWirePath(x1, y1, x2, y2, indexOffset)
+  }
+
+  // 90-degree Industrial Panel Duct routing
+  const laneY = 263 + (indexOffset % 6) * 6.2
+
+  // Top-row bottom pin (e.g. PLN L1) going to top-row top pin (e.g. MCB IN)
+  if (y1 > 180 && y1 < 250 && y2 < 120) {
+    const gapX = Math.min(x1, x2) + Math.abs(x2 - x1) * 0.64
+    return buildRoundedPolyline(
+      [
+        { x: x1, y: y1 },
+        { x: x1, y: y1 + 24 },
+        { x: gapX, y: y1 + 24 },
+        { x: gapX, y: y2 - 22 },
+        { x: x2, y: y2 - 22 },
+        { x: x2, y: y2 },
+      ],
+      10,
+    )
+  }
+
+  // Both pins near top of MCBs (e.g. Q1 IN -> Q2 IN busbar jumper)
+  if (y1 < 120 && y2 < 120) {
+    const busY = Math.min(y1, y2) - 22 - (indexOffset % 3) * 6
+    return buildRoundedPolyline(
+      [
+        { x: x1, y: y1 },
+        { x: x1, y: busY },
+        { x: x2, y: busY },
+        { x: x2, y: y2 },
+      ],
+      8,
+    )
+  }
+
+  // Standard 90-degree route through the central IEC/PUIL conduit channel
+  return buildRoundedPolyline(
+    [
+      { x: x1, y: y1 },
+      { x: x1, y: laneY },
+      { x: x2, y: laneY },
+      { x: x2, y: y2 },
+    ],
+    10,
+  )
+}
+
+interface TestedPinState {
+  componentId: string
+  pinId: string
+  x: number
+  y: number
+  isLive: boolean
+}
+
 interface WiringBoard25DProps {
   sim: SimulationResult
 }
 
 export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const prevTrippedRef = useRef(false)
+  const prevLatchedRef = useRef(false)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
+  const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
 
   const {
     locale,
@@ -69,15 +194,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     activeExercise,
     selectedWireType,
     wireColorOverrides,
+    wireRoutingStyle,
     paintMode,
+    testpenMode,
+    soundEnabled,
     mcbClosed,
     torTripped,
     wires,
     pendingPin,
+    pendingWaypoints,
     switchStates,
     selectedComponentId,
     highlightedPins,
     handlePinClick,
+    addPendingWaypoint,
     cancelPendingPin,
     removeWire,
     recolorWire,
@@ -90,6 +220,21 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const isLight = theme === 'light'
   const t = TRANSLATIONS[locale]
   const layout = LIGHTING_LAYOUTS[activeExercise]
+
+  // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
+  useEffect(() => {
+    if (sim.mcbTripped && !prevTrippedRef.current) {
+      playShortCircuitZap(soundEnabled)
+    }
+    prevTrippedRef.current = sim.mcbTripped
+  }, [sim.mcbTripped, soundEnabled])
+
+  useEffect(() => {
+    if (sim.contactorLatched && !prevLatchedRef.current) {
+      playContactorClack(soundEnabled)
+    }
+    prevLatchedRef.current = sim.contactorLatched
+  }, [sim.contactorLatched, soundEnabled])
 
   const faultPins = Array.from(
     new Set([
@@ -108,15 +253,42 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pendingPin, cancelPendingPin])
 
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!pendingPin || !svgRef.current) return
+  const getSvgCoords = (e: React.MouseEvent<SVGSVGElement>): WirePoint | null => {
+    if (!svgRef.current) return null
     const rect = svgRef.current.getBoundingClientRect()
     const scaleX = 920 / rect.width
     const scaleY = 540 / rect.height
-    setCursorPos({
+    return {
       x: (e.clientX - rect.left) * scaleX,
       y: (e.clientY - rect.top) * scaleY,
-    })
+    }
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!pendingPin) return
+    const pt = getSvgCoords(e)
+    if (pt) setCursorPos(pt)
+  }
+
+  const onBoardPinClick = (componentId: string, pinId: string) => {
+    if (testpenMode) {
+      const coords = getPinCoords(layout.components, componentId, pinId)
+      const isLive =
+        sim.livePhaseNodes.includes(`${componentId}:${pinId}`) && !sim.mcbTripped
+      playTestpenBeep(soundEnabled, isLive)
+      if (coords) {
+        setTestedPin({
+          componentId,
+          pinId,
+          x: coords.x,
+          y: coords.y,
+          isLive,
+        })
+      }
+      return
+    }
+    setTestedPin(null)
+    handlePinClick(componentId, pinId)
   }
 
   const pendingCoords = pendingPin
@@ -150,13 +322,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             ? `✓ IEC/PUIL PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
             : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
 
+  const boardHintText = testpenMode
+    ? locale === 'en'
+      ? '⚡ Testpen 230V Active — Click any brass terminal pin to probe live voltage'
+      : '⚡ Testpen 230V Aktif — Klik baut terminal mana saja untuk cek tegangan fase'
+    : paintMode
+      ? locale === 'en'
+        ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
+        : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
+      : pendingPin
+        ? locale === 'en'
+          ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
+          : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
+        : t.wiringHint
+
   return (
     <div className="board-canvas-wrap">
       <div className="board-hud">
         <span className={statusPillClass}>{statusPillText}</span>
-        <span className="board-hint">
-          {pendingPin ? t.pendingPinHint : t.wiringHint}
-        </span>
+        <span className="board-hint">{boardHintText}</span>
         <span className="board-wire-count">
           {t.wireCountLabel}: <strong>{wires.length}</strong>
         </span>
@@ -167,8 +351,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         viewBox="0 0 920 540"
         className="wiring-svg"
         onPointerMove={handlePointerMove}
-        onClick={() => {
-          if (pendingPin) cancelPendingPin()
+        onClick={(e) => {
+          if (pendingPin) {
+            const pt = getSvgCoords(e)
+            if (pt) addPendingWaypoint(pt)
+          } else if (testedPin) {
+            setTestedPin(null)
+          }
         }}
         role="img"
         aria-label={t.workbenchTitle}
@@ -349,7 +538,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             isSocketLive={sim.energizedSocketIds.includes(comp.id)}
             isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
             faultPins={faultPins}
-            onPinClick={handlePinClick}
+            onPinClick={onBoardPinClick}
             onToggleMcb={toggleMcb}
             onToggleTorTrip={toggleTorTrip}
             onToggleSwitch={toggleSwitch}
@@ -372,7 +561,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             )
             if (!p1 || !p2) return null
 
-            const d = buildWirePath(p1.x, p1.y, p2.x, p2.y, idx)
+            const d = buildWirePath(
+              p1.x,
+              p1.y,
+              p2.x,
+              p2.y,
+              idx,
+              wireRoutingStyle,
+              wire.waypoints,
+            )
             const color =
               wire.customColor ??
               wireColorOverrides[wire.wireType] ??
@@ -388,7 +585,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   e.stopPropagation()
                   if (paintMode) {
                     recolorWire(wire.id, activePaintColor)
-                  } else {
+                  } else if (!testpenMode) {
                     removeWire(wire.id)
                   }
                 }}
@@ -415,7 +612,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 />
 
                 {/* Hover halo (active paint color in Paint Mode, red in Delete Mode) */}
-                {isHovered && (
+                {isHovered && !testpenMode && (
                   <path
                     d={d}
                     fill="none"
@@ -487,22 +684,95 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             )
           })}
 
-          {/* Live rubber-band preview wire while drawing */}
+          {/* Live rubber-band preview wire with manual bend waypoints */}
           {pendingCoords && cursorPos && (
-            <path
-              d={buildWirePath(
-                pendingCoords.x,
-                pendingCoords.y,
-                cursorPos.x,
-                cursorPos.y,
-              )}
-              fill="none"
-              stroke={wireColorOverrides[selectedWireType]}
-              strokeWidth={4.5}
-              strokeDasharray="8 6"
-              strokeLinecap="round"
+            <>
+              <path
+                d={buildWirePath(
+                  pendingCoords.x,
+                  pendingCoords.y,
+                  cursorPos.x,
+                  cursorPos.y,
+                  0,
+                  wireRoutingStyle,
+                  pendingWaypoints,
+                )}
+                fill="none"
+                stroke={wireColorOverrides[selectedWireType]}
+                strokeWidth={4.5}
+                strokeDasharray="8 6"
+                strokeLinecap="round"
+                pointerEvents="none"
+              />
+              {pendingWaypoints.map((pt, i) => (
+                <circle
+                  key={`${pt.x}-${pt.y}-${i}`}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r={5}
+                  fill="#FACC15"
+                  stroke="#0F172A"
+                  strokeWidth={1.5}
+                  pointerEvents="none"
+                />
+              ))}
+            </>
+          )}
+
+          {/* Animated SVG Arc Flash Spark when MCB trips on short circuit */}
+          {sim.mcbTripped && (
+            <g
+              transform="translate(330, 152)"
+              className="arc-flash-burst"
               pointerEvents="none"
-            />
+            >
+              <circle r={28} fill="rgba(250, 204, 21, 0.35)" />
+              <path
+                d="M 0 -26 L 6 -8 L 24 -12 L 10 2 L 22 18 L 4 10 L -4 26 L -8 8 L -24 12 L -10 -2 L -20 -18 L -4 -8 Z"
+                fill="#FEF08A"
+                stroke="#EF4444"
+                strokeWidth={2}
+              />
+            </g>
+          )}
+
+          {/* Floating 2.5D Neon Testpen 230V Probe Readout */}
+          {testedPin && (
+            <g
+              transform={`translate(${Math.min(770, Math.max(80, testedPin.x))}, ${
+                testedPin.y > 220 ? testedPin.y - 54 : testedPin.y + 42
+              })`}
+              pointerEvents="none"
+            >
+              <rect
+                x={-72}
+                y={-20}
+                width={144}
+                height={36}
+                rx={10}
+                fill={testedPin.isLive ? '#991B1B' : '#14532D'}
+                stroke={testedPin.isLive ? '#FCA5A5' : '#86EFAC'}
+                strokeWidth={1.8}
+              />
+              <circle
+                cx={-54}
+                cy={-2}
+                r={6}
+                fill={testedPin.isLive ? '#FF4500' : '#22C55E'}
+                className={testedPin.isLive ? 'trip-flash' : undefined}
+              />
+              <text
+                x={8}
+                y={2}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={10.5}
+                fontWeight={700}
+              >
+                {testedPin.isLive ? '⚡ 230V LIVE' : '✓ 0V SAFE'}
+              </text>
+            </g>
           )}
         </g>
       </svg>

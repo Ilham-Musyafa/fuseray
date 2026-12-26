@@ -9,6 +9,8 @@ import {
   Sun,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
   Zap,
 } from 'lucide-react'
 import {
@@ -30,6 +32,7 @@ export function App() {
     activeExercise,
     selectedWireType,
     wireColorOverrides,
+    soundEnabled,
     mcbClosed,
     torTripped,
     wires,
@@ -37,6 +40,7 @@ export function App() {
     selectedComponentId,
     setLocale,
     toggleTheme,
+    toggleSound,
     setActiveExercise,
     setSelectedWireType,
     toggleMcb,
@@ -65,6 +69,7 @@ export function App() {
           toPinId,
           wireType,
           customColor,
+          waypoints,
         }) => ({
           fromComponentId,
           fromPinId,
@@ -72,6 +77,7 @@ export function App() {
           toPinId,
           wireType,
           ...(customColor ? { customColor } : {}),
+          ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
         }),
       ),
     }
@@ -294,6 +300,18 @@ export function App() {
               ID
             </button>
           </div>
+
+          <button
+            id="sound-toggle-btn"
+            type="button"
+            className="theme-toggle-btn"
+            onClick={toggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute lab sound effects' : 'Enable lab sound effects'}
+            title={soundEnabled ? 'Sound FX: ON' : 'Sound FX: OFF'}
+          >
+            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
 
           <button
             id="theme-toggle-btn"
