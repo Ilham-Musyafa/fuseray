@@ -283,6 +283,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const prevLatchedRef = useRef(false)
   const prevElcbRef = useRef(false)
   const toastTimerRef = useRef<number | null>(null)
+  const zoomHoldDelayRef = useRef<number | null>(null)
+  const zoomHoldTimerRef = useRef<number | null>(null)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
   )
@@ -701,14 +703,57 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const camY = (BOARD_H - camH) / 2 + clampedPanY
 
   const applyZoom = (next: number) => {
-    const clamped = Math.max(0.65, Math.min(2.2, Number(next.toFixed(2))))
+    const clamped = Math.max(0.5, Math.min(2.2, Number(next.toFixed(2))))
     setZoomLevel(clamped)
     if (clamped <= 1) {
       setPan({ x: 0, y: 0 })
     }
   }
 
+  const stepZoomByOnePercent = (dir: 1 | -1) => {
+    setZoomLevel((prev) => {
+      const next = Math.max(0.5, Math.min(2.2, Number((prev + dir * 0.01).toFixed(2))))
+      if (next <= 1) {
+        setPan({ x: 0, y: 0 })
+      }
+      return next
+    })
+  }
+
+  const stopZoomHold = () => {
+    if (zoomHoldDelayRef.current !== null) {
+      window.clearTimeout(zoomHoldDelayRef.current)
+      zoomHoldDelayRef.current = null
+    }
+    if (zoomHoldTimerRef.current !== null) {
+      window.clearInterval(zoomHoldTimerRef.current)
+      zoomHoldTimerRef.current = null
+    }
+  }
+
+  const startZoomHold = (dir: 1 | -1) => {
+    stopZoomHold()
+    stepZoomByOnePercent(dir)
+    zoomHoldDelayRef.current = window.setTimeout(() => {
+      zoomHoldTimerRef.current = window.setInterval(() => {
+        stepZoomByOnePercent(dir)
+      }, 50)
+    }, 320)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (zoomHoldDelayRef.current !== null) {
+        window.clearTimeout(zoomHoldDelayRef.current)
+      }
+      if (zoomHoldTimerRef.current !== null) {
+        window.clearInterval(zoomHoldTimerRef.current)
+      }
+    }
+  }, [])
+
   const resetCamera = () => {
+    stopZoomHold()
     setZoomLevel(1)
     setPan({ x: 0, y: 0 })
   }
@@ -2297,21 +2342,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      {/* Smooth Vertical Floating Zoom Sidebar Rail (Figma / CAD style) */}
+      {/* Tactile Horizontal Zoom Bar (1% precision slider + press-and-hold -1% / +1%) */}
       <aside
         id="canvas-zoom-rail"
         className="canvas-zoom-rail"
         aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
       >
         <button
-          id="btn-zoom-in"
+          id="btn-zoom-out"
           type="button"
           className="zoom-rail-btn"
-          onClick={() => applyZoom(zoomLevel + 0.15)}
-          title={locale === 'en' ? 'Zoom In (Ctrl + Scroll Up)' : 'Perbesar (Ctrl + Scroll)'}
-          aria-label="Zoom in"
+          onPointerDown={() => startZoomHold(-1)}
+          onPointerUp={stopZoomHold}
+          onPointerLeave={stopZoomHold}
+          onPointerCancel={stopZoomHold}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              stepZoomByOnePercent(-1)
+            }
+          }}
+          title={locale === 'en' ? 'Zoom Out −1% (hold for smooth zoom)' : 'Perkecil −1% (tahan untuk zoom mulus)'}
+          aria-label="Zoom out 1%"
         >
-          <ZoomIn size={14} />
+          <ZoomOut size={15} />
         </button>
 
         <div className="zoom-slider-wrap">
@@ -2319,24 +2373,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="input-zoom-slider"
             type="range"
             className="zoom-rail-slider"
-            min={0.65}
+            min={0.5}
             max={2.2}
-            step={0.05}
+            step={0.01}
             value={zoomLevel}
+            style={{
+              background: `linear-gradient(to right, var(--accent-primary) 0%, var(--accent-primary) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) 100%)`,
+            }}
             onChange={(e) => applyZoom(Number(e.target.value))}
-            aria-label={locale === 'en' ? 'Zoom level slider' : 'Slider tingkat zoom'}
+            aria-label={locale === 'en' ? 'Zoom level slider (50% to 220%)' : 'Slider tingkat zoom (50% hingga 220%)'}
           />
         </div>
 
         <button
-          id="btn-zoom-out"
+          id="btn-zoom-in"
           type="button"
           className="zoom-rail-btn"
-          onClick={() => applyZoom(zoomLevel - 0.15)}
-          title={locale === 'en' ? 'Zoom Out (Ctrl + Scroll Down)' : 'Perkecil (Ctrl + Scroll)'}
-          aria-label="Zoom out"
+          onPointerDown={() => startZoomHold(1)}
+          onPointerUp={stopZoomHold}
+          onPointerLeave={stopZoomHold}
+          onPointerCancel={stopZoomHold}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              stepZoomByOnePercent(1)
+            }
+          }}
+          title={locale === 'en' ? 'Zoom In +1% (hold for smooth zoom)' : 'Perbesar +1% (tahan untuk zoom mulus)'}
+          aria-label="Zoom in 1%"
         >
-          <ZoomOut size={14} />
+          <ZoomIn size={15} />
         </button>
 
         <div className="zoom-rail-divider" />
@@ -2354,7 +2420,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         >
           <span>{Math.round(zoomLevel * 100)}%</span>
           {(zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0) && (
-            <Maximize2 size={11} />
+            <Maximize2 size={12} />
           )}
         </button>
       </aside>
