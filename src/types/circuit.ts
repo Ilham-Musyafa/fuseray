@@ -46,6 +46,15 @@ export type ComponentKind =
   | 'junction-box'
   | 'lamp'
   | 'lamp-tl'
+  | 'lamp-downlight'
+  | 'lamp-panel'
+  | 'lamp-spotlight'
+  | 'lamp-sconce'
+  | 'lamp-pendant'
+  | 'lamp-strip'
+  | 'lamp-floodlight'
+  | 'lamp-bollard'
+  | 'lamp-pju'
   | 'lamp-emergency'
   | 'bell'
   | 'exhaust-fan'
@@ -76,6 +85,7 @@ export interface BoardComponentDef {
   y: number
   width: number
   height: number
+  watts?: number
   pins: PinDef[]
   coachEn: string
   coachId: string

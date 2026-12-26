@@ -52,6 +52,7 @@ export function App() {
     positionOverrides,
     customComponents,
     componentSwaps,
+    wattageOverrides,
     switchStates,
     selectedComponentId,
     completedExercises,
@@ -162,11 +163,12 @@ export function App() {
   const activeComponents = useMemo(() => {
     const base = currentLayout.components.map((c) => {
       const swapId = componentSwaps[c.id]
-      if (!swapId) return c
-      return swapComponentWithCatalog(c, swapId) ?? c
+      const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
+      const w = wattageOverrides[c.id]
+      return w !== undefined ? { ...swapped, watts: w } : swapped
     })
     return [...base, ...customComponents]
-  }, [currentLayout.components, componentSwaps, customComponents])
+  }, [currentLayout.components, componentSwaps, wattageOverrides, customComponents])
 
   const sim = useMemo(
     () =>

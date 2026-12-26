@@ -96,6 +96,7 @@ interface LabState {
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
   componentSwaps: Record<string, string>
+  wattageOverrides: Record<string, number>
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
   completedExercises: ExerciseId[]
@@ -128,8 +129,9 @@ interface LabState {
   markExerciseCompleted: (exerciseId: ExerciseId) => void
   moveComponent: (componentId: string, x: number, y: number) => void
   addCustomComponent: (kind: SpawnableComponentKind) => void
-  addCatalogComponent: (catalogId: string) => void
-  swapComponent: (componentId: string, catalogId: string) => void
+  addCatalogComponent: (catalogId: string, watts?: number) => void
+  swapComponent: (componentId: string, catalogId: string, watts?: number) => void
+  setComponentWatts: (componentId: string, watts: number) => void
   removeCustomComponent: (componentId: string) => void
   resetLayout: () => void
   toggleSound: () => void
@@ -196,6 +198,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   positionOverrides: {},
   customComponents: [],
   componentSwaps: {},
+  wattageOverrides: {},
   historyPast: [],
   historyFuture: [],
   completedExercises: loadCompletedExercises(),
@@ -241,6 +244,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       positionOverrides: {},
       customComponents: [],
       componentSwaps: {},
+      wattageOverrides: {},
       historyPast: [],
       historyFuture: [],
       pendingPin: null,
@@ -442,9 +446,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
-  addCatalogComponent: (catalogId) =>
+  addCatalogComponent: (catalogId, watts) =>
     set((state) => {
-      const comp = instantiateCatalogComponent(catalogId, customCompCounter++)
+      const comp = instantiateCatalogComponent(catalogId, customCompCounter++, undefined, watts)
       if (!comp) return state
       playSwitchClick(state.soundEnabled)
       return {
@@ -455,7 +459,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
-  swapComponent: (componentId, catalogId) =>
+  swapComponent: (componentId, catalogId, watts) =>
     set((state) => {
       const customTarget = state.customComponents.find((c) => c.id === componentId)
       const baseTarget = LIGHTING_LAYOUTS[state.activeExercise]?.components.find(
@@ -463,7 +467,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       )
       const target = customTarget ?? baseTarget
       if (!target) return state
-      const swapped = swapComponentWithCatalog(target, catalogId)
+      const swapped = swapComponentWithCatalog(target, catalogId, watts)
       if (!swapped) return state
       const validPinIds = new Set(swapped.pins.map((p) => p.id))
       const prunedWires = state.wires.filter((w) => {
@@ -476,6 +480,12 @@ export const useLabStore = create<LabState>((set, get) => ({
         return true
       })
       playSwitchClick(state.soundEnabled)
+      const nextWatts = { ...state.wattageOverrides }
+      if (watts !== undefined) {
+        nextWatts[componentId] = watts
+      } else {
+        delete nextWatts[componentId]
+      }
       if (customTarget) {
         return {
           historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
@@ -483,6 +493,7 @@ export const useLabStore = create<LabState>((set, get) => ({
           customComponents: state.customComponents.map((c) =>
             c.id === componentId ? swapped : c,
           ),
+          wattageOverrides: nextWatts,
           wires: prunedWires,
         }
       }
@@ -493,7 +504,27 @@ export const useLabStore = create<LabState>((set, get) => ({
           ...state.componentSwaps,
           [componentId]: catalogId,
         },
+        wattageOverrides: nextWatts,
         wires: prunedWires,
+      }
+    }),
+
+  setComponentWatts: (componentId, watts) =>
+    set((state) => {
+      playSwitchClick(state.soundEnabled)
+      const isCustom = state.customComponents.some((c) => c.id === componentId)
+      if (isCustom) {
+        return {
+          customComponents: state.customComponents.map((c) =>
+            c.id === componentId ? { ...c, watts } : c,
+          ),
+        }
+      }
+      return {
+        wattageOverrides: {
+          ...state.wattageOverrides,
+          [componentId]: watts,
+        },
       }
     }),
 
@@ -515,6 +546,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       positionOverrides: {},
       customComponents: [],
       componentSwaps: {},
+      wattageOverrides: {},
     })),
 
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),

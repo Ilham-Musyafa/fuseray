@@ -9,12 +9,14 @@ import { solveCircuit } from '../engine/circuitSolver'
 import type { WireConnection } from '../types/circuit'
 
 describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
-  it('contains all 17 residential switch types plus protection, T-Dos, and loads', () => {
+  it('contains all 17 residential switch types, 12 lamp fixtures, plus protection, T-Dos, and loads', () => {
     const mech = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-mech')
     const smart = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-smart')
+    const loads = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'loads-sockets')
     expect(mech.length).toBe(9)
     expect(smart.length).toBe(8)
-    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(26)
+    expect(loads.length).toBe(15)
+    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(35)
   })
 
   it('swaps an existing single-pole switch in-place to a PIR Motion Sensor cleanly', () => {
@@ -80,5 +82,34 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     expect(poweredRes.shortCircuit).toBe(false)
     expect(poweredRes.energizedLampIds).toEqual(['lamp1'])
   })
+
+  it('calculates chosen lamp wattage (100W Floodlight) and flags missing PE on metal outdoor lamps', () => {
+    const layout = LIGHTING_LAYOUTS['lighting-single']
+    const pln = layout.components.find((c) => c.id === 'pln')!
+    const mcb = layout.components.find((c) => c.id === 'mcb1')!
+    const flood = instantiateCatalogComponent('load-floodlight', 4, undefined, 100)!
+    const components = [pln, mcb, flood]
+
+    const withoutPe: WireConnection[] = [
+      { id: 'w1', fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { id: 'w2', fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: flood.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w3', fromComponentId: 'pln', fromPinId: 'N', toComponentId: flood.id, toPinId: 'N', wireType: 'N' },
+    ]
+    const ungrounded = solveCircuit(components, withoutPe, true, {})
+    expect(ungrounded.energizedLampIds).toEqual([flood.id])
+    expect(ungrounded.loadWatts).toBe(100)
+    expect(ungrounded.loadAmps).toBe(0.43)
+    expect(ungrounded.violations.some((v) => v.code === 'MISSING_EARTH_PE')).toBe(true)
+
+    const withPe: WireConnection[] = [
+      ...withoutPe,
+      { id: 'w4', fromComponentId: 'pln', fromPinId: 'PE', toComponentId: flood.id, toPinId: 'PE', wireType: 'PE' },
+    ]
+    const grounded = solveCircuit(components, withPe, true, {})
+    expect(grounded.loadWatts).toBe(100)
+    expect(grounded.violations).toHaveLength(0)
+    expect(grounded.isSafePass).toBe(true)
+  })
 })
+
 

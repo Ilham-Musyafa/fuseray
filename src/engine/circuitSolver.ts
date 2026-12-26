@@ -1,3 +1,4 @@
+import { getDefaultWattsForKind } from '../data/lightingCatalog'
 import type {
   BoardComponentDef,
   CircuitViolation,
@@ -404,21 +405,56 @@ export function solveCircuit(
   const groundedSocketIds: string[] = []
   let motorRunning = false
 
+  const LIGHTING_LOAD_KINDS = new Set([
+    'lamp',
+    'lamp-tl',
+    'lamp-downlight',
+    'lamp-panel',
+    'lamp-spotlight',
+    'lamp-sconce',
+    'lamp-pendant',
+    'lamp-strip',
+    'lamp-floodlight',
+    'lamp-bollard',
+    'lamp-pju',
+    'lamp-emergency',
+    'bell',
+    'exhaust-fan',
+  ])
+  const METAL_OUTDOOR_LAMPS = new Set([
+    'lamp-floodlight',
+    'lamp-bollard',
+    'lamp-pju',
+  ])
+
+  let lightingWatts = 0
+
   if (mcbClosed && !shortCircuit) {
     for (const comp of components) {
-      if (
-        comp.kind === 'lamp' ||
-        comp.kind === 'lamp-tl' ||
-        comp.kind === 'lamp-emergency' ||
-        comp.kind === 'bell' ||
-        comp.kind === 'exhaust-fan'
-      ) {
+      if (LIGHTING_LOAD_KINDS.has(comp.kind)) {
         const lLive = phaseNodes.has(pinKey(comp.id, 'L'))
         const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
         const lRev = phaseNodes.has(pinKey(comp.id, 'N'))
         const nRev = neutralNodes.has(pinKey(comp.id, 'L'))
         if ((lLive && nRet) || (lRev && nRev)) {
           energizedLampIds.push(comp.id)
+          lightingWatts += comp.watts ?? getDefaultWattsForKind(comp.kind)
+          if (METAL_OUTDOOR_LAMPS.has(comp.kind)) {
+            const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
+            if (!hasPe) {
+              violations.push({
+                code: 'MISSING_EARTH_PE',
+                severity: 'warning',
+                titleEn: `${comp.tag} Metal Outdoor Lamp Missing PE Earth`,
+                titleId: `Bodi Logam Lampu ${comp.tag} Belum Ter-grounding (PE)`,
+                detailEn:
+                  'Outdoor metal-body luminaires (Floodlight, Bollard, PJU) must connect PE to PLN Earth to prevent rain/touch shock hazards.',
+                detailId:
+                  'Lampu outdoor berbodi logam (Floodlight, Bollard, PJU) wajib terhubung Ground PE agar aman dari bahaya kesetrum saat hujan.',
+                affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
+              })
+            }
+          }
         }
       } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
         const lPin = comp.kind === 'switch-combo' ? 'COM' : 'L'
@@ -513,9 +549,9 @@ export function solveCircuit(
     }
   }
 
-  const loadWatts = energizedLampIds.length * 60 + (motorRunning ? 1500 : 0)
+  const loadWatts = lightingWatts + (motorRunning ? 1500 : 0)
   const loadAmps = Number(
-    (energizedLampIds.length * 0.26 + (motorRunning ? 3.8 : 0)).toFixed(2),
+    (lightingWatts / 230 + (motorRunning ? 3.8 : 0)).toFixed(2),
   )
 
   const motorDirection: 'off' | 'cw' | 'ccw' = !motorRunning
