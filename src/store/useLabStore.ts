@@ -24,6 +24,45 @@ import type {
 } from '../types/circuit'
 import { playMcbSnap, playSwitchClick } from '../utils/soundFx'
 
+interface HistorySnapshot {
+  wires: WireConnection[]
+  positionOverrides: Record<string, WirePoint>
+  customComponents: BoardComponentDef[]
+}
+
+const COMPLETED_STORAGE_KEY = 'fuseray_completed_v1'
+
+function loadCompletedExercises(): ExerciseId[] {
+  try {
+    const raw = window.localStorage.getItem(COMPLETED_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as ExerciseId[]) : []
+  } catch {
+    return []
+  }
+}
+
+function saveCompletedExercises(list: ExerciseId[]) {
+  try {
+    window.localStorage.setItem(COMPLETED_STORAGE_KEY, JSON.stringify(list))
+  } catch {
+    // Ignore storage quota / SSR errors
+  }
+}
+
+function takeSnapshot(state: {
+  wires: WireConnection[]
+  positionOverrides: Record<string, WirePoint>
+  customComponents: BoardComponentDef[]
+}): HistorySnapshot {
+  return {
+    wires: state.wires,
+    positionOverrides: state.positionOverrides,
+    customComponents: state.customComponents,
+  }
+}
+
 interface LabState {
   locale: Locale
   theme: ThemeMode
@@ -37,12 +76,16 @@ interface LabState {
   testpenMode: boolean
   multimeterMode: boolean
   editLayoutMode: boolean
+  guidedMode: boolean
   soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
+  historyPast: HistorySnapshot[]
+  historyFuture: HistorySnapshot[]
+  completedExercises: ExerciseId[]
   pendingPin: PinRef | null
   pendingWaypoints: WirePoint[]
   switchStates: Record<string, boolean>
@@ -63,6 +106,10 @@ interface LabState {
   toggleTestpenMode: () => void
   toggleMultimeterMode: () => void
   toggleEditLayoutMode: () => void
+  toggleGuidedMode: () => void
+  undo: () => void
+  redo: () => void
+  markExerciseCompleted: (exerciseId: ExerciseId) => void
   moveComponent: (componentId: string, x: number, y: number) => void
   addCustomComponent: (kind: SpawnableComponentKind) => void
   removeCustomComponent: (componentId: string) => void
@@ -119,12 +166,16 @@ export const useLabStore = create<LabState>((set, get) => ({
   testpenMode: false,
   multimeterMode: false,
   editLayoutMode: false,
+  guidedMode: false,
   soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
   wires: [],
   positionOverrides: {},
   customComponents: [],
+  historyPast: [],
+  historyFuture: [],
+  completedExercises: loadCompletedExercises(),
   pendingPin: null,
   pendingWaypoints: [],
   switchStates: {
@@ -166,6 +217,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: [],
       positionOverrides: {},
       customComponents: [],
+      historyPast: [],
+      historyFuture: [],
       pendingPin: null,
       pendingWaypoints: [],
       selectedComponentId: null,
@@ -230,6 +283,55 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
     })),
 
+  toggleGuidedMode: () =>
+    set((state) => ({
+      guidedMode: !state.guidedMode,
+      paintMode: false,
+      testpenMode: false,
+      multimeterMode: false,
+      editLayoutMode: false,
+    })),
+
+  undo: () =>
+    set((state) => {
+      if (state.historyPast.length === 0) return state
+      const previous = state.historyPast[state.historyPast.length - 1]
+      const nextPast = state.historyPast.slice(0, -1)
+      return {
+        wires: previous.wires,
+        positionOverrides: previous.positionOverrides,
+        customComponents: previous.customComponents,
+        historyPast: nextPast,
+        historyFuture: [takeSnapshot(state), ...state.historyFuture].slice(0, 40),
+        pendingPin: null,
+        pendingWaypoints: [],
+      }
+    }),
+
+  redo: () =>
+    set((state) => {
+      if (state.historyFuture.length === 0) return state
+      const next = state.historyFuture[0]
+      const remainingFuture = state.historyFuture.slice(1)
+      return {
+        wires: next.wires,
+        positionOverrides: next.positionOverrides,
+        customComponents: next.customComponents,
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: remainingFuture,
+        pendingPin: null,
+        pendingWaypoints: [],
+      }
+    }),
+
+  markExerciseCompleted: (exerciseId) =>
+    set((state) => {
+      if (state.completedExercises.includes(exerciseId)) return state
+      const updated = [...state.completedExercises, exerciseId]
+      saveCompletedExercises(updated)
+      return { completedExercises: updated }
+    }),
+
   moveComponent: (componentId, rawX, rawY) =>
     set((state) => {
       const snappedX = Math.max(24, Math.min(760, Math.round(rawX / 10) * 10))
@@ -247,12 +349,16 @@ export const useLabStore = create<LabState>((set, get) => ({
       const comp = createCustomComponent(kind, customCompCounter++)
       playSwitchClick(state.soundEnabled)
       return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
         customComponents: [...state.customComponents, comp],
       }
     }),
 
   removeCustomComponent: (componentId) =>
     set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
       customComponents: state.customComponents.filter((c) => c.id !== componentId),
       wires: state.wires.filter(
         (w) =>
@@ -261,10 +367,12 @@ export const useLabStore = create<LabState>((set, get) => ({
     })),
 
   resetLayout: () =>
-    set({
+    set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
       positionOverrides: {},
       customComponents: [],
-    }),
+    })),
 
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
 
@@ -409,11 +517,13 @@ export const useLabStore = create<LabState>((set, get) => ({
     }
 
     playSwitchClick(soundEnabled)
-    set({
-      wires: [...wires, nextWire],
+    set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
+      wires: [...state.wires, nextWire],
       pendingPin: null,
       pendingWaypoints: [],
-    })
+    }))
   },
 
   addPendingWaypoint: (pt) =>
@@ -432,11 +542,18 @@ export const useLabStore = create<LabState>((set, get) => ({
 
   removeWire: (wireId) =>
     set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
       wires: state.wires.filter((w) => w.id !== wireId),
     })),
 
   clearWires: () =>
-    set({
+    set((state) => ({
+      historyPast:
+        state.wires.length > 0
+          ? [...state.historyPast, takeSnapshot(state)].slice(-40)
+          : state.historyPast,
+      historyFuture: [],
       wires: [],
       pendingPin: null,
       pendingWaypoints: [],
@@ -445,7 +562,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       elcbTripped: false,
       ldrNightMode: true,
       highlightedPins: [],
-    }),
+    })),
 
   loadPreset: (kind) => {
     const { activeExercise } = get()
@@ -456,6 +573,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       id: `wire-${wireCounter++}`,
     }))
     set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
       wires: presetWires,
       pendingPin: null,
       pendingWaypoints: [],

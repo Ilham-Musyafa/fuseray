@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import {
+  Award,
+  Compass,
+  Plus,
+  Redo2,
+  RotateCcw,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import {
   LIGHTING_LAYOUTS,
   type SpawnableComponentKind,
 } from '../../data/lightingExercises'
 import { REGIONAL_STANDARDS } from '../../data/regionalStandards'
-import { TRANSLATIONS } from '../../i18n/translations'
+import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
   BoardComponentDef,
@@ -15,6 +24,7 @@ import type {
   WireRoutingStyle,
   WireType,
 } from '../../types/circuit'
+import { describePinRole, getNextGuidedStep } from '../../utils/guidedHint'
 import {
   playContactorClack,
   playShortCircuitZap,
@@ -257,6 +267,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
+  const [zoomLevel, setZoomLevel] = useState(1)
+  const [hoveredPin, setHoveredPin] = useState<{
+    componentId: string
+    pinId: string
+  } | null>(null)
   const [dragging, setDragging] = useState<{
     id: string
     offsetX: number
@@ -275,6 +290,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     testpenMode,
     multimeterMode,
     editLayoutMode,
+    guidedMode,
     soundEnabled,
     mcbClosed,
     torTripped,
@@ -283,11 +299,18 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     wires,
     positionOverrides,
     customComponents,
+    historyPast,
+    historyFuture,
+    completedExercises,
     pendingPin,
     pendingWaypoints,
     switchStates,
     selectedComponentId,
     highlightedPins,
+    setSelectedWireType,
+    toggleGuidedMode,
+    undo,
+    redo,
     handlePinClick,
     addPendingWaypoint,
     cancelPendingPin,
@@ -320,6 +343,38 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   )
 
   const customCompIds = new Set(customComponents.map((c) => c.id))
+
+  const guidedStep = guidedMode
+    ? getNextGuidedStep(effectiveComponents, wires, layout.presets.correct)
+    : null
+  const guidedPins =
+    guidedStep && guidedStep.fromPinKey && guidedStep.toPinKey
+      ? [guidedStep.fromPinKey, guidedStep.toPinKey]
+      : []
+  const guidedFromCoords =
+    guidedStep?.nextWire
+      ? getPinCoords(
+          effectiveComponents,
+          guidedStep.nextWire.fromComponentId,
+          guidedStep.nextWire.fromPinId,
+        )
+      : null
+  const guidedToCoords =
+    guidedStep?.nextWire
+      ? getPinCoords(
+          effectiveComponents,
+          guidedStep.nextWire.toComponentId,
+          guidedStep.nextWire.toPinId,
+        )
+      : null
+
+  const hoveredPinText = (() => {
+    if (!hoveredPin) return null
+    const comp = effectiveComponents.find((c) => c.id === hoveredPin.componentId)
+    const pin = comp?.pins.find((p) => p.id === hoveredPin.pinId)
+    if (!comp || !pin) return null
+    return describePinRole(comp, pin, locale, standardSpec.voltage)
+  })()
 
   // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
   useEffect(() => {
@@ -549,6 +604,58 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <span className="board-hint">{boardHintText}</span>
         <div className="board-hud-right">
           <button
+            id="btn-guided-mode"
+            type="button"
+            className={
+              guidedMode ? 'board-tool-btn board-tool-active' : 'board-tool-btn'
+            }
+            aria-pressed={guidedMode}
+            onClick={toggleGuidedMode}
+            title={
+              locale === 'en'
+                ? 'Step-by-step beginner wiring guide'
+                : 'Panduan langkah demi langkah untuk pemula'
+            }
+          >
+            <Compass size={13} />
+            <span>{locale === 'en' ? 'Guide' : 'Panduan'}</span>
+          </button>
+          <button
+            id="btn-undo"
+            type="button"
+            className="board-tool-icon-btn"
+            disabled={historyPast.length === 0}
+            onClick={undo}
+            title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
+            aria-label="Undo"
+          >
+            <Undo2 size={13} />
+          </button>
+          <button
+            id="btn-redo"
+            type="button"
+            className="board-tool-icon-btn"
+            disabled={historyFuture.length === 0}
+            onClick={redo}
+            title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
+            aria-label="Redo"
+          >
+            <Redo2 size={13} />
+          </button>
+          <span
+            className="board-progress-pill"
+            title={
+              locale === 'en'
+                ? 'Completed modules (100% SAFE)'
+                : 'Modul selesai (100% AMAN)'
+            }
+          >
+            <Award size={12} />
+            <span>
+              {completedExercises.length}/{EXERCISES.length}
+            </span>
+          </span>
+          <button
             id="btn-board-zoom"
             type="button"
             className="board-zoom-btn"
@@ -572,6 +679,40 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </span>
         </div>
       </div>
+
+      {/* Step-by-Step Guided Beginner Banner */}
+      {guidedMode && guidedStep && (
+        <div className="guided-banner" role="status">
+          <div className="guided-banner-left">
+            <span className="guided-step-badge">
+              {guidedStep.isComplete
+                ? locale === 'en'
+                  ? '✓ COMPLETE'
+                  : '✓ SELESAI'
+                : locale === 'en'
+                  ? `STEP ${guidedStep.stepNumber}/${guidedStep.totalSteps}`
+                  : `LANGKAH ${guidedStep.stepNumber}/${guidedStep.totalSteps}`}
+            </span>
+            <span className="guided-step-text">
+              {locale === 'en'
+                ? guidedStep.instructionEn
+                : guidedStep.instructionId}
+            </span>
+          </div>
+          {guidedStep.wireType && selectedWireType !== guidedStep.wireType && (
+            <button
+              id="btn-guided-sync-wire"
+              type="button"
+              className="guided-sync-btn"
+              onClick={() => setSelectedWireType(guidedStep.wireType!)}
+            >
+              {locale === 'en'
+                ? `Use ${guidedStep.wireType} Wire`
+                : `Pilih Kabel ${guidedStep.wireType}`}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Sandbox / Edit Layout Spawner Bar */}
       {editLayoutMode && (
@@ -615,6 +756,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           ref={svgRef}
           viewBox="0 0 920 540"
           className="wiring-svg"
+          style={
+            zoomLevel !== 1
+              ? {
+                  transform: `scale(${zoomLevel})`,
+                  transformOrigin: 'top center',
+                }
+              : undefined
+          }
           onPointerMove={handlePointerMove}
           onPointerUp={() => setDragging(null)}
           onPointerLeave={() => setDragging(null)}
@@ -809,9 +958,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             isSocketLive={sim.energizedSocketIds.includes(comp.id)}
             isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
             faultPins={faultPins}
+            guidedPins={guidedPins}
             editLayoutMode={editLayoutMode}
             isCustom={customCompIds.has(comp.id)}
             onPinClick={onBoardPinClick}
+            onPinHover={(compId, pinId) =>
+              setHoveredPin(pinId ? { componentId: compId, pinId } : null)
+            }
             onToggleMcb={toggleMcb}
             onToggleTorTrip={toggleTorTrip}
             onToggleElcbTrip={toggleElcbTrip}
@@ -1120,8 +1273,67 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               </text>
             </g>
           )}
+          {/* Guided Mode Animated Dashed Wire Preview */}
+          {guidedMode && guidedFromCoords && guidedToCoords && (
+            <path
+              d={buildWirePath(
+                guidedFromCoords.x,
+                guidedFromCoords.y,
+                guidedToCoords.x,
+                guidedToCoords.y,
+                0,
+                wireRoutingStyle,
+              )}
+              fill="none"
+              stroke="#10B981"
+              strokeWidth={4}
+              strokeDasharray="10 8"
+              strokeLinecap="round"
+              className="guided-wire-dash"
+              pointerEvents="none"
+            />
+          )}
         </g>
         </svg>
+      </div>
+
+      {/* Bottom Floating Canvas Overlays: Pin Hover Tooltip & Zoom/Fit Pill */}
+      {hoveredPinText && (
+        <div className="pin-hover-tooltip" role="tooltip">
+          {hoveredPinText}
+        </div>
+      )}
+
+      <div className="canvas-zoom-pill" aria-label="Canvas zoom controls">
+        <button
+          id="btn-zoom-out"
+          type="button"
+          className="zoom-pill-btn"
+          onClick={() => setZoomLevel((z) => Math.max(0.8, Number((z - 0.1).toFixed(2))))}
+          title={locale === 'en' ? 'Zoom Out' : 'Perkecil'}
+          aria-label="Zoom out"
+        >
+          −
+        </button>
+        <button
+          id="btn-zoom-fit"
+          type="button"
+          className="zoom-pill-value"
+          onClick={() => setZoomLevel(1)}
+          title={locale === 'en' ? 'Reset to 100% Fit' : 'Paskan 100%'}
+        >
+          {Math.round(zoomLevel * 100)}%
+        </button>
+        <button
+          id="btn-zoom-in"
+          type="button"
+          className="zoom-pill-btn"
+          onClick={() => setZoomLevel((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))))}
+          title={locale === 'en' ? 'Zoom In' : 'Perbesar'}
+          aria-label="Zoom in"
+        >
+          +
+        </button>
       </div>
     </div>
   )
