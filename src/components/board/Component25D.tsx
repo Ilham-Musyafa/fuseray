@@ -92,6 +92,14 @@ export function Component25D({
         opacity={kind === 'supply' ? 0.95 : 0.45}
       />
 
+      {/* Metallic DIN-rail mounting locking clips for rail hardware */}
+      {(kind === 'supply' || kind === 'mcb' || kind === 'tor' || kind === 'contactor') && (
+        <>
+          <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
+          <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
+        </>
+      )}
+
       {/* Main selectable chassis body */}
       <g
         onClick={() => onSelectComponent(id)}
@@ -948,7 +956,7 @@ export function Component25D({
         {label}
       </text>
 
-      {/* Interactive 2.5D Brass Terminal Pins */}
+      {/* Interactive 2.5D Brass Terminal Pins — labels placed inward away from wire exits */}
       {pins.map((pin) => {
         const isPending =
           pendingPin?.componentId === id && pendingPin?.pinId === pin.id
@@ -957,7 +965,7 @@ export function Component25D({
           ? '#EF4444'
           : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
-        const labelY = isTopPin ? -15 : 22
+        const labelY = isTopPin ? 20 : -13
 
         return (
           <g
@@ -1010,15 +1018,15 @@ export function Component25D({
               strokeLinecap="round"
             />
 
-            {/* High-contrast pin label badge */}
+            {/* High-contrast inward pin label badge */}
             <rect
               x={-18}
-              y={labelY - 10}
+              y={labelY - 9.5}
               width={36}
-              height={13}
+              height={12.5}
               rx={3.5}
-              fill={isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(11, 14, 19, 0.88)'}
-              stroke={isLight ? '#CBD5E1' : 'none'}
+              fill={isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(11, 14, 19, 0.92)'}
+              stroke={isLight ? '#CBD5E1' : '#334155'}
               strokeWidth={0.75}
               pointerEvents="none"
             />
@@ -1034,7 +1042,7 @@ export function Component25D({
                     : '#F1F5F9'
               }
               fontFamily="JetBrains Mono, monospace"
-              fontSize={9}
+              fontSize={8.5}
               fontWeight={700}
               pointerEvents="none"
             >

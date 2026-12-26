@@ -31,6 +31,7 @@ interface MentorPanelProps {
   report: MentorPipelineResult | null
   isRunning: boolean
   onRunAnalysis: () => void
+  mobileView?: 'board' | 'mentor' | 'tools'
 }
 
 export function MentorPanel({
@@ -38,6 +39,7 @@ export function MentorPanel({
   report,
   isRunning,
   onRunAnalysis,
+  mobileView = 'board',
 }: MentorPanelProps) {
   const {
     locale,
@@ -78,9 +80,14 @@ export function MentorPanel({
         : 'var(--status-safe)'
 
   return (
-    <aside className="floating-mentor" aria-label={t.mentorHeading}>
-      <div>
-        <div className="mentor-head">
+    <aside
+      className="floating-mentor"
+      data-mobile-view={mobileView}
+      aria-label={t.mentorHeading}
+    >
+      <div className="mentor-core-wrap">
+        <div>
+          <div className="mentor-head">
           <h2 className="mentor-title">
             <Bot size={17} color="var(--accent-primary)" aria-hidden="true" />
             {t.mentorHeading}
@@ -313,6 +320,7 @@ export function MentorPanel({
           </div>
         </div>
       )}
+      </div>
 
       {/* Docked Wire Color Studio inside right panel */}
       <section
