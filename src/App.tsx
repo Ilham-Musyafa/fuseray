@@ -8,6 +8,7 @@ import {
   Moon,
   Power,
   Printer,
+  Save,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
@@ -21,6 +22,7 @@ import {
   type MentorPipelineResult,
   runMentorPipeline,
 } from './agents/mentorPipeline'
+import { SaveProjectsModal } from './components/board/SaveProjectsModal'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
@@ -34,15 +36,24 @@ import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from './store/useLabStore'
 import type { CircuitLoadoutJson, ExerciseId } from './types/circuit'
+import {
+  deleteSavedProject,
+  listSavedProjects,
+  renameSavedProject,
+  type SavedProject,
+  saveProjectSnapshot,
+} from './utils/projectStorage'
 
 export function App() {
   const {
     locale,
     theme,
     regionalStandard,
+    activeModule,
     activeExercise,
     selectedWireType,
     wireColorOverrides,
+    wireRoutingStyle,
     soundEnabled,
     mcbClosed,
     torTripped,
@@ -66,6 +77,7 @@ export function App() {
     toggleMcb,
     loadPreset,
     loadCustomLoadout,
+    loadSavedProject,
     clearWires,
     markExerciseCompleted,
     undo,
@@ -80,6 +92,78 @@ export function App() {
   const [mobileView, setMobileView] = useState<'board' | 'mentor' | 'tools'>(
     'board',
   )
+  const [saveModalOpen, setSaveModalOpen] = useState(false)
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>(() =>
+    listSavedProjects(),
+  )
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
+  const [saveFeedback, setSaveFeedback] = useState(false)
+
+  const buildCurrentProjectInput = useCallback(
+    (name: string) => ({
+      name,
+      exerciseId: activeExercise,
+      moduleId: activeModule,
+      mcbClosed,
+      wires,
+      positionOverrides,
+      customComponents,
+      componentSwaps,
+      wattageOverrides,
+      wireColorOverrides,
+      wireRoutingStyle,
+    }),
+    [
+      activeExercise,
+      activeModule,
+      mcbClosed,
+      wires,
+      positionOverrides,
+      customComponents,
+      componentSwaps,
+      wattageOverrides,
+      wireColorOverrides,
+      wireRoutingStyle,
+    ],
+  )
+
+  const flashSaveFeedback = () => {
+    setSaveFeedback(true)
+    window.setTimeout(() => setSaveFeedback(false), 1800)
+  }
+
+  const handleSaveNewProject = (name: string) => {
+    const saved = saveProjectSnapshot(buildCurrentProjectInput(name))
+    setSavedProjects(listSavedProjects())
+    setActiveProjectId(saved.id)
+    flashSaveFeedback()
+  }
+
+  const handleUpdateActiveProject = (id: string, name: string) => {
+    const saved = saveProjectSnapshot(buildCurrentProjectInput(name), id)
+    setSavedProjects(listSavedProjects())
+    setActiveProjectId(saved.id)
+    flashSaveFeedback()
+  }
+
+  const handleLoadSavedProject = (project: SavedProject) => {
+    loadSavedProject(project)
+    setActiveProjectId(project.id)
+    setSaveModalOpen(false)
+  }
+
+  const handleRenameSavedProject = (id: string, newName: string) => {
+    renameSavedProject(id, newName)
+    setSavedProjects(listSavedProjects())
+  }
+
+  const handleDeleteSavedProject = (id: string) => {
+    deleteSavedProject(id)
+    setSavedProjects(listSavedProjects())
+    if (activeProjectId === id) {
+      setActiveProjectId(null)
+    }
+  }
 
   const handleExportLoadout = () => {
     const payload: CircuitLoadoutJson = {
@@ -208,6 +292,9 @@ export function App() {
       } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
         e.preventDefault()
         redo()
+      } else if (key === 's') {
+        e.preventDefault()
+        setSaveModalOpen(true)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -503,6 +590,33 @@ export function App() {
         <span className="dock-divider" aria-hidden="true" />
 
         <button
+          id="btn-save-project"
+          type="button"
+          className={saveFeedback ? 'wire-pill save-dock-btn save-dock-saved' : 'wire-pill save-dock-btn'}
+          onClick={() => setSaveModalOpen(true)}
+          title={
+            locale === 'en'
+              ? 'Save or Load your circuit projects (Ctrl+S)'
+              : 'Simpan atau Muat proyek rangkaian Anda (Ctrl+S)'
+          }
+        >
+          <Save size={14} />
+          <span>
+            {saveFeedback
+              ? locale === 'en'
+                ? 'Saved!'
+                : 'Tersimpan!'
+              : savedProjects.length > 0
+                ? locale === 'en'
+                  ? `Save (${savedProjects.length})`
+                  : `Simpan (${savedProjects.length})`
+                : locale === 'en'
+                  ? 'Save'
+                  : 'Simpan'}
+          </span>
+        </button>
+
+        <button
           id="btn-export-json"
           type="button"
           className="wire-pill"
@@ -511,7 +625,7 @@ export function App() {
           title={locale === 'en' ? 'Export current wiring as JSON loadout' : 'Unduh rangkaian saat ini sebagai file JSON'}
         >
           <Download size={14} />
-          <span>{locale === 'en' ? 'Export JSON' : 'Ekspor JSON'}</span>
+          <span>{locale === 'en' ? 'Export' : 'Ekspor'}</span>
         </button>
 
         <button
@@ -522,7 +636,7 @@ export function App() {
           title={locale === 'en' ? 'Load a saved FuseRay JSON circuit file' : 'Muat file soal rangkaian JSON FuseRay'}
         >
           <Upload size={14} />
-          <span>{locale === 'en' ? 'Import JSON' : 'Impor JSON'}</span>
+          <span>{locale === 'en' ? 'Import' : 'Impor'}</span>
         </button>
         <input
           ref={fileInputRef}
@@ -548,6 +662,26 @@ export function App() {
           <span>{locale === 'en' ? 'Report' : 'Laporan'}</span>
         </button>
       </footer>
+
+      <SaveProjectsModal
+        open={saveModalOpen}
+        locale={locale}
+        projects={savedProjects}
+        activeProjectId={activeProjectId}
+        defaultTitle={
+          locale === 'en'
+            ? EXERCISES.find((ex) => ex.id === activeExercise)?.titleEn ?? 'My Circuit'
+            : EXERCISES.find((ex) => ex.id === activeExercise)?.titleId ?? 'Rangkaian Saya'
+        }
+        currentWireCount={wires.length}
+        currentComponentCount={activeComponents.length}
+        onSaveNew={handleSaveNewProject}
+        onUpdateActive={handleUpdateActiveProject}
+        onLoad={handleLoadSavedProject}
+        onRename={handleRenameSavedProject}
+        onDelete={handleDeleteSavedProject}
+        onClose={() => setSaveModalOpen(false)}
+      />
 
       <LabReportPrint
         locale={locale}

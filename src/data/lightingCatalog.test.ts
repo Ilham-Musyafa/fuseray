@@ -16,7 +16,7 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     expect(mech.length).toBe(9)
     expect(smart.length).toBe(8)
     expect(loads.length).toBe(15)
-    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(35)
+    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(36)
   })
 
   it('swaps an existing single-pole switch in-place to a PIR Motion Sensor cleanly', () => {
@@ -104,6 +104,7 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     const withPe: WireConnection[] = [
       ...withoutPe,
       { id: 'w4', fromComponentId: 'pln', fromPinId: 'PE', toComponentId: flood.id, toPinId: 'PE', wireType: 'PE' },
+      { id: 'w5', fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'mcb1', toPinId: 'PE', wireType: 'PE' },
     ]
     const grounded = solveCircuit(components, withPe, true, {})
     expect(grounded.loadWatts).toBe(100)

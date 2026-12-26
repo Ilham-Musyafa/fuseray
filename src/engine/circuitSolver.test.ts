@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
-import type { WireConnection } from '../types/circuit'
+import type { BoardComponentDef, WireConnection } from '../types/circuit'
 import { solveCircuit } from './circuitSolver'
 
 function toWires(
@@ -250,6 +250,124 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(ccw.motorRunning).toBe(true)
     expect(ccw.motorDirection).toBe('ccw')
     expect(ccw.isSafePass).toBe(true)
+  })
+
+  it('trips MCB immediately on Phase-to-PE Ground Fault with Ground Fault title', () => {
+    const wires = toWires([
+      { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'pln', toPinId: 'PE', wireType: 'L1' },
+    ])
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: false })
+
+    expect(res.shortCircuit).toBe(true)
+    expect(res.mcbTripped).toBe(true)
+    expect(res.isSafePass).toBe(false)
+    const fault = res.violations.find((v) => v.code === 'SHORT_CIRCUIT')
+    expect(fault).toBeDefined()
+    expect(fault?.titleEn).toBe('Ground Fault (Phase → PE Earth) — Breaker Tripped!')
+    expect(fault?.titleId).toBe('Gangguan Hubung Tanah (Fase → Ground PE) — MCB Trip!')
+    expect(fault?.affectedPins).toEqual(['pln:L', 'pln:PE'])
+  })
+
+  it('raises NEUTRAL_EARTH_BRIDGE warning when Neutral is bridged to PE downstream', () => {
+    const wires = toWires([
+      ...singleLayout.presets.correct,
+      { fromComponentId: 'sock1', fromPinId: 'N', toComponentId: 'sock1', toPinId: 'PE', wireType: 'N' },
+    ])
+    const res = solveCircuit(singleLayout.components, wires, true, { sw1: true })
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.mcbTripped).toBe(false)
+    const bridge = res.violations.find((v) => v.code === 'NEUTRAL_EARTH_BRIDGE')
+    expect(bridge).toBeDefined()
+    expect(bridge?.severity).toBe('warning')
+    expect(res.isSafePass).toBe(false)
+  })
+
+  it('distributes Ground cleanly via 4-terminal Brass pe-bus to mcb1:PE and sock1:PE with 0 violations', () => {
+    const componentsWithPeBus: BoardComponentDef[] = [
+      ...singleLayout.components.map((comp) =>
+        comp.id === 'mcb1' && !comp.pins.some((p) => p.id === 'PE')
+          ? {
+              ...comp,
+              pins: [
+                ...comp.pins,
+                { id: 'PE', label: 'PE', dx: 92, dy: 142, role: 'earth' as const },
+              ],
+            }
+          : comp,
+      ),
+      {
+        id: 'pebus1',
+        kind: 'pe-bus',
+        tag: 'PE-BUS',
+        labelEn: 'PE Earth Busbar (4-Way)',
+        labelId: 'Terminal Busbar Ground PE',
+        x: 430,
+        y: 230,
+        width: 140,
+        height: 54,
+        pins: [
+          { id: 'E1', label: 'E1', dx: 20, dy: 27, role: 'earth' },
+          { id: 'E2', label: 'E2', dx: 53, dy: 27, role: 'earth' },
+          { id: 'E3', label: 'E3', dx: 86, dy: 27, role: 'earth' },
+          { id: 'E4', label: 'E4', dx: 120, dy: 27, role: 'earth' },
+        ],
+        coachEn: '4-way brass earth busbar bonding all PE conductors together.',
+        coachId: 'Terminal kuningan 4-pin untuk membagi jalur grounding PE.',
+      },
+    ]
+
+    const wires = toWires([
+      ...singleLayout.presets.correct.filter((w) => w.wireType !== 'PE'),
+      { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'pebus1', toPinId: 'E1', wireType: 'PE' },
+      { fromComponentId: 'pebus1', fromPinId: 'E2', toComponentId: 'mcb1', toPinId: 'PE', wireType: 'PE' },
+      { fromComponentId: 'pebus1', fromPinId: 'E4', toComponentId: 'sock1', toPinId: 'PE', wireType: 'PE' },
+    ])
+
+    const res = solveCircuit(componentsWithPeBus, wires, true, { sw1: true })
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.energizedLampIds).toEqual(['lamp1'])
+    expect(res.groundedSocketIds).toEqual(['sock1'])
+    expect(res.violations).toHaveLength(0)
+    expect(res.isSafePass).toBe(true)
+  })
+
+  it('raises MISSING_EARTH_PE when an MCB panel enclosure has an unwired PE terminal', () => {
+    const componentsWithMcbPe: BoardComponentDef[] = singleLayout.components.map((comp) =>
+      comp.id === 'mcb1' && !comp.pins.some((p) => p.id === 'PE')
+        ? {
+            ...comp,
+            pins: [
+              ...comp.pins,
+              { id: 'PE', label: 'PE', dx: 92, dy: 142, role: 'earth' as const },
+            ],
+          }
+        : comp,
+    )
+
+    // Keep socket grounded, omit mcb1:PE connection
+    const wires = toWires(
+      singleLayout.presets.correct.filter(
+        (w) =>
+          !(
+            (w.fromComponentId === 'mcb1' && w.fromPinId === 'PE') ||
+            (w.toComponentId === 'mcb1' && w.toPinId === 'PE')
+          ),
+      ),
+    )
+
+    const res = solveCircuit(componentsWithMcbPe, wires, true, { sw1: true })
+
+    expect(res.shortCircuit).toBe(false)
+    const mcbPeWarn = res.violations.find(
+      (v) => v.code === 'MISSING_EARTH_PE' && v.affectedPins.includes('mcb1:PE'),
+    )
+    expect(mcbPeWarn).toBeDefined()
+    expect(mcbPeWarn?.titleEn).toContain('Panel Enclosure Missing PE Ground')
+    expect(mcbPeWarn?.titleId).toContain('Belum Terhubung Ground (PE)')
+    expect(res.isSafePass).toBe(false)
   })
 })
 

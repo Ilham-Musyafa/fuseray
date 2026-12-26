@@ -32,11 +32,11 @@ export const REGIONAL_STANDARDS: Record<RegionalStandardId, RegionalStandardSpec
     socketType: 'type-f',
     socketRating: '16A',
     wireColors: {
-      L1: '#D97706',
-      L2: '#374151',
-      L3: '#94A3B8',
-      N: '#38BDF8',
-      PE: '#84CC16',
+      L1: '#DC2626', // Standard Red (1-Phase / 3-Phase R)
+      L2: '#92400E', // Standard Brown (3-Phase S)
+      L3: '#1E293B', // Standard Black (3-Phase T)
+      N: '#0284C7', // Standard Blue (Mandatory Neutral)
+      PE: '#16A34A', // Green with Yellow stripe (Protective Earth)
     },
     usePeStripe: true,
     switchTermsEn: 'Single-Pole · Series · Two-Way (Hotel) · Intermediate',
@@ -77,8 +77,8 @@ export const REGIONAL_STANDARDS: Record<RegionalStandardId, RegionalStandardSpec
       L1: '#D97706', // Brown Live
       L2: '#1E293B', // Black
       L3: '#64748B', // Grey
-      N: '#38BDF8', // Blue Neutral
-      PE: '#84CC16', // Green-Yellow CPC
+      N: '#0284C7', // Blue Neutral
+      PE: '#16A34A', // Green-Yellow CPC
     },
     usePeStripe: true,
     switchTermsEn: '1-Way · 2-Way (COM/L1/L2) · Intermediate',
@@ -110,3 +110,97 @@ export const REGIONAL_STANDARDS: Record<RegionalStandardId, RegionalStandardSpec
 export const REGIONAL_STANDARD_LIST: RegionalStandardSpec[] = Object.values(
   REGIONAL_STANDARDS,
 )
+
+export interface MarketWireColor {
+  hex: string
+  code: string
+  nameEn: string
+  nameId: string
+  usageEn: string
+  usageId: string
+  stripeHex?: string
+}
+
+export const MARKET_WIRE_COLORS: MarketWireColor[] = [
+  {
+    hex: '#DC2626',
+    code: 'L1 / R',
+    nameEn: 'Red',
+    nameId: 'Merah',
+    usageEn: 'Standard 1-Phase & 3-Phase R',
+    usageId: 'Fase 1-Fasa & 3-Fasa R Standar',
+  },
+  {
+    hex: '#92400E',
+    code: 'L2 / S',
+    nameEn: 'Brown',
+    nameId: 'Cokelat',
+    usageEn: 'IEC Phase / 3-Phase S',
+    usageId: 'Fase IEC / 3-Fasa S',
+  },
+  {
+    hex: '#1E293B',
+    code: 'L3 / T',
+    nameEn: 'Black',
+    nameId: 'Hitam',
+    usageEn: 'NEC Hot / 3-Phase T',
+    usageId: 'Fase NEC / 3-Fasa T',
+  },
+  {
+    hex: '#0284C7',
+    code: 'N',
+    nameEn: 'Blue',
+    nameId: 'Biru',
+    usageEn: 'Mandatory Neutral IEC/PUIL',
+    usageId: 'Netral Wajib IEC/PUIL',
+  },
+  {
+    hex: '#16A34A',
+    code: 'PE',
+    nameEn: 'Green-Yellow',
+    nameId: 'Hijau-Kuning',
+    usageEn: 'Protective Earth Ground',
+    usageId: 'Pembumian / Grounding PE',
+    stripeHex: '#FACC15',
+  },
+  {
+    hex: '#EAB308',
+    code: 'SW',
+    nameEn: 'Yellow',
+    nameId: 'Kuning',
+    usageEn: 'Switched Lamp / Traveler',
+    usageId: 'Keluaran Saklar / Traveler',
+  },
+  {
+    hex: '#64748B',
+    code: 'CTRL',
+    nameEn: 'Grey',
+    nameId: 'Abu-abu',
+    usageEn: 'IEC L3 / Control Return',
+    usageId: 'IEC L3 / Jalur Kontrol',
+  },
+  {
+    hex: '#F1F5F9',
+    code: 'N-US',
+    nameEn: 'White',
+    nameId: 'Putih',
+    usageEn: 'NEC Neutral / Control',
+    usageId: 'Netral NEC / Kabel Kontrol',
+  },
+  {
+    hex: '#7C3AED',
+    code: 'DIM',
+    nameEn: 'Purple',
+    nameId: 'Ungu',
+    usageEn: 'Switch Return / Dimmer',
+    usageId: 'Balik Saklar / Dimmer',
+  },
+  {
+    hex: '#F97316',
+    code: 'AUX',
+    nameEn: 'Orange',
+    nameId: 'Oranye',
+    usageEn: 'High-Leg / Pilot Lamp',
+    usageId: 'Fase Bantu / Lampu Pilot',
+  },
+]

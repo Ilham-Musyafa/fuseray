@@ -709,5 +709,137 @@ export function ExtraHardware25D({
     )
   }
 
+  if (kind === 'pe-bus') {
+    const stations =
+      component.pins.length > 0
+        ? component.pins.map((p) => ({ id: p.id, x: p.dx, y: p.dy }))
+        : [0, 1, 2, 3].map((idx) => ({
+            id: `E${idx + 1}`,
+            x: Math.round(24 + idx * ((width - 48) / 3)),
+            y: Math.round(height * 0.76),
+          }))
+    const busY = stations[0]?.y ?? Math.round(height * 0.76)
+    const labelOnBottom = busY < height / 2
+    const plateY = labelOnBottom ? height - 26 : 7
+
+    const hexPoints = (cx: number, cy: number, r: number) =>
+      [0, 1, 2, 3, 4, 5]
+        .map((i) => {
+          const a = (Math.PI / 3) * i - Math.PI / 6
+          return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`
+        })
+        .join(' ')
+
+    return (
+      <>
+        {/* Green-yellow insulated DIN-rail polyamide PE block */}
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="#16A34A"
+          stroke={isSelected ? '#FACC15' : '#14532D'}
+          strokeWidth={isSelected ? 2.4 : 1.5}
+        />
+        {/* IEC Green-Yellow safety shoulder stripes */}
+        <rect x={3} y={3} width={7} height={height - 6} rx={3.5} fill="#FACC15" opacity={0.92} />
+        <rect x={width - 10} y={3} width={7} height={height - 6} rx={3.5} fill="#FACC15" opacity={0.92} />
+        <rect x={4} y={11} width={5} height={7} rx={1} fill="#16A34A" />
+        <rect x={4} y={height - 18} width={5} height={7} rx={1} fill="#16A34A" />
+        <rect x={width - 9} y={11} width={5} height={7} rx={1} fill="#16A34A" />
+        <rect x={width - 9} y={height - 18} width={5} height={7} rx={1} fill="#16A34A" />
+
+        {/* Inner molded insulating well */}
+        <rect
+          x={11}
+          y={4}
+          width={width - 22}
+          height={height - 8}
+          rx={5}
+          fill="#15803D"
+          stroke="#22C55E"
+          strokeOpacity={0.5}
+          strokeWidth={0.9}
+        />
+
+        {/* High-contrast ⏚ PE EARTH BUS nameplate */}
+        <rect
+          x={15}
+          y={plateY}
+          width={width - 30}
+          height={18}
+          rx={4}
+          fill="#052E16"
+          stroke="#FACC15"
+          strokeOpacity={0.65}
+          strokeWidth={0.9}
+        />
+        <text
+          x={width / 2}
+          y={plateY + 12.8}
+          textAnchor="middle"
+          fill="#FEF08A"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={800}
+          letterSpacing={0.5}
+        >
+          ⏚ PE EARTH BUS
+        </text>
+
+        {/* Solid machined brass distribution busbar rail */}
+        <rect
+          x={12}
+          y={busY - 12}
+          width={width - 24}
+          height={24}
+          rx={3.5}
+          fill="#B45309"
+          stroke="#78350F"
+          strokeWidth={1.1}
+        />
+        <rect
+          x={13.5}
+          y={busY - 10.5}
+          width={width - 27}
+          height={17}
+          rx={2.5}
+          fill="#D97706"
+        />
+        {/* Metallic top brass specular highlight */}
+        <rect
+          x={15}
+          y={busY - 9.5}
+          width={width - 30}
+          height={4}
+          rx={1.5}
+          fill="#FEF08A"
+          opacity={0.55}
+        />
+
+        {/* 4 Machined brass hex clamping collars for E1, E2, E3, E4 */}
+        {stations.map((st) => (
+          <g key={st.id}>
+            <polygon
+              points={hexPoints(st.x, st.y, 11.2)}
+              fill="#EAB308"
+              stroke="#78350F"
+              strokeWidth={1.1}
+            />
+            <polygon
+              points={hexPoints(st.x, st.y, 8.8)}
+              fill="#FACC15"
+              opacity={0.45}
+            />
+          </g>
+        ))}
+
+        {/* Side DIN-rail steel mounting clamp tabs */}
+        <rect x={-2} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+        <rect x={width - 3} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+      </>
+    )
+  }
+
   return null
 }

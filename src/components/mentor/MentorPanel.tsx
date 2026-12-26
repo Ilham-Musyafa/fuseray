@@ -15,18 +15,10 @@ import {
   Zap,
 } from 'lucide-react'
 import type { MentorPipelineResult } from '../../agents/mentorPipeline'
+import { MARKET_WIRE_COLORS } from '../../data/regionalStandards'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from '../../store/useLabStore'
 import type { MentorTabId, SimulationResult } from '../../types/circuit'
-
-const QUICK_WIRE_SWATCHES = [
-  { hex: '#D97706', label: 'IEC Brown (L1)' },
-  { hex: '#DC2626', label: 'Red (R / Phase)' },
-  { hex: '#1E293B', label: 'Black (S / L2)' },
-  { hex: '#38BDF8', label: 'IEC Blue (N)' },
-  { hex: '#EAB308', label: 'Yellow (Control)' },
-  { hex: '#9333EA', label: 'Purple (Traveler)' },
-]
 
 interface MentorPanelProps {
   sim: SimulationResult
@@ -368,20 +360,29 @@ export function MentorPanel({
         </div>
 
         <div className="wire-color-row">
-          <div className="color-picker-group" role="group" aria-label="Wire color presets">
-            {QUICK_WIRE_SWATCHES.map((sw) => {
+          <div className="color-picker-group" role="group" aria-label="Real-world cable color standards">
+            {MARKET_WIRE_COLORS.map((sw) => {
               const isActive =
                 wireColorOverrides[selectedWireType].toLowerCase() ===
                 sw.hex.toLowerCase()
+              const label =
+                locale === 'en'
+                  ? `${sw.nameEn} (${sw.code}) — ${sw.usageEn}`
+                  : `${sw.nameId} (${sw.code}) — ${sw.usageId}`
+              const style = sw.stripeHex
+                ? {
+                    backgroundImage: `repeating-linear-gradient(135deg, ${sw.hex} 0 4px, ${sw.stripeHex} 4px 8px)`,
+                  }
+                : { backgroundColor: sw.hex }
               return (
                 <button
                   key={sw.hex}
                   type="button"
                   className="color-dot-btn"
-                  aria-label={sw.label}
+                  aria-label={label}
                   aria-pressed={isActive}
-                  title={sw.label}
-                  style={{ backgroundColor: sw.hex }}
+                  title={label}
+                  style={style}
                   onClick={() => setWireColor(selectedWireType, sw.hex)}
                 />
               )
@@ -405,6 +406,23 @@ export function MentorPanel({
             />
           </label>
         </div>
+        <p className="wire-market-caption">
+          {(() => {
+            const matched = MARKET_WIRE_COLORS.find(
+              (c) =>
+                c.hex.toLowerCase() ===
+                wireColorOverrides[selectedWireType].toLowerCase(),
+            )
+            if (matched) {
+              return locale === 'en'
+                ? `${matched.nameEn} · ${matched.usageEn}`
+                : `${matched.nameId} · ${matched.usageId}`
+            }
+            return locale === 'en'
+              ? `Custom cable color (${wireColorOverrides[selectedWireType].toUpperCase()})`
+              : `Warna kabel kustom (${wireColorOverrides[selectedWireType].toUpperCase()})`
+          })()}
+        </p>
 
         <div className="route-toggle-row" role="group" aria-label="Wire routing style">
           <button
