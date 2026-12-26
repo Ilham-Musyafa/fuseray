@@ -689,6 +689,63 @@
     color: #ffffff;
   }
 
+  .testpen-btn[aria-pressed='true'] {
+    background-color: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+  }
+
+  .route-toggle-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-panel-inset);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .route-toggle-btn {
+    border: 0;
+    background: transparent;
+    padding: 0.28rem 0.45rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .route-toggle-btn[aria-pressed='true'] {
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+  }
+
+  .tool-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .arc-flash-burst {
+    animation: arcSpark 0.45s ease-in-out infinite alternate;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  @keyframes arcSpark {
+    from {
+      opacity: 0.65;
+      transform: scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+  }
+
   .mcb-dock-btn {
     display: inline-flex;
     align-items: center;

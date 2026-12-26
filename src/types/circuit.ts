@@ -85,6 +85,13 @@ export interface ExerciseMeta {
   ready: boolean
 }
 
+export type WireRoutingStyle = 'duct90' | 'curved'
+
+export interface WirePoint {
+  x: number
+  y: number
+}
+
 export interface WireConnection {
   id: string
   fromComponentId: string
@@ -93,6 +100,7 @@ export interface WireConnection {
   toPinId: string
   wireType: WireType
   customColor?: string
+  waypoints?: WirePoint[]
 }
 
 export interface ExerciseLayout {
