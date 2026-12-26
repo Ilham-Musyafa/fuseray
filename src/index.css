@@ -1173,9 +1173,13 @@
 
     .exercise-select {
       inline-size: 100%;
+      max-inline-size: 100%;
       min-block-size: 40px;
       font-size: 0.84rem;
       padding: 0.45rem 0.75rem;
+      box-sizing: border-box;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .preset-group {
