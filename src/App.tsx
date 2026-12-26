@@ -23,6 +23,10 @@ import {
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
+import {
+  REGIONAL_STANDARD_LIST,
+  type RegionalStandardId,
+} from './data/regionalStandards'
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from './store/useLabStore'
@@ -32,6 +36,7 @@ export function App() {
   const {
     locale,
     theme,
+    regionalStandard,
     activeExercise,
     selectedWireType,
     wireColorOverrides,
@@ -43,6 +48,7 @@ export function App() {
     selectedComponentId,
     setLocale,
     toggleTheme,
+    setRegionalStandard,
     toggleSound,
     setActiveExercise,
     setSelectedWireType,
@@ -292,7 +298,21 @@ export function App() {
         </div>
 
         <div className="topbar-right">
-          <span className="standard-pill">{t.standardBadge}</span>
+          <select
+            id="standard-selector"
+            className="standard-select"
+            aria-label={locale === 'en' ? 'Regional electrical standard' : 'Standar listrik negara'}
+            value={regionalStandard}
+            onChange={(e) =>
+              setRegionalStandard(e.target.value as RegionalStandardId)
+            }
+          >
+            {REGIONAL_STANDARD_LIST.map((std) => (
+              <option key={std.id} value={std.id}>
+                {std.shortLabel}
+              </option>
+            ))}
+          </select>
 
           <div
             className="locale-switcher"

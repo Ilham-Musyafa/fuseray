@@ -1,9 +1,11 @@
+import type { RegionalStandardSpec } from '../../data/regionalStandards'
 import type { BoardComponentDef, Locale, PinRef, ThemeMode } from '../../types/circuit'
 
 interface Component25DProps {
   component: BoardComponentDef
   locale: Locale
   theme: ThemeMode
+  standardSpec: RegionalStandardSpec
   mcbClosed: boolean
   mcbTripped?: boolean
   torTripped?: boolean
@@ -36,6 +38,7 @@ export function Component25D({
   component,
   locale,
   theme,
+  standardSpec,
   mcbClosed,
   mcbTripped = false,
   torTripped = false,
@@ -127,7 +130,7 @@ export function Component25D({
               fontSize={12}
               fontWeight={700}
             >
-              {tag}
+              {standardSpec.supplyTag}
             </text>
             <text
               x={width / 2}
@@ -137,12 +140,12 @@ export function Component25D({
               fontSize={10.5}
               fontWeight={600}
             >
-              50Hz · 1Φ MAINS
+              {standardSpec.supplySubtitle}
             </text>
-            {/* Color indicator bars above each terminal */}
-            <rect x={24} y={76} width={24} height={6} rx={3} fill="#D97706" />
-            <rect x={66} y={76} width={24} height={6} rx={3} fill="#38BDF8" />
-            <rect x={108} y={76} width={24} height={6} rx={3} fill="#84CC16" />
+            {/* Color indicator bars matching selected country standard */}
+            <rect x={24} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.L1} />
+            <rect x={66} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.N} />
+            <rect x={108} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.PE} />
           </>
         )}
 
@@ -560,15 +563,47 @@ export function Component25D({
               stroke={isSelected ? '#FACC15' : '#64748B'}
               strokeWidth={isSelected ? 2.4 : 1.3}
             />
-            {/* Recessed Type-F circular socket well */}
-            <circle cx={width / 2} cy={82} r={34} fill="#CBD5E1" stroke="#64748B" strokeWidth={2} />
-            <circle cx={width / 2} cy={82} r={28} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
-            {/* Brass PE grounding clips top & bottom */}
-            <rect x={width / 2 - 4} y={50} width={8} height={9} rx={1.5} fill="#CA8A04" />
-            <rect x={width / 2 - 4} y={105} width={8} height={9} rx={1.5} fill="#CA8A04" />
-            {/* Twin L / N apertures */}
-            <circle cx={width / 2 - 13} cy={82} r={5.5} fill="#0F172A" />
-            <circle cx={width / 2 + 13} cy={82} r={5.5} fill="#0F172A" />
+            {standardSpec.socketType === 'type-f' && (
+              <>
+                {/* IEC / PUIL Type-F Schuko recessed circular well */}
+                <circle cx={width / 2} cy={82} r={34} fill="#CBD5E1" stroke="#64748B" strokeWidth={2} />
+                <circle cx={width / 2} cy={82} r={28} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
+                <rect x={width / 2 - 4} y={50} width={8} height={9} rx={1.5} fill="#CA8A04" />
+                <rect x={width / 2 - 4} y={105} width={8} height={9} rx={1.5} fill="#CA8A04" />
+                <circle cx={width / 2 - 13} cy={82} r={5.5} fill="#0F172A" />
+                <circle cx={width / 2 + 13} cy={82} r={5.5} fill="#0F172A" />
+              </>
+            )}
+            {standardSpec.socketType === 'type-b' && (
+              <>
+                {/* NEC US NEMA 5-15 (Type B) face */}
+                <rect x={width / 2 - 28} y={54} width={56} height={56} rx={14} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                {/* Taller Neutral left slot, shorter Hot right slot */}
+                <rect x={width / 2 - 14} y={65} width={4.5} height={18} rx={1} fill="#0F172A" />
+                <rect x={width / 2 + 9.5} y={67} width={4.5} height={15} rx={1} fill="#0F172A" />
+                {/* U-shaped ground aperture */}
+                <path d={`M ${width / 2 - 4.5} 92 A 4.5 4.5 0 0 1 ${width / 2 + 4.5} 92 L ${width / 2 + 4.5} 99 L ${width / 2 - 4.5} 99 Z`} fill="#0F172A" />
+              </>
+            )}
+            {standardSpec.socketType === 'type-g' && (
+              <>
+                {/* BS 7671 UK Type G 13A 3-pin rectangular face */}
+                <rect x={width / 2 - 32} y={54} width={64} height={56} rx={8} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                {/* Top vertical rectangular Earth pin */}
+                <rect x={width / 2 - 3.5} y={61} width={7} height={14} rx={1} fill="#0F172A" />
+                {/* Bottom horizontal rectangular N & L pins */}
+                <rect x={width / 2 - 22} y={87} width={14} height={6.5} rx={1} fill="#0F172A" />
+                <rect x={width / 2 + 8} y={87} width={14} height={6.5} rx={1} fill="#0F172A" />
+              </>
+            )}
+            {standardSpec.socketType === 'type-a' && (
+              <>
+                {/* JIS Japan Type A twin blade face */}
+                <rect x={width / 2 - 28} y={58} width={56} height={48} rx={10} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                <rect x={width / 2 - 13} y={71} width={4.5} height={22} rx={1} fill="#0F172A" />
+                <rect x={width / 2 + 8.5} y={73} width={4.5} height={18} rx={1} fill="#0F172A" />
+              </>
+            )}
             {/* Live / Grounded status LED */}
             <circle
               cx={width - 18}
@@ -595,9 +630,9 @@ export function Component25D({
             >
               {isSocketLive
                 ? isSocketGrounded
-                  ? `${tag} · 230V PE✓`
+                  ? `${tag} · ${standardSpec.voltage}V PE✓`
                   : `${tag} · NO PE!`
-                : `${tag} · 16A`}
+                : `${tag} · ${standardSpec.socketRating}`}
             </text>
           </>
         )}

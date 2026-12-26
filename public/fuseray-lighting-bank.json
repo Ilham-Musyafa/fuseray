@@ -1,7 +1,13 @@
 {
   "schemaVersion": "fuseray-circuit-bank/v1",
-  "standard": "IEC 60364 / PUIL 2011 (SNI 0225)",
-  "description": "Portable FuseRay SMK Lighting & Motor Control Circuit Bank — ready for Import JSON loadouts or future module expansion.",
+  "standard": "Global Multi-Standard (IEC 60364/PUIL, NEC US, BS 7671 UK, JIS Japan)",
+  "description": "Portable FuseRay Global Lighting & Motor Control Circuit Bank — ready for Import JSON loadouts or multi-country curriculum expansion.",
+  "regionalStandards": [
+    { "id": "iec-puil", "region": "Indonesia / Europe / ASEAN", "voltage": "230V 50Hz", "socket": "Type F (Schuko)", "colors": { "L1": "Brown", "N": "Blue", "PE": "Green-Yellow" }, "switches": ["Single-Pole", "Series", "Two-Way (Hotel)", "Intermediate"] },
+    { "id": "nec-us", "region": "USA / Canada / Mexico", "voltage": "120V 60Hz", "socket": "NEMA 5-15 (Type B)", "colors": { "L1": "Black", "N": "White", "PE": "Green" }, "switches": ["Single-Pole", "3-Way (SPDT)", "4-Way (Cross)"] },
+    { "id": "bs-uk", "region": "United Kingdom / Singapore / Malaysia", "voltage": "230V 50Hz", "socket": "BS 1363 (Type G 13A)", "colors": { "L1": "Brown", "N": "Blue", "PE": "Green-Yellow" }, "switches": ["1-Way", "2-Way (COM/L1/L2)", "Intermediate"] },
+    { "id": "jis-jp", "region": "Japan (JIS C 8303)", "voltage": "100V 50/60Hz", "socket": "Type A/B (JIS)", "colors": { "L1": "Black", "N": "White", "PE": "Green" }, "switches": ["Katagiri (1-Way)", "3-Ro (0/1/3)", "4-Ro (Cross)"] }
+  ],
   "exercises": [
     {
       "id": "lighting-single",

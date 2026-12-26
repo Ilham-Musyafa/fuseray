@@ -1,5 +1,9 @@
 import { create } from 'zustand'
 import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
+import {
+  REGIONAL_STANDARDS,
+  type RegionalStandardId,
+} from '../data/regionalStandards'
 import type {
   ExerciseId,
   Locale,
@@ -18,6 +22,7 @@ import { playMcbSnap, playSwitchClick } from '../utils/soundFx'
 interface LabState {
   locale: Locale
   theme: ThemeMode
+  regionalStandard: RegionalStandardId
   activeModule: ModuleId
   activeExercise: ExerciseId
   selectedWireType: WireType
@@ -25,6 +30,7 @@ interface LabState {
   wireRoutingStyle: WireRoutingStyle
   paintMode: boolean
   testpenMode: boolean
+  multimeterMode: boolean
   soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
@@ -37,6 +43,7 @@ interface LabState {
   highlightedPins: string[]
   setLocale: (locale: Locale) => void
   toggleTheme: () => void
+  setRegionalStandard: (standard: RegionalStandardId) => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
   setWireColor: (wireType: WireType, hex: string) => void
@@ -44,6 +51,7 @@ interface LabState {
   setWireRoutingStyle: (style: WireRoutingStyle) => void
   togglePaintMode: () => void
   toggleTestpenMode: () => void
+  toggleMultimeterMode: () => void
   toggleSound: () => void
   recolorWire: (wireId: string, hex: string) => void
   setActiveMentorTab: (tab: MentorTabId) => void
@@ -67,11 +75,7 @@ interface LabState {
 }
 
 export const DEFAULT_WIRE_COLORS: Record<WireType, string> = {
-  L1: '#D97706',
-  L2: '#374151',
-  L3: '#94A3B8',
-  N: '#38BDF8',
-  PE: '#84CC16',
+  ...REGIONAL_STANDARDS['iec-puil'].wireColors,
 }
 
 function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
@@ -85,6 +89,7 @@ let wireCounter = 1
 export const useLabStore = create<LabState>((set, get) => ({
   locale: 'en',
   theme: 'light',
+  regionalStandard: 'iec-puil',
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
   selectedWireType: 'L1',
@@ -92,6 +97,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   wireRoutingStyle: 'duct90',
   paintMode: false,
   testpenMode: false,
+  multimeterMode: false,
   soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
@@ -117,6 +123,12 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleTheme: () =>
     set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
+  setRegionalStandard: (regionalStandard) =>
+    set({
+      regionalStandard,
+      wireColorOverrides: { ...REGIONAL_STANDARDS[regionalStandard].wireColors },
+    }),
+
   setActiveExercise: (activeExercise, activeModule) =>
     set({
       activeExercise,
@@ -141,9 +153,11 @@ export const useLabStore = create<LabState>((set, get) => ({
     })),
 
   resetWireColors: () =>
-    set({
-      wireColorOverrides: { ...DEFAULT_WIRE_COLORS },
-    }),
+    set((state) => ({
+      wireColorOverrides: {
+        ...REGIONAL_STANDARDS[state.regionalStandard].wireColors,
+      },
+    })),
 
   setWireRoutingStyle: (wireRoutingStyle) => set({ wireRoutingStyle }),
 
@@ -151,12 +165,23 @@ export const useLabStore = create<LabState>((set, get) => ({
     set((state) => ({
       paintMode: !state.paintMode,
       testpenMode: false,
+      multimeterMode: false,
     })),
 
   toggleTestpenMode: () =>
     set((state) => ({
       testpenMode: !state.testpenMode,
       paintMode: false,
+      multimeterMode: false,
+      pendingPin: null,
+      pendingWaypoints: [],
+    })),
+
+  toggleMultimeterMode: () =>
+    set((state) => ({
+      multimeterMode: !state.multimeterMode,
+      paintMode: false,
+      testpenMode: false,
       pendingPin: null,
       pendingWaypoints: [],
     })),
