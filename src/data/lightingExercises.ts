@@ -749,7 +749,7 @@ export function createCustomComponent(
   kind: SpawnableComponentKind,
   seq: number,
 ): BoardComponentDef {
-  const xOffset = 100 + ((seq * 140) % 620)
+  const jitter = ((seq - 1) % 3) * 30
   if (kind === 'mcb') {
     return {
       ...MCB_1P,
@@ -757,7 +757,7 @@ export function createCustomComponent(
       tag: `Q${seq + 1} · 10A`,
       labelEn: `Extra Breaker Q${seq + 1}`,
       labelId: `MCB Tambahan Q${seq + 1}`,
-      x: Math.min(760, 390 + ((seq * 120) % 360)),
+      x: Math.min(760, 396 + jitter),
       y: 72,
     }
   }
@@ -768,7 +768,7 @@ export function createCustomComponent(
       tag: `H${seq + 1}`,
       labelEn: `Custom Lamp H${seq + 1}`,
       labelId: `Lampu Kustom H${seq + 1}`,
-      x: Math.min(740, 480 + ((seq * 150) % 280)),
+      x: Math.min(740, 700 - jitter),
       y: 80,
       width: 144,
       height: 126,
@@ -787,7 +787,7 @@ export function createCustomComponent(
       tag: `X${seq + 1}`,
       labelEn: `Custom Socket X${seq + 1}`,
       labelId: `Stop Kontak X${seq + 1}`,
-      x: Math.min(720, xOffset),
+      x: Math.min(720, 640 - jitter),
       y: 330,
       width: 148,
       height: 140,
@@ -807,7 +807,7 @@ export function createCustomComponent(
       tag: `SH${seq}`,
       labelEn: `2-Way Switch SH${seq}`,
       labelId: `Saklar Tukar SH${seq}`,
-      x: Math.min(720, xOffset),
+      x: Math.min(720, 420 + jitter),
       y: 332,
       width: 146,
       height: 136,
@@ -827,7 +827,7 @@ export function createCustomComponent(
       tag: `SC${seq}`,
       labelEn: `Cross Switch SC${seq}`,
       labelId: `Saklar Silang SC${seq}`,
-      x: Math.min(700, xOffset),
+      x: Math.min(700, 400 + jitter),
       y: 332,
       width: 184,
       height: 136,
@@ -847,7 +847,7 @@ export function createCustomComponent(
     tag: `S${seq + 1}`,
     labelEn: `Custom Switch S${seq + 1}`,
     labelId: `Saklar Tunggal S${seq + 1}`,
-    x: Math.min(740, xOffset),
+    x: Math.min(740, 420 + jitter),
     y: 332,
     width: 120,
     height: 136,
