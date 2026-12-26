@@ -17,6 +17,7 @@ import {
 import {
   getDefaultWattsForKind,
   getWattageOptionsForKind,
+  LIGHTING_HARDWARE_CATALOG,
   swapComponentWithCatalog,
 } from '../../data/lightingCatalog'
 import {
@@ -679,8 +680,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={() => setPickerMode('add')}
             title={
               locale === 'en'
-                ? 'Open Visual Lighting Hardware Library (26 components)'
-                : 'Buka Katalog Visual Komponen Penerangan (26 alat)'
+                ? `Open Visual Lighting Hardware Library (${LIGHTING_HARDWARE_CATALOG.length} components)`
+                : `Buka Katalog Visual Komponen Penerangan (${LIGHTING_HARDWARE_CATALOG.length} alat)`
             }
           >
             <LayoutGrid size={13} />

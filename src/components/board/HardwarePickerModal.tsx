@@ -1,12 +1,32 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Plus, Search, X } from 'lucide-react'
+import { ArrowLeftRight, Plus, Search, Sparkles, X } from 'lucide-react'
 import {
   CATALOG_CATEGORIES,
   LIGHTING_HARDWARE_CATALOG,
   type CatalogCategoryId,
   type HardwareCatalogItem,
 } from '../../data/lightingCatalog'
-import type { ComponentKind, Locale } from '../../types/circuit'
+import type { ComponentKind, Locale, PinDef } from '../../types/circuit'
+
+const STUDIO_ASSET_MODULES = import.meta.glob<string>(
+  '../../assets/hardware/*.{webp,png,jpg,jpeg}',
+  { eager: true, import: 'default' },
+)
+
+const STUDIO_PREVIEW_MAP: Record<string, string> = Object.fromEntries(
+  Object.entries(STUDIO_ASSET_MODULES).map(([path, url]) => {
+    const file = path.split('/').pop() ?? ''
+    const stem = file.replace(/\.(webp|png|jpe?g)$/i, '')
+    return [stem, url]
+  }),
+)
+
+function getPinRoleClass(role: PinDef['role']): string {
+  if (role === 'neutral') return 'hw-pin-chip hw-pin-neutral'
+  if (role === 'earth') return 'hw-pin-chip hw-pin-earth'
+  if (role === 'switched' || role === 'traveler') return 'hw-pin-chip hw-pin-switched'
+  return 'hw-pin-chip hw-pin-phase'
+}
 
 interface HardwarePickerModalProps {
   open: boolean
@@ -394,6 +414,31 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
   )
 }
 
+function HardwarePreviewVisual({
+  kind,
+  alt,
+}: {
+  kind: ComponentKind
+  alt: string
+}) {
+  const [imgFailed, setImgFailed] = useState(false)
+  const studioSrc = STUDIO_PREVIEW_MAP[kind]
+
+  if (studioSrc && !imgFailed) {
+    return (
+      <img
+        src={studioSrc}
+        alt={alt}
+        className="hw-preview-img"
+        loading="lazy"
+        onError={() => setImgFailed(true)}
+      />
+    )
+  }
+
+  return <MiniHardwarePreview kind={kind} />
+}
+
 export function HardwarePickerModal({
   open,
   mode,
@@ -405,6 +450,7 @@ export function HardwarePickerModal({
   const [activeCategory, setActiveCategory] = useState<CatalogCategoryId>('switches-mech')
   const [query, setQuery] = useState('')
   const [chosenWatts, setChosenWatts] = useState<Record<string, number>>({})
+  const [inspectedId, setInspectedId] = useState<string | null>(null)
 
   const filteredItems: HardwareCatalogItem[] = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -421,7 +467,22 @@ export function HardwarePickerModal({
     return LIGHTING_HARDWARE_CATALOG.filter((item) => item.category === activeCategory)
   }, [activeCategory, query])
 
+  const inspectedItem: HardwareCatalogItem | undefined = useMemo(() => {
+    if (inspectedId) {
+      const found = filteredItems.find((i) => i.id === inspectedId)
+      if (found) return found
+    }
+    return filteredItems[0]
+  }, [filteredItems, inspectedId])
+
   if (!open) return null
+
+  const inspectedWatts = inspectedItem
+    ? (chosenWatts[inspectedItem.id] ?? inspectedItem.defaultWatts)
+    : undefined
+  const inspectedHasStudio = Boolean(
+    inspectedItem && STUDIO_PREVIEW_MAP[inspectedItem.kind],
+  )
 
   return (
     <div
@@ -453,8 +514,8 @@ export function HardwarePickerModal({
                     ? 'Choose any switch, lamp, and standard wattage to replace the selected unit in-place.'
                     : 'Pilih saklar, lampu, dan ukuran Watt standar untuk mengganti komponen terpilih.'
                   : locale === 'en'
-                    ? 'Pick a standard wattage (for lamps) and click any visual preview card to place it on your 2.5D panel.'
-                    : 'Pilih ukuran Watt standar (untuk lampu) lalu klik kartu preview untuk menambahkannya ke papan 2.5D.'}
+                    ? 'Hover any card to inspect real-world specs & terminals, pick wattage, then click to place.'
+                    : 'Arahkan kursor untuk melihat detail & terminal kabel, pilih Watt, lalu klik untuk memasang.'}
               </p>
             </div>
           </div>
@@ -490,6 +551,7 @@ export function HardwarePickerModal({
                   onClick={() => {
                     setQuery('')
                     setActiveCategory(cat.id)
+                    setInspectedId(null)
                   }}
                 >
                   <span>{locale === 'en' ? cat.labelEn : cat.labelId}</span>
@@ -506,7 +568,10 @@ export function HardwarePickerModal({
               type="search"
               className="hw-search-input"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setInspectedId(null)
+              }}
               placeholder={
                 locale === 'en'
                   ? 'Search downlight, floodlight, PIR, timer...'
@@ -516,16 +581,100 @@ export function HardwarePickerModal({
           </div>
         </div>
 
+        {inspectedItem && (
+          <section
+            id="hw-detail-inspector"
+            className="hw-inspector"
+            aria-label={locale === 'en' ? 'Selected Component Inspector' : 'Detail Komponen Terpilih'}
+          >
+            <div
+              className={
+                inspectedHasStudio
+                  ? 'hw-inspector-stage hw-inspector-stage-studio'
+                  : 'hw-inspector-stage'
+              }
+            >
+              <HardwarePreviewVisual
+                key={inspectedItem.kind}
+                kind={inspectedItem.kind}
+                alt={locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
+              />
+              {inspectedHasStudio && (
+                <span className="hw-studio-pill">
+                  <Sparkles size={9} />
+                  <span>3D Studio</span>
+                </span>
+              )}
+            </div>
+
+            <div className="hw-inspector-info">
+              <div className="hw-inspector-top">
+                <strong className="hw-inspector-name">
+                  {locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
+                </strong>
+                <span className="hw-pin-chip hw-pin-phase">
+                  {inspectedWatts
+                    ? `${inspectedWatts}W · ${inspectedItem.standardBadge}`
+                    : inspectedItem.standardBadge}
+                </span>
+              </div>
+
+              <p className="hw-inspector-meta">
+                <strong>{locale === 'en' ? 'Use case:' : 'Penggunaan:'}</strong>{' '}
+                {locale === 'en' ? inspectedItem.useCaseEn : inspectedItem.useCaseId}
+              </p>
+
+              <p className="hw-inspector-tip">
+                {locale === 'en' ? inspectedItem.coachEn : inspectedItem.coachId}
+              </p>
+
+              <div className="hw-inspector-footer">
+                <div className="hw-card-pins">
+                  {inspectedItem.pins.map((p) => (
+                    <span key={p.id} className={getPinRoleClass(p.role)}>
+                      {p.label}
+                    </span>
+                  ))}
+                </div>
+                <button
+                  id="btn-inspector-select"
+                  type="button"
+                  className="hw-inspector-action"
+                  onClick={() => {
+                    onSelect(inspectedItem.id, inspectedWatts)
+                    onClose()
+                  }}
+                >
+                  {mode === 'swap' ? <ArrowLeftRight size={13} /> : <Plus size={13} />}
+                  <span>
+                    {mode === 'swap'
+                      ? locale === 'en'
+                        ? 'Swap Now'
+                        : 'Ganti Sekarang'
+                      : locale === 'en'
+                        ? 'Add to Panel'
+                        : 'Pasang ke Panel'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
         <div className="hw-grid">
           {filteredItems.map((item) => {
             const activeW = chosenWatts[item.id] ?? item.defaultWatts
+            const hasStudio = Boolean(STUDIO_PREVIEW_MAP[item.kind])
+            const isInspected = inspectedItem?.id === item.id
             return (
               <div
                 key={item.id}
                 id={`hw-card-${item.id}`}
                 role="button"
                 tabIndex={0}
-                className="hw-card"
+                className={isInspected ? 'hw-card hw-card-inspected' : 'hw-card'}
+                onMouseEnter={() => setInspectedId(item.id)}
+                onFocus={() => setInspectedId(item.id)}
                 onClick={() => {
                   onSelect(item.id, activeW)
                   onClose()
@@ -538,8 +687,23 @@ export function HardwarePickerModal({
                   }
                 }}
               >
-                <div className="hw-card-preview">
-                  <MiniHardwarePreview kind={item.kind} />
+                <div
+                  className={
+                    hasStudio
+                      ? 'hw-card-preview hw-card-preview-studio'
+                      : 'hw-card-preview'
+                  }
+                >
+                  <HardwarePreviewVisual
+                    kind={item.kind}
+                    alt={locale === 'en' ? item.nameEn : item.nameId}
+                  />
+                  {hasStudio && (
+                    <span className="hw-studio-pill">
+                      <Sparkles size={9} />
+                      <span>3D</span>
+                    </span>
+                  )}
                   <span className="hw-card-badge">
                     {activeW ? `${activeW}W` : item.standardBadge}
                   </span>
@@ -568,6 +732,7 @@ export function HardwarePickerModal({
                           }
                           onClick={(e) => {
                             e.stopPropagation()
+                            setInspectedId(item.id)
                             setChosenWatts((prev) => ({ ...prev, [item.id]: w }))
                           }}
                         >
@@ -578,7 +743,7 @@ export function HardwarePickerModal({
                   )}
                   <div className="hw-card-pins">
                     {item.pins.map((p) => (
-                      <span key={p.id} className="hw-pin-chip">
+                      <span key={p.id} className={getPinRoleClass(p.role)}>
                         {p.label}
                       </span>
                     ))}
