@@ -965,7 +965,9 @@ export function Component25D({
           ? '#EF4444'
           : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
-        const labelY = isTopPin ? 20 : -13
+        const isMcb = kind === 'mcb'
+        const labelX = isMcb ? 28 : 0
+        const labelY = isMcb ? 3 : isTopPin ? 20 : -13
 
         return (
           <g
@@ -1020,7 +1022,7 @@ export function Component25D({
 
             {/* High-contrast inward pin label badge */}
             <rect
-              x={-18}
+              x={labelX - 18}
               y={labelY - 9.5}
               width={36}
               height={12.5}
@@ -1031,7 +1033,7 @@ export function Component25D({
               pointerEvents="none"
             />
             <text
-              x={0}
+              x={labelX}
               y={labelY}
               textAnchor="middle"
               fill={
