@@ -1,5 +1,12 @@
 import type { RegionalStandardSpec } from '../../data/regionalStandards'
 import type { BoardComponentDef, Locale, PinRef, ThemeMode } from '../../types/circuit'
+import {
+  FLAT_VIEW_3D,
+  buildBox3DWalls,
+  computeExtrusionProjection,
+  getExtrusionPalette,
+  type View3DState,
+} from '../../utils/extrude3d'
 import { ExtraHardware25D } from './ExtraHardware25D'
 
 interface Component25DProps {
@@ -7,6 +14,7 @@ interface Component25DProps {
   locale: Locale
   theme: ThemeMode
   standardSpec: RegionalStandardSpec
+  view3d?: View3DState
   mcbClosed: boolean
   mcbTripped?: boolean
   torTripped?: boolean
@@ -51,6 +59,7 @@ export function Component25D({
   locale,
   theme,
   standardSpec,
+  view3d = FLAT_VIEW_3D,
   mcbClosed,
   mcbTripped = false,
   torTripped = false,
@@ -82,10 +91,20 @@ export function Component25D({
 }: Component25DProps) {
   const { id, kind, tag, x, y, width, height, pins } = component
   const label = locale === 'en' ? component.labelEn : component.labelId
-  const depthX = kind === 'mcb' ? 6 : 7
-  const depthY = kind === 'mcb' ? 7 : 8
+  const proj = computeExtrusionProjection(kind, view3d)
+  const palette = getExtrusionPalette(kind)
+  const depthX = proj.wallX
+  const depthY = proj.wallY
   const isLight = theme === 'light'
   const isPeBus = kind === 'pe-bus'
+  const cornerRx = kind === 'mcb' ? 6 : 10
+  const boxWalls = proj.is3D
+    ? buildBox3DWalls(width, height, proj.liftX, proj.liftY, cornerRx)
+    : null
+  const lampTermWalls =
+    proj.is3D && kind === 'lamp'
+      ? buildBox3DWalls(width - 32, 23, proj.liftX, proj.liftY, 6)
+      : null
 
   return (
     <g
@@ -93,27 +112,143 @@ export function Component25D({
       className="board-comp"
       data-component-id={id}
     >
-      {/* Ground shadow & 2.5D extrusion on panel backplate */}
+      {/* Ground shadow & volumetric 3D / 2.5D extrusion anchored to panel backplate (z = 0) */}
       {kind === 'lamp' ? (
         <>
           <circle
-            cx={width / 2 + 5}
-            cy={48 + 6}
-            r={42}
-            fill="rgba(0, 0, 0, 0.36)"
+            cx={width / 2 + proj.shadowX}
+            cy={48 + proj.shadowY}
+            r={proj.is3D ? 45 : 42}
+            fill={proj.is3D ? 'rgba(15, 23, 42, 0.34)' : 'rgba(0, 0, 0, 0.36)'}
             filter="url(#compShadow)"
           />
           <rect
-            x={16 + 4}
-            y={height - 26 + 4}
+            x={16 + proj.shadowX * 0.7}
+            y={height - 26 + proj.shadowY * 0.7}
             width={width - 32}
             height={23}
             rx={6}
-            fill="rgba(0, 0, 0, 0.32)"
+            fill="rgba(15, 23, 42, 0.28)"
             filter="url(#compShadow)"
           />
-          {/* Subtle 2.5D circular porcelain canopy side rim */}
-          <circle cx={width / 2 + 2.5} cy={48 + 3.5} r={42} fill="#94A3B8" opacity={0.55} />
+          {proj.is3D ? (
+            <>
+              {/* True 3D cylindrical porcelain base stack rising from board plane to elevated canopy */}
+              {[0, 0.2, 0.4, 0.6, 0.8].map((t) => (
+                <circle
+                  key={t}
+                  cx={width / 2 + proj.liftX * t}
+                  cy={48 + proj.liftY * t}
+                  r={42 - t * 0.6}
+                  fill={t < 0.35 ? '#94A3B8' : t < 0.7 ? '#CBD5E1' : '#E2E8F0'}
+                  stroke="#64748B"
+                  strokeOpacity={t === 0 ? 0.55 : 0.2}
+                  strokeWidth={0.9}
+                />
+              ))}
+              {/* True 3D rectangular terminal block base + walls */}
+              <g transform={`translate(16, ${height - 26})`}>
+                <rect width={width - 32} height={23} rx={6} fill="#94A3B8" />
+                {lampTermWalls && (
+                  <>
+                    <polygon
+                      points={lampTermWalls.sideWallPoints}
+                      fill={palette.sideDark}
+                      stroke={palette.edgeStroke}
+                      strokeWidth={0.7}
+                    />
+                    <polygon
+                      points={lampTermWalls.frontWallPoints}
+                      fill={palette.frontBottom}
+                      stroke={palette.edgeStroke}
+                      strokeWidth={0.7}
+                    />
+                  </>
+                )}
+              </g>
+            </>
+          ) : (
+            <circle cx={width / 2 + 2.5} cy={48 + 3.5} r={42} fill="#94A3B8" opacity={0.55} />
+          )}
+        </>
+      ) : proj.is3D && boxWalls ? (
+        <>
+          {/* Deep 3D cast directional shadow on board backplate */}
+          <rect
+            x={proj.shadowX}
+            y={proj.shadowY}
+            width={width}
+            height={height}
+            rx={cornerRx}
+            fill={isLight ? 'rgba(15, 23, 42, 0.26)' : 'rgba(0, 0, 0, 0.58)'}
+            filter="url(#compShadow)"
+          />
+          {/* Base contact plinth sitting directly on board / DIN rail */}
+          <rect
+            x={0}
+            y={0}
+            width={width}
+            height={height}
+            rx={cornerRx}
+            fill={palette.frontBottom}
+            stroke={palette.edgeStroke}
+            strokeWidth={0.9}
+          />
+          {/* Extruded 3D Side Wall (dynamically flips Left/Right with yaw rotation) */}
+          <polygon
+            points={boxWalls.sideWallPoints}
+            fill={boxWalls.sideVisible === 'right' ? palette.sideDark : palette.sideLight}
+            stroke={palette.edgeStroke}
+            strokeWidth={0.85}
+            strokeLinejoin="round"
+          />
+          {/* Extruded 3D Front / Bottom Wall */}
+          <polygon
+            points={boxWalls.frontWallPoints}
+            fill={palette.frontTop}
+            stroke={palette.edgeStroke}
+            strokeWidth={0.85}
+            strokeLinejoin="round"
+          />
+          {/* Subtle industrial molding groove along mid-height of front wall */}
+          <line
+            x1={proj.liftX * 0.5 + 8}
+            y1={height + proj.liftY * 0.5}
+            x2={width + proj.liftX * 0.5 - 8}
+            y2={height + proj.liftY * 0.5}
+            stroke={kind === 'supply' ? '#475569' : '#64748B'}
+            strokeOpacity={0.5}
+            strokeWidth={1.1}
+            strokeLinecap="round"
+          />
+          {/* Crisp 3D corner crease edge */}
+          <line
+            x1={boxWalls.bevelCrease.x1}
+            y1={boxWalls.bevelCrease.y1}
+            x2={boxWalls.bevelCrease.x2}
+            y2={boxWalls.bevelCrease.y2}
+            stroke={kind === 'supply' ? '#64748B' : '#FFFFFF'}
+            strokeOpacity={0.55}
+            strokeWidth={1}
+          />
+          {/* Visible metallic DIN-rail underside latch clip on bottom wall */}
+          {(kind === 'supply' ||
+            kind === 'mcb' ||
+            kind === 'elcb' ||
+            kind === 'tor' ||
+            kind === 'contactor' ||
+            isPeBus) && (
+            <rect
+              x={width / 2 - 12}
+              y={height - 3}
+              width={24}
+              height={6.5}
+              rx={2}
+              fill="#475569"
+              stroke="#1E293B"
+              strokeWidth={0.8}
+            />
+          )}
         </>
       ) : (
         <>
@@ -143,19 +278,22 @@ export function Component25D({
         </>
       )}
 
-      {/* Metallic DIN-rail mounting locking clips for rail hardware */}
-      {(kind === 'supply' ||
-        kind === 'mcb' ||
-        kind === 'elcb' ||
-        kind === 'tor' ||
-        kind === 'contactor' ||
-        isPeBus) && (
-        <>
-          <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
-          <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
-        </>
-      )}
+      {/* Metallic DIN-rail mounting locking clips for rail hardware (2D mode) */}
+      {!proj.is3D &&
+        (kind === 'supply' ||
+          kind === 'mcb' ||
+          kind === 'elcb' ||
+          kind === 'tor' ||
+          kind === 'contactor' ||
+          isPeBus) && (
+          <>
+            <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
+            <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
+          </>
+        )}
 
+      {/* Elevated 3D Top Face + Interactive Terminals (lifts smoothly in 3D Desk mode) */}
+      <g transform={proj.is3D ? `translate(${proj.liftX}, ${proj.liftY})` : undefined}>
       {/* Main selectable / draggable chassis body */}
       <g
         onPointerDown={(e) => {
@@ -369,7 +507,32 @@ export function Component25D({
             <rect x={22} y={136} width={34} height={20} rx={2.5} fill="#0F172A" />
             <rect x={29} y={140} width={20} height={12} rx={2} fill="#B45309" opacity={0.55} />
 
-            {/* Raised stepped front escutcheon module */}
+            {/* Raised stepped front escutcheon module (authentic T-profile DIN breaker nose) */}
+            {proj.is3D && (
+              <>
+                <rect
+                  x={4}
+                  y={35}
+                  width={width - 8}
+                  height={97}
+                  rx={4}
+                  fill="#94A3B8"
+                  stroke="#64748B"
+                  strokeWidth={0.85}
+                />
+                <rect
+                  x={3}
+                  y={124}
+                  width={width - 6}
+                  height={9}
+                  rx={3}
+                  fill="#CBD5E1"
+                  stroke="#64748B"
+                  strokeWidth={0.8}
+                />
+              </>
+            )}
+            <g transform={proj.is3D ? `translate(${proj.liftX * 0.18}, -3.2)` : undefined}>
             <rect
               x={3}
               y={32}
@@ -459,16 +622,28 @@ export function Component25D({
                 rx={3}
                 fill="#475569"
               />
-              {/* Lever drop shadow */}
+              {/* Lever cast shadow onto escutcheon */}
               <rect
                 x={20}
-                y={mcbTripped ? 88 : mcbClosed ? 80 : 96}
+                y={(mcbTripped ? 88 : mcbClosed ? 80 : 96) + (proj.is3D ? 4 : 0)}
                 width={width - 40}
                 height={16}
                 rx={3.5}
-                fill="rgba(15, 23, 42, 0.4)"
+                fill={proj.is3D ? 'rgba(15, 23, 42, 0.48)' : 'rgba(15, 23, 42, 0.4)'}
               />
-              {/* Curved 3D anthracite dolly body */}
+              {/* Protruding 3D underside skirt of MCB toggle handle */}
+              {proj.is3D && (
+                <rect
+                  x={20}
+                  y={(mcbTripped ? 86 : mcbClosed ? 78 : 94) + 3}
+                  width={width - 40}
+                  height={16}
+                  rx={3.5}
+                  fill="#0F172A"
+                />
+              )}
+              {/* Curved 3D anthracite dolly body (lifted outward in 3D view) */}
+              <g transform={proj.is3D ? `translate(${proj.liftX * 0.16}, -4.5)` : undefined}>
               <rect
                 x={20}
                 y={mcbTripped ? 86 : mcbClosed ? 78 : 94}
@@ -502,6 +677,7 @@ export function Component25D({
                   strokeLinecap="round"
                 />
               ))}
+              </g>
             </g>
 
             {/* Bottom IEC breaking capacity & voltage ratings */}
@@ -528,6 +704,7 @@ export function Component25D({
             >
               · {standardSpec.voltage}V~
             </text>
+            </g>
 
             {/* Metallic brass DIN-rail Earth Ground Lug (PE) at bottom-right (x=74, y=150) */}
             <g>
@@ -609,10 +786,33 @@ export function Component25D({
               }}
               style={{ cursor: 'pointer' }}
             >
+              {/* 3D Protruding rocker key depth wall & shadow */}
+              {proj.is3D && (
+                <>
+                  <rect
+                    x={19}
+                    y={49}
+                    width={width - 38}
+                    height={height - 56}
+                    rx={4}
+                    fill="rgba(15, 23, 42, 0.28)"
+                  />
+                  <rect
+                    x={19}
+                    y={switchStates[id] ? 47 : 46}
+                    width={width - 38}
+                    height={height - 56}
+                    rx={4}
+                    fill="#94A3B8"
+                    stroke="#64748B"
+                    strokeWidth={0.8}
+                  />
+                </>
+              )}
               {/* Rocker body */}
               <rect
                 x={19}
-                y={45}
+                y={proj.is3D ? (switchStates[id] ? 43 : 42) : 45}
                 width={width - 38}
                 height={height - 56}
                 rx={4}
@@ -1046,49 +1246,68 @@ export function Component25D({
               strokeWidth={0.8}
             />
 
-            {/* Realistic translucent pear-shaped / frosted A60 LED bulb dome */}
-            <path
-              d={`
-                M ${width / 2 - 14} 65
-                C ${width / 2 - 23} 59, ${width / 2 - 23} 32, ${width / 2} 28
-                C ${width / 2 + 23} 32, ${width / 2 + 23} 59, ${width / 2 + 14} 65
-                Q ${width / 2} 72 ${width / 2 - 14} 65
-                Z
-              `}
-              fill={isEnergized ? 'url(#bulbOn)' : '#F1F5F9'}
-              stroke={isEnergized ? '#F59E0B' : '#94A3B8'}
-              strokeWidth={1.4}
-            />
-            {/* Inner frosted diffuser depth & warm core when energized */}
-            <circle
-              cx={width / 2}
-              cy={49}
-              r={isEnergized ? 15 : 14}
-              fill={isEnergized ? '#FEF9C3' : '#E2E8F0'}
-              opacity={isEnergized ? 0.72 : 0.65}
-            />
-            {isEnergized ? (
-              <circle cx={width / 2} cy={49} r={7.5} fill="#FFFFFF" opacity={0.92} />
-            ) : (
+            {/* 3D Raised brushed-steel E27 threaded collar neck rising out of canopy */}
+            {proj.is3D && (
+              <g>
+                {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+                  <circle
+                    key={t}
+                    cx={width / 2 + proj.liftX * 0.28 * t}
+                    cy={50 - 10 * t}
+                    r={21 - t * 2.5}
+                    fill={t % 0.5 === 0 ? '#94A3B8' : '#CBD5E1'}
+                    stroke="#64748B"
+                    strokeWidth={0.85}
+                  />
+                ))}
+              </g>
+            )}
+
+            {/* Realistic translucent pear-shaped / frosted A60 LED bulb dome (rises in 3D view) */}
+            <g transform={proj.is3D ? `translate(${proj.liftX * 0.3}, -12)` : undefined}>
+              <path
+                d={`
+                  M ${width / 2 - 14} 65
+                  C ${width / 2 - 23} 59, ${width / 2 - 23} 32, ${width / 2} 28
+                  C ${width / 2 + 23} 32, ${width / 2 + 23} 59, ${width / 2 + 14} 65
+                  Q ${width / 2} 72 ${width / 2 - 14} 65
+                  Z
+                `}
+                fill={isEnergized ? 'url(#bulbOn)' : '#F1F5F9'}
+                stroke={isEnergized ? '#F59E0B' : '#94A3B8'}
+                strokeWidth={1.4}
+              />
+              {/* Inner frosted diffuser depth & warm core when energized */}
               <circle
                 cx={width / 2}
                 cy={49}
-                r={7}
-                fill="none"
-                stroke="#CBD5E1"
-                strokeWidth={1.2}
-                strokeDasharray="2.5 2"
+                r={isEnergized ? 15 : 14}
+                fill={isEnergized ? '#FEF9C3' : '#E2E8F0'}
+                opacity={isEnergized ? 0.72 : 0.65}
               />
-            )}
-            {/* Smooth specular highlight crescent on A60 polycarbonate diffuser */}
-            <path
-              d={`M ${width / 2 - 12} 43 A 14 14 0 0 1 ${width / 2 - 1} 33`}
-              fill="none"
-              stroke="#FFFFFF"
-              strokeOpacity={isEnergized ? 0.85 : 0.9}
-              strokeWidth={2.8}
-              strokeLinecap="round"
-            />
+              {isEnergized ? (
+                <circle cx={width / 2} cy={49} r={7.5} fill="#FFFFFF" opacity={0.92} />
+              ) : (
+                <circle
+                  cx={width / 2}
+                  cy={49}
+                  r={7}
+                  fill="none"
+                  stroke="#CBD5E1"
+                  strokeWidth={1.2}
+                  strokeDasharray="2.5 2"
+                />
+              )}
+              {/* Smooth specular highlight crescent on A60 polycarbonate diffuser */}
+              <path
+                d={`M ${width / 2 - 12} 43 A 14 14 0 0 1 ${width / 2 - 1} 33`}
+                fill="none"
+                stroke="#FFFFFF"
+                strokeOpacity={isEnergized ? 0.85 : 0.9}
+                strokeWidth={2.8}
+                strokeLinecap="round"
+              />
+            </g>
           </>
         )}
 
@@ -1754,18 +1973,6 @@ export function Component25D({
         />
       </g>
 
-      {/* Component caption placed away from the center cable conduit */}
-      <text
-        x={width / 2}
-        y={y < 200 ? -16 : height + 24}
-        textAnchor="middle"
-        fill={isLight ? '#334155' : '#CBD5E1'}
-        fontSize={11.5}
-        fontWeight={600}
-      >
-        {label}
-      </text>
-
       {/* Interactive 2.5D Brass Terminal Pins — labels placed inward away from wire exits */}
       {pins.map((pin) => {
         const isPending =
@@ -1924,6 +2131,19 @@ export function Component25D({
           )}
         </>
       )}
+      </g>
+
+      {/* Component caption placed cleanly away from 3D front walls and center conduit */}
+      <text
+        x={width / 2 + (y < 200 ? proj.liftX : 0)}
+        y={y < 200 ? proj.liftY - 14 : height + 24}
+        textAnchor="middle"
+        fill={isLight ? '#334155' : '#CBD5E1'}
+        fontSize={11.5}
+        fontWeight={600}
+      >
+        {label}
+      </text>
     </g>
   )
 }
