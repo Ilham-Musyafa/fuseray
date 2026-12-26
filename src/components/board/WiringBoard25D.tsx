@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  ArrowLeftRight,
   Award,
   Compass,
+  LayoutGrid,
   Plus,
   Printer,
   Redo2,
@@ -12,6 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { swapComponentWithCatalog } from '../../data/lightingCatalog'
 import {
   LIGHTING_LAYOUTS,
   type SpawnableComponentKind,
@@ -39,6 +42,7 @@ import {
   playTestpenBeep,
 } from '../../utils/soundFx'
 import { Component25D } from './Component25D'
+import { HardwarePickerModal } from './HardwarePickerModal'
 
 function checkContinuity(
   wires: WireConnection[],
@@ -278,6 +282,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [zoomLevel, setZoomLevel] = useState(1)
   const [examElapsed, setExamElapsed] = useState(0)
   const [showExamHint, setShowExamHint] = useState(false)
+  const [pickerMode, setPickerMode] = useState<'add' | 'swap' | null>(null)
   const [hoveredPin, setHoveredPin] = useState<{
     componentId: string
     pinId: string
@@ -313,6 +318,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     wires,
     positionOverrides,
     customComponents,
+    componentSwaps,
     historyPast,
     historyFuture,
     completedExercises,
@@ -335,6 +341,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     recolorWire,
     moveComponent,
     addCustomComponent,
+    addCatalogComponent,
+    swapComponent,
     removeCustomComponent,
     resetLayout,
     toggleMcb,
@@ -368,12 +376,29 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
 
   const effectiveComponents: BoardComponentDef[] = [
-    ...layout.components,
+    ...layout.components.map((c) => {
+      const swapId = componentSwaps[c.id]
+      if (!swapId) return c
+      return swapComponentWithCatalog(c, swapId) ?? c
+    }),
     ...customComponents,
   ].map((c) =>
     positionOverrides[c.id]
       ? { ...c, x: positionOverrides[c.id].x, y: positionOverrides[c.id].y }
       : c,
+  )
+
+  const selectedComp = effectiveComponents.find((c) => c.id === selectedComponentId)
+  const nonSwappableKinds = new Set([
+    'supply',
+    'tor',
+    'pb-stop',
+    'pb-start',
+    'contactor',
+    'motor3p',
+  ])
+  const canSwapSelected = Boolean(
+    selectedComp && !nonSwappableKinds.has(selectedComp.kind),
   )
 
   const customCompIds = new Set(customComponents.map((c) => c.id))
@@ -637,6 +662,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <span className={statusPillClass}>{statusPillText}</span>
         <span className="board-hint">{boardHintText}</span>
         <div className="board-hud-right">
+          <button
+            id="btn-open-catalog"
+            type="button"
+            className="board-tool-btn catalog-trigger-btn"
+            onClick={() => setPickerMode('add')}
+            title={
+              locale === 'en'
+                ? 'Open Visual Lighting Hardware Library (26 components)'
+                : 'Buka Katalog Visual Komponen Penerangan (26 alat)'
+            }
+          >
+            <LayoutGrid size={13} />
+            <span>{locale === 'en' ? 'Catalog' : 'Katalog'}</span>
+          </button>
+          {canSwapSelected && (
+            <button
+              id="btn-swap-component"
+              type="button"
+              className="board-tool-btn swap-trigger-btn"
+              onClick={() => setPickerMode('swap')}
+              title={
+                locale === 'en'
+                  ? 'Swap selected switch or hardware with another type'
+                  : 'Ganti saklar atau komponen terpilih dengan tipe lain'
+              }
+            >
+              <ArrowLeftRight size={13} />
+              <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
+            </button>
+          )}
           <button
             id="btn-guided-mode"
             type="button"
@@ -1500,6 +1555,26 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           +
         </button>
       </div>
+      <HardwarePickerModal
+        open={pickerMode !== null}
+        mode={pickerMode ?? 'add'}
+        swapTargetLabel={
+          selectedComp
+            ? locale === 'en'
+              ? selectedComp.labelEn
+              : selectedComp.labelId
+            : undefined
+        }
+        locale={locale}
+        onSelect={(catalogId) => {
+          if (pickerMode === 'swap' && selectedComponentId) {
+            swapComponent(selectedComponentId, catalogId)
+          } else {
+            addCatalogComponent(catalogId)
+          }
+        }}
+        onClose={() => setPickerMode(null)}
+      />
     </div>
   )
 }

@@ -24,6 +24,7 @@ import {
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
+import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
   REGIONAL_STANDARD_LIST,
@@ -50,6 +51,7 @@ export function App() {
     wires,
     positionOverrides,
     customComponents,
+    componentSwaps,
     switchStates,
     selectedComponentId,
     completedExercises,
@@ -157,10 +159,14 @@ export function App() {
 
   const t = TRANSLATIONS[locale]
   const currentLayout = LIGHTING_LAYOUTS[activeExercise]
-  const activeComponents = useMemo(
-    () => [...currentLayout.components, ...customComponents],
-    [currentLayout.components, customComponents],
-  )
+  const activeComponents = useMemo(() => {
+    const base = currentLayout.components.map((c) => {
+      const swapId = componentSwaps[c.id]
+      if (!swapId) return c
+      return swapComponentWithCatalog(c, swapId) ?? c
+    })
+    return [...base, ...customComponents]
+  }, [currentLayout.components, componentSwaps, customComponents])
 
   const sim = useMemo(
     () =>

@@ -1,5 +1,6 @@
 import type { RegionalStandardSpec } from '../../data/regionalStandards'
 import type { BoardComponentDef, Locale, PinRef, ThemeMode } from '../../types/circuit'
+import { ExtraHardware25D } from './ExtraHardware25D'
 
 interface Component25DProps {
   component: BoardComponentDef
@@ -1214,6 +1215,16 @@ export function Component25D({
             </g>
           </>
         )}
+        <ExtraHardware25D
+          component={component}
+          switchStates={switchStates}
+          isSelected={isSelected}
+          isEnergized={isEnergized}
+          isSocketLive={isSocketLive}
+          isSocketGrounded={isSocketGrounded}
+          mcbClosed={mcbClosed}
+          onToggleSwitch={onToggleSwitch}
+        />
       </g>
 
       {/* Component caption placed away from the center cable conduit */}
