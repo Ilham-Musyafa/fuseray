@@ -95,6 +95,19 @@ export const EXERCISES: ExerciseMeta[] = [
     ready: true,
   },
   {
+    id: 'lighting-sandbox',
+    moduleId: 'lighting',
+    level: 6,
+    titleEn: 'Custom Panel Sandbox (Free Build)',
+    titleId: 'Mode Sandbox (Bangun & Geser Panel Bebas)',
+    summaryEn:
+      'Add switches, lamps, sockets, or extra MCBs, drag them freely on the DIN rails, and wire your own circuit.',
+    summaryId:
+      'Tambah saklar, lampu, stop kontak, atau MCB sesuka hati, geser posisinya di rel DIN, dan rangkai kabel bebas.',
+    standardRef: 'Custom Sandbox',
+    ready: true,
+  },
+  {
     id: 'motor-dol',
     moduleId: 'motor3p',
     level: 1,

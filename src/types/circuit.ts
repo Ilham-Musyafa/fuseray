@@ -10,6 +10,7 @@ export type ExerciseId =
   | 'lighting-hotel'
   | 'lighting-intermediate'
   | 'lighting-dual-group'
+  | 'lighting-sandbox'
   | 'motor-dol'
 
 export type WireType = 'L1' | 'N' | 'PE' | 'L2' | 'L3'
@@ -154,6 +155,8 @@ export interface CircuitLoadoutJson {
   title?: string
   mcbClosed: boolean
   wires: Omit<WireConnection, 'id'>[]
+  positionOverrides?: Record<string, WirePoint>
+  customComponents?: BoardComponentDef[]
 }
 
 

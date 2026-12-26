@@ -18,11 +18,15 @@ interface Component25DProps {
   isSocketLive?: boolean
   isSocketGrounded?: boolean
   faultPins?: string[]
+  editLayoutMode?: boolean
+  isCustom?: boolean
   onPinClick: (componentId: string, pinId: string) => void
   onToggleMcb: () => void
   onToggleTorTrip?: () => void
   onToggleSwitch: (switchKey: string) => void
   onSelectComponent: (componentId: string) => void
+  onStartDrag?: (componentId: string, e: React.PointerEvent<SVGGElement>) => void
+  onRemoveCustom?: (componentId: string) => void
 }
 
 const PIN_RING_COLOR: Record<string, string> = {
@@ -51,11 +55,15 @@ export function Component25D({
   isSocketLive = false,
   isSocketGrounded = false,
   faultPins = [],
+  editLayoutMode = false,
+  isCustom = false,
   onPinClick,
   onToggleMcb,
   onToggleTorTrip,
   onToggleSwitch,
   onSelectComponent,
+  onStartDrag,
+  onRemoveCustom,
 }: Component25DProps) {
   const { id, kind, tag, x, y, width, height, pins } = component
   const label = locale === 'en' ? component.labelEn : component.labelId
@@ -103,10 +111,18 @@ export function Component25D({
         </>
       )}
 
-      {/* Main selectable chassis body */}
+      {/* Main selectable / draggable chassis body */}
       <g
-        onClick={() => onSelectComponent(id)}
-        style={{ cursor: 'pointer' }}
+        onPointerDown={(e) => {
+          if (editLayoutMode && onStartDrag) {
+            e.stopPropagation()
+            onStartDrag(id, e)
+          }
+        }}
+        onClick={() => {
+          if (!editLayoutMode) onSelectComponent(id)
+        }}
+        style={{ cursor: editLayoutMode ? 'grab' : 'pointer' }}
         role="button"
         aria-label={`${tag} ${label}`}
       >
@@ -1088,6 +1104,49 @@ export function Component25D({
           </g>
         )
       })}
+
+      {/* Edit Layout Mode: dashed drag border + delete badge for custom components */}
+      {editLayoutMode && (
+        <>
+          <rect
+            x={-4}
+            y={-4}
+            width={width + 8}
+            height={height + 8}
+            rx={14}
+            fill="rgba(37, 99, 235, 0.06)"
+            stroke="#2563EB"
+            strokeWidth={1.8}
+            strokeDasharray="6 4"
+            pointerEvents="none"
+          />
+          {isCustom && onRemoveCustom && (
+            <g
+              transform={`translate(${width + 2}, -2)`}
+              onClick={(e) => {
+                e.stopPropagation()
+                onRemoveCustom(id)
+              }}
+              style={{ cursor: 'pointer' }}
+              role="button"
+              aria-label={`Remove ${tag}`}
+            >
+              <circle r={11} fill="#DC2626" stroke="#FFFFFF" strokeWidth={1.8} />
+              <text
+                x={0}
+                y={4}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="sans-serif"
+                fontSize={13}
+                fontWeight={700}
+              >
+                ×
+              </text>
+            </g>
+          )}
+        </>
+      )}
     </g>
   )
 }
