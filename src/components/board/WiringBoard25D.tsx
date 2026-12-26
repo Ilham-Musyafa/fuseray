@@ -3,9 +3,12 @@ import {
   Award,
   Compass,
   Plus,
+  Printer,
   Redo2,
   RotateCcw,
+  Target,
   Undo2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -24,6 +27,11 @@ import type {
   WireRoutingStyle,
   WireType,
 } from '../../types/circuit'
+import {
+  formatExamTimer,
+  getExamBriefingText,
+  pickExamFaultPreset,
+} from '../../utils/examChallenge'
 import { describePinRole, getNextGuidedStep } from '../../utils/guidedHint'
 import {
   playContactorClack,
@@ -268,6 +276,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [examElapsed, setExamElapsed] = useState(0)
   const [hoveredPin, setHoveredPin] = useState<{
     componentId: string
     pinId: string
@@ -291,6 +300,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     multimeterMode,
     editLayoutMode,
     guidedMode,
+    examMode,
+    examAttempt,
+    examStartedAt,
+    examPassedSeconds,
     soundEnabled,
     mcbClosed,
     torTripped,
@@ -309,6 +322,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     highlightedPins,
     setSelectedWireType,
     toggleGuidedMode,
+    startExamMode,
+    exitExamMode,
+    completeExam,
     undo,
     redo,
     handlePinClick,
@@ -327,6 +343,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     toggleSwitch,
     selectComponent,
   } = useLabStore()
+
+  useEffect(() => {
+    if (!examMode || !examStartedAt || examPassedSeconds !== null) return
+    const tick = () => {
+      setExamElapsed(Math.max(0, Math.floor((Date.now() - examStartedAt) / 1000)))
+    }
+    tick()
+    const timer = window.setInterval(tick, 1000)
+    return () => window.clearInterval(timer)
+  }, [examMode, examStartedAt, examPassedSeconds])
+
+  useEffect(() => {
+    if (examMode && examStartedAt && examPassedSeconds === null && sim.isSafePass) {
+      const secs = Math.max(1, Math.floor((Date.now() - examStartedAt) / 1000))
+      completeExam(secs)
+    }
+  }, [examMode, examStartedAt, examPassedSeconds, sim.isSafePass, completeExam])
 
   const isLight = theme === 'light'
   const t = TRANSLATIONS[locale]
@@ -621,6 +654,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <span>{locale === 'en' ? 'Guide' : 'Panduan'}</span>
           </button>
           <button
+            id="btn-exam-mode"
+            type="button"
+            className={
+              examMode ? 'board-tool-btn exam-btn-active' : 'board-tool-btn'
+            }
+            aria-pressed={examMode}
+            onClick={() => (examMode ? exitExamMode() : startExamMode(false))}
+            title={
+              locale === 'en'
+                ? 'Timed Fault-Finding Exam Challenge'
+                : 'Mode Ujian Cari Gangguan (Berwaktu)'
+            }
+          >
+            <Target size={13} />
+            <span>{locale === 'en' ? 'Exam' : 'Ujian'}</span>
+          </button>
+          <button
             id="btn-undo"
             type="button"
             className="board-tool-icon-btn"
@@ -679,6 +729,78 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </span>
         </div>
       </div>
+
+      {/* Fault-Finding Exam Challenge Banner */}
+      {examMode && (() => {
+        const briefing = pickExamFaultPreset(activeExercise, examAttempt)
+        const text = getExamBriefingText(briefing, locale)
+        const passed = examPassedSeconds !== null
+        const displayTime = formatExamTimer(
+          passed ? examPassedSeconds : examElapsed,
+        )
+        return (
+          <div
+            className={
+              passed ? 'exam-banner exam-banner-passed' : 'exam-banner'
+            }
+            role="status"
+          >
+            <div className="exam-banner-left">
+              <span
+                className={
+                  passed ? 'exam-timer-badge exam-timer-passed' : 'exam-timer-badge'
+                }
+              >
+                {passed
+                  ? `🏆 ${locale === 'en' ? 'PASSED' : 'LULUS'} · ${displayTime}`
+                  : `🎯 ${locale === 'en' ? 'EXAM' : 'UJIAN'} · ${displayTime}`}
+              </span>
+              <div className="exam-banner-copy">
+                <strong>
+                  {passed
+                    ? locale === 'en'
+                      ? 'Fault diagnosed & fixed — 100/100 IEC/PUIL Compliant!'
+                      : 'Gangguan berhasil diperbaiki — 100/100 Standar PUIL!'
+                    : text.title}
+                </strong>
+                {!passed && <span className="exam-banner-hint">{text.hint}</span>}
+              </div>
+            </div>
+            <div className="exam-banner-actions">
+              {passed && (
+                <button
+                  id="btn-exam-print"
+                  type="button"
+                  className="exam-action-btn exam-print-btn"
+                  onClick={() => window.print()}
+                >
+                  <Printer size={12} />
+                  <span>{locale === 'en' ? 'Print PDF' : 'Cetak PDF'}</span>
+                </button>
+              )}
+              <button
+                id="btn-exam-next"
+                type="button"
+                className="exam-action-btn"
+                onClick={() => startExamMode(true)}
+              >
+                <RotateCcw size={12} />
+                <span>{locale === 'en' ? 'New Fault' : 'Soal Baru'}</span>
+              </button>
+              <button
+                id="btn-exam-exit"
+                type="button"
+                className="exam-close-btn"
+                onClick={exitExamMode}
+                title={locale === 'en' ? 'Exit Exam Mode' : 'Keluar Mode Ujian'}
+                aria-label="Exit Exam Mode"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Step-by-Step Guided Beginner Banner */}
       {guidedMode && guidedStep && (

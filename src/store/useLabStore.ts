@@ -22,6 +22,7 @@ import type {
   WireRoutingStyle,
   WireType,
 } from '../types/circuit'
+import { pickExamFaultPreset } from '../utils/examChallenge'
 import { playMcbSnap, playSwitchClick } from '../utils/soundFx'
 
 interface HistorySnapshot {
@@ -77,6 +78,10 @@ interface LabState {
   multimeterMode: boolean
   editLayoutMode: boolean
   guidedMode: boolean
+  examMode: boolean
+  examAttempt: number
+  examStartedAt: number | null
+  examPassedSeconds: number | null
   soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
@@ -107,6 +112,9 @@ interface LabState {
   toggleMultimeterMode: () => void
   toggleEditLayoutMode: () => void
   toggleGuidedMode: () => void
+  startExamMode: (nextAttempt?: boolean) => void
+  exitExamMode: () => void
+  completeExam: (elapsedSeconds: number) => void
   undo: () => void
   redo: () => void
   markExerciseCompleted: (exerciseId: ExerciseId) => void
@@ -167,6 +175,10 @@ export const useLabStore = create<LabState>((set, get) => ({
   multimeterMode: false,
   editLayoutMode: false,
   guidedMode: false,
+  examMode: false,
+  examAttempt: 0,
+  examStartedAt: null,
+  examPassedSeconds: null,
   soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
@@ -224,6 +236,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       selectedComponentId: null,
       highlightedPins: [],
       editLayoutMode: activeExercise === 'lighting-sandbox',
+      examMode: false,
+      examStartedAt: null,
+      examPassedSeconds: null,
     }),
 
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
@@ -286,11 +301,64 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleGuidedMode: () =>
     set((state) => ({
       guidedMode: !state.guidedMode,
+      examMode: false,
       paintMode: false,
       testpenMode: false,
       multimeterMode: false,
       editLayoutMode: false,
     })),
+
+  startExamMode: (nextAttempt = false) => {
+    const state = get()
+    const nextIdx = nextAttempt ? state.examAttempt + 1 : state.examAttempt
+    const briefing = pickExamFaultPreset(state.activeExercise, nextIdx)
+    const layout = LIGHTING_LAYOUTS[state.activeExercise]
+    if (!layout) return
+    const faultWires = layout.presets[briefing.preset].map((w) => ({
+      ...w,
+      id: `wire-${wireCounter++}`,
+    }))
+    playSwitchClick(state.soundEnabled)
+    set({
+      examMode: true,
+      examAttempt: nextIdx,
+      examStartedAt: Date.now(),
+      examPassedSeconds: null,
+      guidedMode: false,
+      paintMode: false,
+      editLayoutMode: false,
+      wires: faultWires,
+      pendingPin: null,
+      pendingWaypoints: [],
+      mcbClosed: true,
+      torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
+      highlightedPins: [],
+      switchStates: {
+        ...state.switchStates,
+        sw1: true,
+        'sw-ser:1': true,
+        'sw-ser:2': true,
+        'pb-start': true,
+        'pb-rev': false,
+        'pb-stop': false,
+      },
+    })
+  },
+
+  exitExamMode: () =>
+    set({
+      examMode: false,
+      examStartedAt: null,
+      examPassedSeconds: null,
+    }),
+
+  completeExam: (elapsedSeconds) =>
+    set((state) => {
+      if (!state.examMode || state.examPassedSeconds !== null) return state
+      return { examPassedSeconds: elapsedSeconds }
+    }),
 
   undo: () =>
     set((state) => {
