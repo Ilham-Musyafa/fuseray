@@ -2687,6 +2687,64 @@
       display: none;
     }
   }
+
+  /* =========================================================================
+     PR #20 — Night Room Toggle & Micro-Toast Feedback Pill
+     ========================================================================= */
+  .night-room-btn-active {
+    background-color: #1e1b4b;
+    border-color: #6366f1;
+    color: #fef08a;
+  }
+
+  .night-room-btn-active:hover {
+    background-color: #312e81;
+    color: #fef08a;
+  }
+
+  .board-micro-toast {
+    position: absolute;
+    inset-block-end: 0.85rem;
+    inset-inline-start: 1rem;
+    z-index: 26;
+    padding: 0.38rem 0.75rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 600;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+    pointer-events: none;
+    animation: toastSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .board-micro-toast-info {
+    background-color: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f8fafc;
+  }
+
+  .board-micro-toast-success {
+    background-color: rgba(20, 83, 45, 0.92);
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    color: #dcfce7;
+  }
+
+  .board-micro-toast-danger {
+    background-color: rgba(153, 27, 27, 0.94);
+    border: 1px solid rgba(252, 165, 165, 0.5);
+    color: #fee2e2;
+  }
+
+  @keyframes toastSlideUp {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
 

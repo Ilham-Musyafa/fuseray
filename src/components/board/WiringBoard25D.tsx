@@ -5,10 +5,12 @@ import {
   Compass,
   Copy,
   LayoutGrid,
+  Moon,
   Plus,
   Printer,
   Redo2,
   RotateCcw,
+  Sun,
   Target,
   Trash2,
   Undo2,
@@ -278,11 +280,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const prevTrippedRef = useRef(false)
   const prevLatchedRef = useRef(false)
+  const prevElcbRef = useRef(false)
+  const toastTimerRef = useRef<number | null>(null)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null)
+  const [roomNightMode, setRoomNightMode] = useState(false)
+  const [toast, setToast] = useState<{
+    id: number
+    text: string
+    tone: 'info' | 'success' | 'danger'
+  } | null>(null)
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
@@ -519,13 +529,105 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return comp ? `${comp.tag}·${pin?.label ?? pendingPin.pinId}` : pendingPin.pinId
   })()
 
-  // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
+  const pushToast = (text: string, tone: 'info' | 'success' | 'danger' = 'info') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+    }
+    setToast({ id: Date.now(), text, tone })
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 2600)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
+
+  // Compute reactive ambient room light pools (warm 2700K, cool 6500K, emergency green)
+  const COOL_WHITE_LAMPS = new Set([
+    'lamp-tl',
+    'lamp-panel',
+    'lamp-floodlight',
+    'lamp-pju',
+  ])
+  const WARM_LAMPS = new Set([
+    'lamp',
+    'lamp-downlight',
+    'lamp-spotlight',
+    'lamp-sconce',
+    'lamp-pendant',
+    'lamp-strip',
+    'lamp-bollard',
+  ])
+
+  const ambientLightPools = effectiveComponents
+    .map((comp) => {
+      const isMainsLit = sim.energizedLampIds.includes(comp.id)
+      const isEmergencyBackup =
+        comp.kind === 'lamp-emergency' && (!mcbClosed || sim.mcbTripped)
+      if (!isMainsLit && !isEmergencyBackup) return null
+      if (
+        !WARM_LAMPS.has(comp.kind) &&
+        !COOL_WHITE_LAMPS.has(comp.kind) &&
+        comp.kind !== 'lamp-emergency'
+      ) {
+        return null
+      }
+      const watts = comp.watts ?? getDefaultWattsForKind(comp.kind)
+      const radius = Math.min(245, Math.max(88, 70 + Math.sqrt(watts) * 12.5))
+      const gradientId =
+        comp.kind === 'lamp-emergency'
+          ? 'ambientEmergencyPool'
+          : COOL_WHITE_LAMPS.has(comp.kind)
+            ? 'ambientCoolPool'
+            : 'ambientWarmPool'
+      return {
+        id: comp.id,
+        cx: comp.x + comp.width / 2,
+        cy: comp.y + comp.height / 2,
+        radius,
+        watts,
+        gradientId,
+        isEmergencyBackup,
+      }
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null)
+
+  // Estimated room illuminance (~90 lm/W over ~12 m² room area => ~7.5 lx/W)
+  const estimatedRoomLux = Math.round(
+    ambientLightPools.reduce((sum, p) => sum + p.watts * 7.5, 0),
+  )
+
+  // Trigger procedural Web Audio SFX & micro-toasts when MCB/ELCB trips or KM1 latches
   useEffect(() => {
     if (sim.mcbTripped && !prevTrippedRef.current) {
       playShortCircuitZap(soundEnabled)
+      pushToast(
+        locale === 'en'
+          ? '⚡ MCB Tripped — Short Circuit Detected!'
+          : '⚡ MCB Trip — Korsleting Terdeteksi!',
+        'danger',
+      )
     }
     prevTrippedRef.current = sim.mcbTripped
-  }, [sim.mcbTripped, soundEnabled])
+  }, [sim.mcbTripped, soundEnabled, locale])
+
+  useEffect(() => {
+    if (elcbTripped && !prevElcbRef.current) {
+      pushToast(
+        locale === 'en'
+          ? '🛡️ ELCB 30mA Tripped — Earth Leakage Protection!'
+          : '🛡️ ELCB 30mA Trip — Proteksi Anti-Setrum Aktif!',
+        'danger',
+      )
+    }
+    prevElcbRef.current = elcbTripped
+  }, [elcbTripped, locale])
 
   useEffect(() => {
     if (sim.contactorLatched && !prevLatchedRef.current) {
@@ -816,6 +918,46 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
+          </button>
+          <button
+            id="btn-room-night-mode"
+            type="button"
+            className={
+              roomNightMode
+                ? 'board-tool-btn night-room-btn-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={roomNightMode}
+            onClick={() => {
+              const next = !roomNightMode
+              setRoomNightMode(next)
+              pushToast(
+                next
+                  ? locale === 'en'
+                    ? '🌙 Night Room View — Lamps now cast reactive Watt/Lux light pools!'
+                    : '🌙 Mode Ruang Gelap — Lampu memancarkan cahaya reaktif sesuai Watt & Lux!'
+                  : locale === 'en'
+                    ? '☀️ Daylight Workbench View restored'
+                    : '☀️ Mode Siang Papan Praktik dikembalikan',
+                'info',
+              )
+            }}
+            title={
+              locale === 'en'
+                ? 'Toggle Night Room Lighting to preview real lamp illumination & Lux'
+                : 'Aktifkan Mode Ruang Gelap untuk melihat pancaran cahaya & Lux lampu nyata'
+            }
+          >
+            {roomNightMode ? <Sun size={13} /> : <Moon size={13} />}
+            <span>
+              {roomNightMode
+                ? locale === 'en'
+                  ? 'Day'
+                  : 'Siang'
+                : locale === 'en'
+                  ? 'Night'
+                  : 'Malam'}
+            </span>
           </button>
           <button
             id="btn-undo"
@@ -1155,6 +1297,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <stop offset="0%" stopColor="#FACC15" stopOpacity="0.55" />
             <stop offset="100%" stopColor="#FACC15" stopOpacity="0" />
           </radialGradient>
+
+          <linearGradient id="panelBackplateNight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#070B14" />
+            <stop offset="100%" stopColor="#0D1424" />
+          </linearGradient>
+
+          <radialGradient id="ambientWarmPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.68" />
+            <stop offset="42%" stopColor="#F59E0B" stopOpacity="0.32" />
+            <stop offset="78%" stopColor="#D97706" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="ambientCoolPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.68" />
+            <stop offset="45%" stopColor="#38BDF8" stopOpacity="0.28" />
+            <stop offset="80%" stopColor="#0284C7" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="ambientEmergencyPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#86EFAC" stopOpacity="0.72" />
+            <stop offset="45%" stopColor="#22C55E" stopOpacity="0.32" />
+            <stop offset="82%" stopColor="#16A34A" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#22C55E" stopOpacity="0" />
+          </radialGradient>
+
+          <clipPath id="panelBackplateClip">
+            <rect x={12} y={12} width={896} height={516} rx={18} />
+          </clipPath>
         </defs>
 
         {/* Architectural Panel Backplate */}
@@ -1164,10 +1336,54 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           width={896}
           height={516}
           rx={18}
-          fill="url(#panelBackplate)"
-          stroke={isLight ? '#E2E8F0' : '#273142'}
+          fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
+          stroke={roomNightMode ? '#1E293B' : isLight ? '#E2E8F0' : '#273142'}
           strokeWidth={1.5}
         />
+
+        {/* Reactive Ambient Room Light Pools (scales with real Wattage & color temperature) */}
+        {ambientLightPools.length > 0 && (
+          <g clipPath="url(#panelBackplateClip)" pointerEvents="none">
+            {ambientLightPools.map((pool) => (
+              <circle
+                key={`pool-${pool.id}`}
+                cx={pool.cx}
+                cy={pool.cy}
+                r={roomNightMode ? pool.radius : pool.radius * 0.58}
+                fill={`url(#${pool.gradientId})`}
+                opacity={roomNightMode ? 0.95 : 0.24}
+              />
+            ))}
+          </g>
+        )}
+
+        {/* Night Room Live Illuminance (Lux) Readout Badge */}
+        {roomNightMode && (
+          <g transform="translate(56, 24)" pointerEvents="none">
+            <rect
+              x={0}
+              y={0}
+              width={estimatedRoomLux > 0 ? 186 : 158}
+              height={24}
+              rx={12}
+              fill="rgba(15, 23, 42, 0.85)"
+              stroke={estimatedRoomLux > 0 ? '#FACC15' : '#475569'}
+              strokeWidth={1.2}
+            />
+            <text
+              x={12}
+              y={15.5}
+              fill={estimatedRoomLux > 0 ? '#FEF08A' : '#94A3B8'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={700}
+            >
+              {estimatedRoomLux > 0
+                ? `🌙 ROOM · ~${estimatedRoomLux} lx (${sim.loadWatts}W)`
+                : '🌙 DARK ROOM · 0 lx'}
+            </text>
+          </g>
+        )}
 
         {/* Corner mounting bolts */}
         {[
@@ -1229,8 +1445,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           width={836}
           height={42}
           rx={8}
-          fill={isLight ? '#F8FAFC' : '#0B0F16'}
-          stroke={isLight ? '#CBD5E1' : '#1E293B'}
+          fill={roomNightMode ? 'rgba(9, 14, 26, 0.72)' : isLight ? '#F8FAFC' : '#0B0F16'}
+          stroke={roomNightMode ? '#1E293B' : isLight ? '#CBD5E1' : '#1E293B'}
           strokeDasharray="6 6"
         />
         <text
@@ -1741,6 +1957,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={() => {
               removeWire(selectedWire.id)
               setSelectedWireId(null)
+              pushToast(
+                locale === 'en' ? '✓ Wire removed' : '✓ Kabel dilepas',
+                'info',
+              )
             }}
           >
             <Trash2 size={12} />
@@ -1811,6 +2031,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   y: Math.min(370, selectedComp.y + 24),
                 },
               )
+              pushToast(
+                locale === 'en'
+                  ? `✓ Duplicated ${selectedComp.tag}`
+                  : `✓ Berhasil duplikat ${selectedComp.tag}`,
+                'success',
+              )
             }}
             title={locale === 'en' ? 'Duplicate component' : 'Duplikat komponen'}
           >
@@ -1822,7 +2048,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               id="btn-delete-component"
               type="button"
               className="ctx-btn ctx-btn-danger"
-              onClick={() => removeCustomComponent(selectedComp.id)}
+              onClick={() => {
+                removeCustomComponent(selectedComp.id)
+                pushToast(
+                  locale === 'en' ? '✓ Component removed' : '✓ Komponen dihapus',
+                  'info',
+                )
+              }}
             >
               <Trash2 size={12} />
               <span>{locale === 'en' ? 'Delete' : 'Hapus'}</span>
@@ -1836,6 +2068,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <X size={13} />
           </button>
+        </div>
+      )}
+
+      {/* Micro-Toast Feedback Pill (bottom-left, non-intrusive) */}
+      {toast && (
+        <div
+          id="board-micro-toast"
+          key={toast.id}
+          className={`board-micro-toast board-micro-toast-${toast.tone}`}
+          role="status"
+          aria-live="polite"
+        >
+          {toast.text}
         </div>
       )}
 
