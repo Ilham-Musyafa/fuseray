@@ -20,205 +20,292 @@ interface HardwarePickerModalProps {
 function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
   return (
     <svg
-      viewBox="0 0 88 64"
+      viewBox="0 0 96 68"
       className="hw-preview-svg"
       aria-hidden="true"
     >
-      {/* Mechanical Rockers */}
+      {/* A. MECHANICAL SWITCHES (Schneider / Panasonic / Broco style) */}
       {kind === 'switch-single' && (
         <>
-          <rect x="20" y="6" width="48" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="31" y="16" width="26" height="32" rx="4" fill="#E2E8F0" stroke="#16A34A" strokeWidth="1.6" />
-          <line x1="36" y1="32" x2="52" y2="32" stroke="#16A34A" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="36" cy="32" r="2.3" fill="#0F172A" />
-          <circle cx="52" cy="32" r="2.3" fill="#0F172A" />
+          <rect x="22" y="6" width="52" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="26" y="10" width="44" height="48" rx="4" fill="#F1F5F9" stroke="#CBD5E1" strokeWidth="1" />
+          {/* 1-gang beveled rocker */}
+          <rect x="33" y="14" width="30" height="40" rx="3" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" />
+          <line x1="33" y1="34" x2="63" y2="34" stroke="#E2E8F0" strokeWidth="1.5" />
+          <rect x="44" y="45" width="8" height="2.4" rx="1.2" fill="#16A34A" />
         </>
       )}
       {kind === 'switch-series' && (
         <>
-          <rect x="14" y="6" width="60" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="21" y="16" width="20" height="32" rx="4" fill="#DCFCE7" stroke="#16A34A" strokeWidth="1.4" />
-          <rect x="47" y="16" width="20" height="32" rx="4" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.4" />
-          <text x="31" y="36" textAnchor="middle" fontSize="9" fontWeight="700" fill="#15803D">1</text>
-          <text x="57" y="36" textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569">2</text>
+          <rect x="18" y="6" width="60" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="23" y="12" width="23" height="44" rx="3" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" />
+          <rect x="50" y="12" width="23" height="44" rx="3" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.3" />
+          <rect x="31" y="46" width="7" height="2.4" rx="1.2" fill="#16A34A" />
+          <rect x="58" y="18" width="7" height="2.4" rx="1.2" fill="#94A3B8" />
         </>
       )}
       {kind === 'switch-triple' && (
         <>
-          <rect x="10" y="6" width="68" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          {[16, 36, 56].map((x, idx) => (
+          <rect x="12" y="6" width="72" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          {[17, 39, 61].map((x, idx) => (
             <g key={x}>
-              <rect x={x} y="16" width="16" height="32" rx="3" fill={idx === 0 ? '#DCFCE7' : '#E2E8F0'} stroke={idx === 0 ? '#16A34A' : '#64748B'} strokeWidth="1.3" />
-              <text x={x + 8} y="35" textAnchor="middle" fontSize="8" fontWeight="700" fill="#334155">{idx + 1}</text>
+              <rect x={x} y="12" width="18" height="44" rx="2.8" fill={idx === 0 ? '#FFFFFF' : '#F1F5F9'} stroke="#64748B" strokeWidth="1.2" />
+              <rect x={x + 5.5} y={idx === 0 ? 46 : 18} width="7" height="2.2" rx="1" fill={idx === 0 ? '#16A34A' : '#94A3B8'} />
             </g>
           ))}
         </>
       )}
       {kind === 'switch-hotel' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="24" y="15" width="40" height="34" rx="5" fill="#EFF6FF" stroke="#2563EB" strokeWidth="1.5" />
-          <line x1="32" y1="32" x2="54" y2="23" stroke="#2563EB" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="32" cy="32" r="2.5" fill="#0F172A" />
-          <circle cx="54" cy="23" r="2.5" fill="#2563EB" />
-          <circle cx="54" cy="41" r="2.5" fill="#94A3B8" />
+          <rect x="20" y="6" width="56" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="30" y="12" width="36" height="44" rx="3.5" fill="#FFFFFF" stroke="#2563EB" strokeWidth="1.4" />
+          {/* Two-way embossed arrow symbol on rocker */}
+          <path d="M 41 28 L 55 28 M 51 24 L 55 28 L 51 32" fill="none" stroke="#2563EB" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 55 40 L 41 40 M 45 36 L 41 40 L 45 44" fill="none" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {kind === 'switch-cross' && (
         <>
-          <rect x="14" y="6" width="60" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="22" y="15" width="44" height="34" rx="5" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.5" />
-          <line x1="30" y1="24" x2="58" y2="40" stroke="#D97706" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="30" y1="40" x2="58" y2="24" stroke="#EA580C" strokeWidth="2.4" strokeLinecap="round" />
+          <rect x="20" y="6" width="56" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="29" y="12" width="38" height="44" rx="3.5" fill="#FFFBEB" stroke="#D97706" strokeWidth="1.4" />
+          {/* Intermediate X-crossing symbol */}
+          <line x1="38" y1="24" x2="58" y2="44" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="38" y1="44" x2="58" y2="24" stroke="#EA580C" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="38" cy="24" r="2" fill="#92400E" />
+          <circle cx="58" cy="24" r="2" fill="#92400E" />
+          <circle cx="38" cy="44" r="2" fill="#92400E" />
+          <circle cx="58" cy="44" r="2" fill="#92400E" />
         </>
       )}
       {kind === 'switch-dpst' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="8" fill="#F8FAFC" stroke="#DC2626" strokeWidth="1.6" />
-          <rect x="25" y="17" width="38" height="30" rx="5" fill="#DC2626" />
-          <text x="44" y="35" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FFFFFF">2P 20A</text>
+          {/* Real 20A Water Heater / AC Double-Pole Switch with red rocker + neon indicator */}
+          <rect x="18" y="6" width="60" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="30" y="12" width="36" height="10" rx="2.5" fill="#FEF2F2" stroke="#EF4444" strokeWidth="1" />
+          <rect x="35" y="15.5" width="26" height="3" rx="1.5" fill="#EF4444" />
+          <rect x="30" y="27" width="36" height="28" rx="3.5" fill="#DC2626" stroke="#991B1B" strokeWidth="1.4" />
+          <text x="48" y="44" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">20A DP</text>
         </>
       )}
       {kind === 'switch-pullcord' && (
         <>
-          <rect x="20" y="6" width="48" height="36" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <circle cx="44" cy="24" r="10" fill="#DCFCE7" stroke="#16A34A" strokeWidth="1.5" />
-          <line x1="44" y1="34" x2="44" y2="52" stroke="#475569" strokeWidth="2" strokeDasharray="3 2" />
-          <rect x="39" y="49" width="10" height="11" rx="4" fill="#16A34A" />
+          {/* Real Ceiling Pull-Cord Rose + beaded cord + acorn grip */}
+          <ellipse cx="48" cy="18" rx="22" ry="11" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <ellipse cx="48" cy="18" rx="11" ry="5.5" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+          <line x1="48" y1="24" x2="48" y2="49" stroke="#64748B" strokeWidth="2" strokeDasharray="2.5 2.5" />
+          <path d="M 43 49 Q 48 46 53 49 L 51 61 Q 48 64 45 61 Z" fill="#FFFFFF" stroke="#475569" strokeWidth="1.4" />
         </>
       )}
       {kind === 'switch-bell' && (
         <>
-          <rect x="20" y="6" width="48" height="52" rx="8" fill="#F8FAFC" stroke="#D97706" strokeWidth="1.6" />
-          <rect x="28" y="15" width="32" height="34" rx="6" fill="#FEF08A" stroke="#D97706" strokeWidth="1.4" />
-          <text x="44" y="38" textAnchor="middle" fontSize="18">🔔</text>
+          {/* Real Bell Push Switch with vector bell outline embossed on white rocker */}
+          <rect x="22" y="6" width="52" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="31" y="13" width="34" height="42" rx="4" fill="#FFFFFF" stroke="#D97706" strokeWidth="1.4" />
+          <path d="M 48 23 C 43 23 40 27 40 32 L 40 37 L 37 40 L 59 40 L 56 37 L 56 32 C 56 27 53 23 48 23 Z" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="48" cy="43" r="2.2" fill="#B45309" />
         </>
       )}
       {kind === 'switch-combo' && (
         <>
-          <rect x="10" y="8" width="68" height="48" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="16" y="16" width="22" height="32" rx="4" fill="#DCFCE7" stroke="#16A34A" strokeWidth="1.4" />
-          <circle cx="58" cy="32" r="14" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.4" />
-          <circle cx="53" cy="32" r="2.6" fill="#0F172A" />
-          <circle cx="63" cy="32" r="2.6" fill="#0F172A" />
+          {/* Real Indonesian Broco/Schneider Switch + Schuko Socket Combo Frame */}
+          <rect x="8" y="10" width="80" height="48" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="15" y="17" width="22" height="34" rx="3" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" />
+          <rect x="22" y="42" width="8" height="2.2" rx="1" fill="#16A34A" />
+          <circle cx="64" cy="34" r="16" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.4" />
+          <circle cx="58" cy="34" r="3" fill="#0F172A" />
+          <circle cx="70" cy="34" r="3" fill="#0F172A" />
+          <rect x="62.5" y="19" width="3" height="4.5" rx="1" fill="#D97706" />
+          <rect x="62.5" y="44.5" width="3" height="4.5" rx="1" fill="#D97706" />
         </>
       )}
 
-      {/* Smart & Sensor Switches */}
+      {/* B. SMART, SENSOR & AUTOMATION SWITCHES (Realistic Industrial Models) */}
       {kind === 'switch-dimmer' && (
         <>
-          <rect x="18" y="6" width="52" height="52" rx="8" fill="#F8FAFC" stroke="#D97706" strokeWidth="1.6" />
-          <circle cx="44" cy="32" r="17" fill="#E2E8F0" stroke="#D97706" strokeWidth="1.8" />
-          <circle cx="44" cy="32" r="11" fill="#1E293B" />
-          <line x1="44" y1="32" x2="52" y2="24" stroke="#FACC15" strokeWidth="2.5" strokeLinecap="round" />
+          {/* Real Rotary Dimmer Wall Plate with graduated brightness arc + ribbed knob */}
+          <rect x="20" y="6" width="56" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <path d="M 32 45 A 19 19 0 1 1 64 45" fill="none" stroke="#CBD5E1" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M 32 45 A 19 19 0 0 1 56 17" fill="none" stroke="#F59E0B" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="48" cy="35" r="13.5" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.6" />
+          <circle cx="48" cy="35" r="9.5" fill="#F1F5F9" stroke="#CBD5E1" strokeWidth="1" />
+          <line x1="48" y1="35" x2="55" y2="27" stroke="#D97706" strokeWidth="2.4" strokeLinecap="round" />
         </>
       )}
       {kind === 'ldr' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="9" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.6" />
-          <circle cx="44" cy="28" r="14" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.8" />
-          <text x="44" y="34" textAnchor="middle" fontSize="14">🌙</text>
+          {/* Real Photocell Sensor (AS-10 / Selcon style) translucent hood + CdS zigzag cell + bracket */}
+          <rect x="33" y="48" width="30" height="12" rx="2" fill="#475569" />
+          <rect x="30" y="12" width="36" height="38" rx="10" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
+          <rect x="36" y="18" width="24" height="16" rx="4" fill="#0F172A" />
+          {/* CdS photoresistor serpentine trace */}
+          <path d="M 40 23 L 56 23 L 40 26 L 56 26 L 40 29 L 56 29" fill="none" stroke="#F59E0B" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="40" y1="50" x2="40" y2="63" stroke="#92400E" strokeWidth="2.2" />
+          <line x1="48" y1="50" x2="48" y2="63" stroke="#0284C7" strokeWidth="2.2" />
+          <line x1="56" y1="50" x2="56" y2="63" stroke="#DC2626" strokeWidth="2.2" />
         </>
       )}
-      {(kind === 'switch-pir' ||
-        kind === 'switch-timer' ||
-        kind === 'switch-remote' ||
-        kind === 'switch-smart' ||
-        kind === 'switch-keycard') && (
+      {kind === 'switch-pir' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="9" fill="#1E293B" stroke="#22C55E" strokeWidth="1.6" />
-          <circle cx="44" cy="31" r="15" fill="rgba(34,197,94,0.16)" stroke="#22C55E" strokeWidth="1.6" />
-          <text x="44" y="37" textAnchor="middle" fontSize="15">
-            {kind === 'switch-pir'
-              ? '📡'
-              : kind === 'switch-timer'
-                ? '⏱️'
-                : kind === 'switch-remote'
-                  ? '📶'
-                  : kind === 'switch-smart'
-                    ? '📱'
-                    : '💳'}
-          </text>
+          {/* Real PIR Motion Sensor with faceted white Fresnel dome + TIME/LUX dials */}
+          <rect x="18" y="6" width="60" height="56" rx="8" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="48" cy="30" r="18" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.5" />
+          {/* Faceted Fresnel lens rings & segments */}
+          <circle cx="48" cy="30" r="12" fill="none" stroke="#CBD5E1" strokeWidth="1" />
+          <circle cx="48" cy="30" r="6" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+          <line x1="30" y1="30" x2="66" y2="30" stroke="#CBD5E1" strokeWidth="1" />
+          <line x1="48" y1="12" x2="48" y2="48" stroke="#CBD5E1" strokeWidth="1" />
+          {/* Mini LUX & TIME trim pots */}
+          <circle cx="34" cy="54" r="3.5" fill="#E2E8F0" stroke="#64748B" strokeWidth="1" />
+          <circle cx="62" cy="54" r="3.5" fill="#E2E8F0" stroke="#64748B" strokeWidth="1" />
+          <circle cx="48" cy="54" r="2.2" fill="#22C55E" />
+        </>
+      )}
+      {kind === 'switch-timer' && (
+        <>
+          {/* Real DIN-Rail Digital Time Switch (THC15A / Theben style) with LCD 06:00 + 4 buttons */}
+          <rect x="24" y="4" width="48" height="60" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="30" y="10" width="36" height="20" rx="3" fill="#DCFCE7" stroke="#16A34A" strokeWidth="1.3" />
+          <text x="48" y="24" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="9.5" fontWeight="700" fill="#14532D">06:00</text>
+          {/* Programming micro-buttons */}
+          {[34, 43, 52, 61].map((cx) => (
+            <circle key={cx} cx={cx} cy="39" r="2.8" fill="#CBD5E1" stroke="#475569" strokeWidth="1" />
+          ))}
+          <rect x="35" y="48" width="26" height="9" rx="2.5" fill="#1E293B" />
+          <circle cx="41" cy="52.5" r="2" fill="#22C55E" />
+          <text x="53" y="55" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#F8FAFC">AUTO</text>
         </>
       )}
       {kind === 'switch-touch' && (
         <>
-          <rect x="20" y="6" width="48" height="52" rx="10" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.8" />
-          <circle cx="44" cy="32" r="14" fill="rgba(56,189,248,0.2)" stroke="#38BDF8" strokeWidth="2" />
-          <text x="44" y="37" textAnchor="middle" fontSize="13" fill="#38BDF8" fontWeight="700">⏻</text>
+          {/* Real Tempered Glass Capacitive Touch Wall Switch */}
+          <rect x="20" y="6" width="56" height="56" rx="8" fill="#0F172A" stroke="#334155" strokeWidth="1.6" />
+          <path d="M 22 14 L 54 6 L 74 6 L 22 36 Z" fill="rgba(255,255,255,0.06)" />
+          <circle cx="48" cy="34" r="13" fill="rgba(56,189,248,0.14)" stroke="#38BDF8" strokeWidth="2" />
+          <path d="M 48 27 L 48 33" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" />
+          <path d="M 43.5 30 A 6 6 0 1 0 52.5 30" fill="none" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {kind === 'switch-remote' && (
+        <>
+          {/* Real RF 433MHz Ceiling Receiver Box + Slim Handheld Remote */}
+          <rect x="10" y="16" width="44" height="36" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="16" y="24" width="32" height="10" rx="2" fill="#E2E8F0" />
+          <text x="32" y="31.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="#334155">RF RX</text>
+          <circle cx="20" cy="43" r="2.2" fill="#22C55E" />
+          {/* Handheld Remote */}
+          <rect x="61" y="10" width="24" height="48" rx="5" fill="#1E293B" stroke="#475569" strokeWidth="1.4" />
+          <circle cx="73" cy="21" r="4" fill="#16A34A" />
+          <circle cx="73" cy="33" r="4" fill="#DC2626" />
+          <rect x="67" y="43" width="12" height="6" rx="2" fill="#475569" />
+        </>
+      )}
+      {kind === 'switch-smart' && (
+        <>
+          {/* Real Sonoff / Tuya Inline Smart Wi-Fi Relay Module */}
+          <rect x="14" y="12" width="68" height="44" rx="9" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.5" />
+          {/* Terminal covers on ends */}
+          <rect x="14" y="18" width="9" height="32" rx="2" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+          <rect x="73" y="18" width="9" height="32" rx="2" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+          {/* Wi-Fi arcs + pairing button */}
+          <path d="M 38 30 A 14 14 0 0 1 58 30" fill="none" stroke="#2563EB" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M 42 35 A 8.5 8.5 0 0 1 54 35" fill="none" stroke="#2563EB" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="48" cy="40" r="2.2" fill="#2563EB" />
+          <circle cx="62" cy="44" r="3" fill="#22C55E" />
+        </>
+      )}
+      {kind === 'switch-keycard' && (
+        <>
+          {/* Real Hotel Keycard Power Switch with angled RFID card inserted */}
+          <rect x="20" y="16" width="56" height="46" rx="6" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          {/* Inserted Hotel Keycard */}
+          <rect x="32" y="4" width="32" height="28" rx="3" fill="#2563EB" stroke="#1D4ED8" strokeWidth="1.3" />
+          <rect x="36" y="10" width="10" height="7" rx="1.5" fill="#FACC15" />
+          {/* Card slot lip + glowing indicator */}
+          <rect x="27" y="28" width="42" height="6" rx="2" fill="#1E293B" />
+          <rect x="36" y="45" width="24" height="3" rx="1.5" fill="#22C55E" />
         </>
       )}
 
-      {/* Protection & Junction */}
+      {/* C. PROTECTION & JUNCTION */}
       {kind === 'mcb' && (
         <>
-          <rect x="24" y="5" width="40" height="54" rx="6" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <rect x="30" y="16" width="28" height="9" rx="3" fill="#16A34A" />
-          <rect x="31" y="30" width="26" height="12" rx="3" fill="#0F172A" />
-          <rect x="35" y="33" width="18" height="5" rx="2" fill="#FACC15" />
+          <rect x="28" y="5" width="40" height="58" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="34" y="16" width="28" height="9" rx="2.5" fill="#16A34A" />
+          <rect x="35" y="31" width="26" height="12" rx="3" fill="#0F172A" />
+          <rect x="39" y="34.5" width="18" height="5" rx="2" fill="#FACC15" />
+          <text x="48" y="56" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#475569">C10</text>
         </>
       )}
       {kind === 'elcb' && (
         <>
-          <rect x="18" y="5" width="52" height="54" rx="6" fill="#F8FAFC" stroke="#2563EB" strokeWidth="1.6" />
-          <rect x="24" y="15" width="40" height="10" rx="3" fill="#16A34A" />
-          <rect x="26" y="31" width="36" height="16" rx="4" fill="#2563EB" />
-          <text x="44" y="42" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FFFFFF">30mA T</text>
+          <rect x="20" y="5" width="56" height="58" rx="5" fill="#F8FAFC" stroke="#2563EB" strokeWidth="1.5" />
+          <rect x="26" y="15" width="44" height="10" rx="2.5" fill="#16A34A" />
+          <rect x="28" y="32" width="40" height="16" rx="4" fill="#2563EB" />
+          <text x="48" y="43" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FFFFFF">T · 30mA</text>
         </>
       )}
       {kind === 'junction-box' && (
         <>
-          <rect x="14" y="10" width="60" height="44" rx="9" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.6" />
-          <line x1="22" y1="22" x2="66" y2="22" stroke="#D97706" strokeWidth="2.5" strokeDasharray="4 3" />
-          <line x1="22" y1="42" x2="66" y2="42" stroke="#0284C7" strokeWidth="2.5" strokeDasharray="4 3" />
-          <text x="44" y="35" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0F172A">T-DOS</text>
+          {/* Real IP55 T-Dos Junction Box with 4 conduit entries */}
+          <rect x="43" y="4" width="10" height="8" rx="2" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+          <rect x="43" y="56" width="10" height="8" rx="2" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+          <rect x="10" y="29" width="8" height="10" rx="2" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+          <rect x="78" y="29" width="8" height="10" rx="2" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+          <rect x="18" y="12" width="60" height="44" rx="8" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.6" />
+          <line x1="26" y1="24" x2="70" y2="24" stroke="#D97706" strokeWidth="2.4" strokeDasharray="4 3" />
+          <line x1="26" y1="44" x2="70" y2="44" stroke="#0284C7" strokeWidth="2.4" strokeDasharray="4 3" />
+          <text x="48" y="37" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#0F172A">T-DOS</text>
         </>
       )}
 
-      {/* Loads & Sockets */}
+      {/* D. LOADS & SOCKETS */}
       {kind === 'lamp' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="9" fill="#1E293B" stroke="#475569" strokeWidth="1.6" />
-          <circle cx="44" cy="32" r="17" fill="#FEF08A" stroke="#F59E0B" strokeWidth="2" />
-          <path d="M 38 38 L 41 26 L 44 32 L 47 26 L 50 38" fill="none" stroke="#92400E" strokeWidth="1.8" strokeLinecap="round" />
+          <rect x="20" y="6" width="56" height="56" rx="9" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+          <circle cx="48" cy="34" r="18" fill="#FEF08A" stroke="#F59E0B" strokeWidth="2" />
+          <path d="M 41 40 L 44 27 L 48 34 L 52 27 L 55 40" fill="none" stroke="#92400E" strokeWidth="1.8" strokeLinecap="round" />
         </>
       )}
       {kind === 'lamp-tl' && (
         <>
-          <rect x="8" y="12" width="72" height="40" rx="7" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.6" />
-          <rect x="14" y="24" width="60" height="14" rx="7" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.6" />
+          <rect x="8" y="14" width="80" height="40" rx="7" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.5" />
+          <rect x="14" y="26" width="68" height="15" rx="7.5" fill="#E0F2FE" stroke="#38BDF8" strokeWidth="1.6" />
         </>
       )}
       {kind === 'lamp-emergency' && (
         <>
-          <rect x="12" y="10" width="64" height="44" rx="8" fill="#1E293B" stroke="#22C55E" strokeWidth="1.8" />
-          <rect x="18" y="18" width="52" height="22" rx="4" fill="#16A34A" />
-          <text x="44" y="33" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#FFFFFF">EXIT</text>
+          <rect x="12" y="12" width="72" height="44" rx="8" fill="#1E293B" stroke="#22C55E" strokeWidth="1.8" />
+          <rect x="19" y="20" width="58" height="24" rx="4" fill="#16A34A" />
+          <text x="48" y="36" textAnchor="middle" fontSize="10" fontWeight="700" fill="#FFFFFF">EXIT</text>
         </>
       )}
       {kind === 'bell' && (
         <>
-          <rect x="18" y="6" width="52" height="52" rx="9" fill="#1E293B" stroke="#F59E0B" strokeWidth="1.6" />
-          <circle cx="44" cy="32" r="16" fill="#FEF08A" stroke="#F59E0B" strokeWidth="1.6" />
-          <text x="44" y="38" textAnchor="middle" fontSize="16">🔔</text>
+          {/* Real Rectangular Doorbell Acoustic Chime Box */}
+          <rect x="16" y="10" width="64" height="48" rx="7" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="26" y1="22" x2="70" y2="22" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="26" y1="30" x2="70" y2="30" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="26" y1="38" x2="70" y2="38" stroke="#94A3B8" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="48" cy="49" r="3" fill="#F59E0B" />
         </>
       )}
       {kind === 'exhaust-fan' && (
         <>
-          <rect x="18" y="6" width="52" height="52" rx="9" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.6" />
-          <circle cx="44" cy="32" r="17" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.6" />
-          <rect x="41.5" y="18" width="5" height="28" rx="2" fill="#38BDF8" />
-          <rect x="30" y="29.5" width="28" height="5" rx="2" fill="#38BDF8" />
+          <rect x="20" y="6" width="56" height="56" rx="8" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.5" />
+          <circle cx="48" cy="34" r="18" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.6" />
+          <rect x="45.5" y="19" width="5" height="30" rx="2" fill="#38BDF8" />
+          <rect x="33" y="31.5" width="30" height="5" rx="2" fill="#38BDF8" />
+          <circle cx="48" cy="34" r="4.5" fill="#E2E8F0" />
         </>
       )}
       {kind === 'socket' && (
         <>
-          <rect x="16" y="6" width="56" height="52" rx="8" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-          <circle cx="44" cy="32" r="18" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.6" />
-          <circle cx="37" cy="32" r="3.4" fill="#0F172A" />
-          <circle cx="51" cy="32" r="3.4" fill="#0F172A" />
-          <rect x="42.5" y="15" width="3" height="5" rx="1" fill="#D97706" />
-          <rect x="42.5" y="44" width="3" height="5" rx="1" fill="#D97706" />
+          <rect x="20" y="6" width="56" height="56" rx="8" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="48" cy="34" r="19" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="41" cy="34" r="3.4" fill="#0F172A" />
+          <circle cx="55" cy="34" r="3.4" fill="#0F172A" />
+          <rect x="46.5" y="16" width="3" height="5" rx="1" fill="#D97706" />
+          <rect x="46.5" y="47" width="3" height="5" rx="1" fill="#D97706" />
         </>
       )}
     </svg>

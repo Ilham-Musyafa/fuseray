@@ -276,21 +276,11 @@ export function ExtraHardware25D({
     kind === 'switch-smart' ||
     kind === 'switch-keycard'
   ) {
-    const icon =
-      kind === 'switch-pir'
-        ? '📡'
-        : kind === 'switch-timer'
-          ? '⏱️'
-          : kind === 'switch-remote'
-            ? '📶'
-            : kind === 'switch-smart'
-              ? '📱'
-              : '💳'
     const onText =
       kind === 'switch-pir'
         ? 'MOTION · ON'
         : kind === 'switch-timer'
-          ? 'TIMER · ON'
+          ? '06:00 · ON'
           : kind === 'switch-remote'
             ? 'RF · ON'
             : kind === 'switch-smart'
@@ -300,7 +290,7 @@ export function ExtraHardware25D({
       kind === 'switch-pir'
         ? 'IDLE · OFF'
         : kind === 'switch-timer'
-          ? 'STANDBY'
+          ? '06:00 · OFF'
           : kind === 'switch-remote'
             ? 'RF · OFF'
             : kind === 'switch-smart'
@@ -312,21 +302,59 @@ export function ExtraHardware25D({
           width={width}
           height={height}
           rx={12}
-          fill="url(#supplyBody)"
-          stroke={active ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          fill="url(#switchFrame)"
+          stroke={active ? '#16A34A' : isSelected ? '#FACC15' : '#64748B'}
           strokeWidth={active || isSelected ? 2 : 1.4}
         />
-        <circle
-          cx={width / 2}
-          cy={68}
-          r={20}
-          fill={active ? 'rgba(34,197,94,0.18)' : '#0F172A'}
-          stroke={active ? '#22C55E' : '#64748B'}
-          strokeWidth={1.8}
-        />
-        <text x={width / 2} y={74} textAnchor="middle" fontSize={16}>
-          {icon}
-        </text>
+        {/* Realistic physical hardware face per smart/sensor type */}
+        {kind === 'switch-pir' && (
+          <>
+            <circle cx={width / 2} cy={66} r={22} fill="#FFFFFF" stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.6} />
+            <circle cx={width / 2} cy={66} r={14} fill="none" stroke="#CBD5E1" strokeWidth={1} />
+            <circle cx={width / 2} cy={66} r={7} fill={active ? '#DCFCE7' : '#E2E8F0'} stroke="#94A3B8" strokeWidth={1} />
+            <line x1={width / 2 - 22} y1={66} x2={width / 2 + 22} y2={66} stroke="#CBD5E1" strokeWidth={1} />
+            <line x1={width / 2} y1={44} x2={width / 2} y2={88} stroke="#CBD5E1" strokeWidth={1} />
+          </>
+        )}
+        {kind === 'switch-timer' && (
+          <>
+            <rect x={24} y={44} width={width - 48} height={26} rx={4} fill={active ? '#DCFCE7' : '#E2E8F0'} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.3} />
+            <text x={width / 2} y={61} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={12} fontWeight={700} fill={active ? '#14532D' : '#334155'}>
+              06:00
+            </text>
+            {[42, 58, 74, 90].map((cx) => (
+              <circle key={cx} cx={cx} cy={80} r={3.5} fill="#CBD5E1" stroke="#475569" strokeWidth={1} />
+            ))}
+          </>
+        )}
+        {kind === 'switch-remote' && (
+          <>
+            <rect x={20} y={46} width={58} height={38} rx={5} fill="#FFFFFF" stroke="#64748B" strokeWidth={1.3} />
+            <text x={49} y={68} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700} fill="#334155">
+              RF 433
+            </text>
+            <rect x={86} y={44} width={34} height={44} rx={5} fill="#1E293B" stroke="#475569" strokeWidth={1.2} />
+            <circle cx={103} cy={56} r={4.5} fill="#16A34A" />
+            <circle cx={103} cy={70} r={4.5} fill="#DC2626" />
+          </>
+        )}
+        {kind === 'switch-smart' && (
+          <>
+            <rect x={20} y={46} width={width - 40} height={42} rx={8} fill="#FFFFFF" stroke="#64748B" strokeWidth={1.4} />
+            <path d={`M ${width / 2 - 14} 64 A 16 16 0 0 1 ${width / 2 + 14} 64`} fill="none" stroke={active ? '#2563EB' : '#94A3B8'} strokeWidth={2} strokeLinecap="round" />
+            <path d={`M ${width / 2 - 8} 70 A 9 9 0 0 1 ${width / 2 + 8} 70`} fill="none" stroke={active ? '#2563EB' : '#94A3B8'} strokeWidth={2} strokeLinecap="round" />
+            <circle cx={width / 2} cy={76} r={2.5} fill={active ? '#2563EB' : '#94A3B8'} />
+          </>
+        )}
+        {kind === 'switch-keycard' && (
+          <>
+            {active && (
+              <rect x={width / 2 - 20} y={42} width={40} height={26} rx={3} fill="#2563EB" stroke="#1D4ED8" strokeWidth={1.2} />
+            )}
+            <rect x={28} y={64} width={width - 56} height={8} rx={2.5} fill="#1E293B" />
+            <rect x={42} y={78} width={width - 84} height={4} rx={2} fill={active ? '#22C55E' : '#94A3B8'} />
+          </>
+        )}
         <g
           onClick={(e) => {
             e.stopPropagation()
