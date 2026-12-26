@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ZoomIn, ZoomOut } from 'lucide-react'
 import { LIGHTING_LAYOUTS } from '../../data/lightingExercises'
 import { TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
@@ -187,6 +188,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
+  const [boardZoomed, setBoardZoomed] = useState(false)
 
   const {
     locale,
@@ -341,15 +343,41 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       <div className="board-hud">
         <span className={statusPillClass}>{statusPillText}</span>
         <span className="board-hint">{boardHintText}</span>
-        <span className="board-wire-count">
-          {t.wireCountLabel}: <strong>{wires.length}</strong>
-        </span>
+        <div className="board-hud-right">
+          <button
+            id="btn-board-zoom"
+            type="button"
+            className="board-zoom-btn"
+            aria-pressed={boardZoomed}
+            onClick={() => setBoardZoomed((z) => !z)}
+            title={
+              boardZoomed
+                ? locale === 'en'
+                  ? 'Fit board to screen'
+                  : 'Paskan papan ke layar'
+                : locale === 'en'
+                  ? 'Zoom board 1.6x for easier touch wiring'
+                  : 'Perbesar papan 1.6x agar mudah disentuh'
+            }
+          >
+            {boardZoomed ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
+            <span>{boardZoomed ? 'Fit' : '1.6×'}</span>
+          </button>
+          <span className="board-wire-count">
+            {t.wireCountLabel}: <strong>{wires.length}</strong>
+          </span>
+        </div>
       </div>
 
-      <svg
-        ref={svgRef}
-        viewBox="0 0 920 540"
-        className="wiring-svg"
+      <div
+        className={
+          boardZoomed ? 'board-svg-scroller board-zoomed' : 'board-svg-scroller'
+        }
+      >
+        <svg
+          ref={svgRef}
+          viewBox="0 0 920 540"
+          className="wiring-svg"
         onPointerMove={handlePointerMove}
         onClick={(e) => {
           if (pendingPin) {
@@ -778,7 +806,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </g>
           )}
         </g>
-      </svg>
+        </svg>
+      </div>
     </div>
   )
 }
