@@ -12,6 +12,7 @@ import {
   REGIONAL_STANDARDS,
   type RegionalStandardId,
 } from '../data/regionalStandards'
+import type { SavedProject } from '../utils/projectStorage'
 import type {
   BoardComponentDef,
   ExerciseId,
@@ -156,6 +157,7 @@ interface LabState {
     positionOverrides?: Record<string, WirePoint>,
     customComponents?: BoardComponentDef[],
   ) => void
+  loadSavedProject: (project: SavedProject) => void
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
 }
@@ -808,6 +810,39 @@ export const useLabStore = create<LabState>((set, get) => ({
         'pb-start': true,
         'pb-stop': false,
       },
+    }))
+  },
+
+  loadSavedProject: (project) => {
+    const loadedWires = project.wires.map((w) => ({
+      ...w,
+      id: `wire-${wireCounter++}`,
+    }))
+    set((state) => ({
+      historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+      historyFuture: [],
+      activeExercise: project.exerciseId,
+      activeModule: project.moduleId,
+      wires: loadedWires,
+      positionOverrides: { ...project.positionOverrides },
+      customComponents: project.customComponents.map((c) => ({ ...c })),
+      componentSwaps: { ...project.componentSwaps },
+      wattageOverrides: { ...project.wattageOverrides },
+      wireColorOverrides: {
+        ...DEFAULT_WIRE_COLORS,
+        ...project.wireColorOverrides,
+      },
+      wireRoutingStyle: project.wireRoutingStyle,
+      mcbClosed: project.mcbClosed,
+      torTripped: false,
+      elcbTripped: false,
+      examMode: false,
+      examStartedAt: null,
+      examPassedSeconds: null,
+      pendingPin: null,
+      pendingWaypoints: [],
+      highlightedPins: [],
+      selectedComponentId: null,
     }))
   },
 

@@ -57,4 +57,8 @@ no hands, Schneider / Philips electrical catalog style
 - [ ] `switch-combo.webp` — White Horizontal Switch + Grounded Schuko Socket Combo Plate
 - [ ] `mcb.webp` — 1-Pole DIN-Rail Miniature Circuit Breaker (MCB C10)
 - [ ] `elcb.webp` — 2-Pole DIN-Rail ELCB / RCCB 30mA Residual Current Breaker with Blue Test Button
+- [ ] `pe-bus.webp` — DIN-Rail Green-Yellow Insulated 4-Way Brass PE Grounding Busbar
 - [ ] `junction-box.webp` — Grey IP55 Electrical T-Dos Junction Box with 4 Conduit Entries
+
+### Custom Tool Cursors (`src/assets/cursors/`)
+- [ ] `src/assets/cursors/testpen-cursor.png` (or `.webp`, `32×32` transparent background, flathead metal tip pointing bottom-left) — Custom Neon Testpen Screwdriver cursor auto-discovered by `src/utils/testpenCursor.ts`!

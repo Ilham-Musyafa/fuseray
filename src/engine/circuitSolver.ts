@@ -93,6 +93,14 @@ function buildConductiveGraph(
     } else if (comp.kind === 'junction-box') {
       addEdge(adj, pinKey(comp.id, 'L1'), pinKey(comp.id, 'L2'))
       addEdge(adj, pinKey(comp.id, 'N1'), pinKey(comp.id, 'N2'))
+    } else if (comp.kind === 'pe-bus') {
+      // 4-way Brass PE Earth Busbar: E1 ↔ E2 ↔ E3 ↔ E4 all interconnected
+      addEdge(adj, pinKey(comp.id, 'E1'), pinKey(comp.id, 'E2'))
+      addEdge(adj, pinKey(comp.id, 'E2'), pinKey(comp.id, 'E3'))
+      addEdge(adj, pinKey(comp.id, 'E3'), pinKey(comp.id, 'E4'))
+      addEdge(adj, pinKey(comp.id, 'E1'), pinKey(comp.id, 'E3'))
+      addEdge(adj, pinKey(comp.id, 'E1'), pinKey(comp.id, 'E4'))
+      addEdge(adj, pinKey(comp.id, 'E2'), pinKey(comp.id, 'E4'))
     } else if (comp.kind === 'switch-hotel') {
       const targetPin = switchStates[comp.id] ? 'T2' : 'T1'
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, targetPin))
@@ -239,22 +247,45 @@ export function solveCircuit(
     violations.push({
       code: 'SHORT_CIRCUIT',
       severity: 'error',
-      titleEn: shortToNeutral
-        ? 'Direct Short Circuit (Phase L1 ↔ Neutral N)'
-        : 'Earth Fault Short Circuit (Phase L1 ↔ PE)',
-      titleId: shortToNeutral
-        ? 'Korsleting Langsung (Fase L1 ↔ Netral N)'
-        : 'Korsleting ke Ground (Fase L1 ↔ PE)',
-      detailEn: mcbTripped
-        ? 'MCB C10 tripped immediately to prevent fire! Remove the direct low-resistance path between Phase and Neutral/Earth.'
-        : 'Dangerous short-circuit path detected before closing MCB. Do not energize until the direct Phase-to-Neutral bridge is removed.',
-      detailId: mcbTripped
-        ? 'MCB C10 langsung TRIP untuk mencegah kebakaran! Lepas kabel yang menghubungkan Fase langsung ke Netral/PE tanpa beban.'
-        : 'Jalur korsleting terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Netral terlebih dahulu.',
+      titleEn: shortToEarth
+        ? 'Ground Fault (Phase → PE Earth) — Breaker Tripped!'
+        : 'Direct Short Circuit (Phase L1 ↔ Neutral N)',
+      titleId: shortToEarth
+        ? 'Gangguan Hubung Tanah (Fase → Ground PE) — MCB Trip!'
+        : 'Korsleting Langsung (Fase L1 ↔ Netral N)',
+      detailEn: shortToEarth
+        ? mcbTripped
+          ? 'MCB tripped immediately due to a Phase-to-Earth Ground Fault! Remove the direct connection between live Phase (L) and Protective Earth (PE).'
+          : 'Dangerous Ground Fault path (Phase → PE Earth) detected before closing MCB. Remove the direct Phase-to-PE bridge before energizing.'
+        : mcbTripped
+          ? 'MCB C10 tripped immediately to prevent fire! Remove the direct low-resistance path between Phase and Neutral.'
+          : 'Dangerous short-circuit path detected before closing MCB. Do not energize until the direct Phase-to-Neutral bridge is removed.',
+      detailId: shortToEarth
+        ? mcbTripped
+          ? 'MCB langsung TRIP akibat gangguan hubung tanah (Fase → PE)! Lepas sambungan langsung antara kabel Fase dan Ground (PE).'
+          : 'Jalur gangguan hubung tanah (Fase → PE) terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Ground terlebih dahulu.'
+        : mcbTripped
+          ? 'MCB C10 langsung TRIP untuk mencegah kebakaran! Lepas kabel yang menghubungkan Fase langsung ke Netral tanpa beban.'
+          : 'Jalur korsleting terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Netral terlebih dahulu.',
       affectedPins: [
         pinKey('pln', 'L'),
-        pinKey('pln', shortToNeutral ? 'N' : 'PE'),
+        pinKey('pln', shortToEarth ? 'PE' : 'N'),
       ],
+    })
+  }
+
+  // 1b. Downstream Neutral–Earth Bridge (N ↔ PE) warning
+  if (!shortCircuit && neutralNodes.has(pinKey('pln', 'PE'))) {
+    violations.push({
+      code: 'NEUTRAL_EARTH_BRIDGE',
+      severity: 'warning',
+      titleEn: 'Neutral–Earth Bridge Detected (N ↔ PE)',
+      titleId: 'Terdeteksi Sambungan Netral–Ground (N ↔ PE)',
+      detailEn:
+        'Neutral (N) and Protective Earth (PE) must stay isolated downstream to prevent ELCB/RCCB nuisance tripping and dangerous chassis voltage rise on metal enclosures.',
+      detailId:
+        'Netral (N) dan Ground (PE) wajib tetap terpisah pada instalasi hilir untuk mencegah ELCB/RCCB sering trip dan kenaikan tegangan sentuh pada bodi logam peralatan.',
+      affectedPins: [pinKey('pln', 'N'), pinKey('pln', 'PE')],
     })
   }
 
@@ -498,6 +529,21 @@ export function solveCircuit(
                 'Connect PLN PE to Motor PE with a Green-Yellow conductor to prevent chassis shock hazard.',
               detailId:
                 'Sambungkan PLN PE ke terminal PE Motor dengan kabel Hijau-Kuning untuk mencegah bahaya tegangan sentuh.',
+              affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
+            })
+          }
+        }
+      } else if (comp.kind === 'mcb') {
+        if (comp.pins.some((p) => p.id === 'PE')) {
+          const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
+          if (!hasPe) {
+            violations.push({
+              code: 'MISSING_EARTH_PE',
+              severity: 'warning',
+              titleEn: `${comp.tag} Panel Enclosure Missing PE Ground`,
+              titleId: `Panel ${comp.tag} Belum Terhubung Ground (PE)`,
+              detailEn: `Connect PLN PE to ${comp.tag} PE (directly or via a PE Earth Busbar) using a Green-Yellow conductor to bond the distribution panel enclosure to Earth.`,
+              detailId: `Sambungkan PLN PE ke terminal PE ${comp.tag} (langsung atau lewat Terminal Busbar PE) dengan kabel Hijau-Kuning untuk pembumian boks panel MCB.`,
               affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
             })
           }

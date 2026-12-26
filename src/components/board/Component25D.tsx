@@ -38,12 +38,12 @@ interface Component25DProps {
 }
 
 const PIN_RING_COLOR: Record<string, string> = {
-  phase: '#D97706',
-  switched: '#F59E0B',
-  common: '#D97706',
+  phase: '#DC2626',
+  switched: '#EA580C',
+  common: '#DC2626',
   traveler: '#EA580C',
   neutral: '#0284C7',
-  earth: '#65A30D',
+  earth: '#16A34A',
 }
 
 export function Component25D({
@@ -82,9 +82,10 @@ export function Component25D({
 }: Component25DProps) {
   const { id, kind, tag, x, y, width, height, pins } = component
   const label = locale === 'en' ? component.labelEn : component.labelId
-  const depthX = 7
-  const depthY = 8
+  const depthX = kind === 'mcb' ? 6 : 7
+  const depthY = kind === 'mcb' ? 7 : 8
   const isLight = theme === 'light'
+  const isPeBus = kind === 'pe-bus'
 
   return (
     <g
@@ -92,34 +93,63 @@ export function Component25D({
       className="board-comp"
       data-component-id={id}
     >
-      {/* Ground shadow on panel backplate */}
-      <rect
-        x={depthX + 3}
-        y={depthY + 4}
-        width={width}
-        height={height}
-        rx={12}
-        fill="rgba(0, 0, 0, 0.45)"
-        filter="url(#compShadow)"
-      />
-
-      {/* 2.5D Extruded right & bottom enclosure side */}
-      <path
-        d={`
-          M ${width - 10} 2
-          L ${width + depthX} ${depthY + 6}
-          L ${width + depthX} ${height + depthY - 10}
-          Q ${width + depthX} ${height + depthY} ${width + depthX - 10} ${height + depthY}
-          L ${depthX + 8} ${height + depthY}
-          L 2 ${height - 6}
-          Z
-        `}
-        fill={kind === 'supply' ? '#141923' : '#94A3B8'}
-        opacity={kind === 'supply' ? 0.95 : 0.45}
-      />
+      {/* Ground shadow & 2.5D extrusion on panel backplate */}
+      {kind === 'lamp' ? (
+        <>
+          <circle
+            cx={width / 2 + 5}
+            cy={48 + 6}
+            r={42}
+            fill="rgba(0, 0, 0, 0.36)"
+            filter="url(#compShadow)"
+          />
+          <rect
+            x={16 + 4}
+            y={height - 26 + 4}
+            width={width - 32}
+            height={23}
+            rx={6}
+            fill="rgba(0, 0, 0, 0.32)"
+            filter="url(#compShadow)"
+          />
+          {/* Subtle 2.5D circular porcelain canopy side rim */}
+          <circle cx={width / 2 + 2.5} cy={48 + 3.5} r={42} fill="#94A3B8" opacity={0.55} />
+        </>
+      ) : (
+        <>
+          <rect
+            x={depthX + 3}
+            y={depthY + 4}
+            width={width}
+            height={height}
+            rx={kind === 'mcb' ? 7 : 10}
+            fill="rgba(0, 0, 0, 0.45)"
+            filter="url(#compShadow)"
+          />
+          {/* 2.5D Extruded right & bottom enclosure side */}
+          <path
+            d={`
+              M ${width - 8} 2
+              L ${width + depthX} ${depthY + 5}
+              L ${width + depthX} ${height + depthY - 8}
+              Q ${width + depthX} ${height + depthY} ${width + depthX - 8} ${height + depthY}
+              L ${depthX + 7} ${height + depthY}
+              L 2 ${height - 5}
+              Z
+            `}
+            fill={kind === 'supply' ? '#141923' : isPeBus ? '#14532D' : '#94A3B8'}
+            opacity={kind === 'supply' ? 0.95 : isPeBus ? 0.72 : 0.48}
+          />
+        </>
+      )}
 
       {/* Metallic DIN-rail mounting locking clips for rail hardware */}
-      {(kind === 'supply' || kind === 'mcb' || kind === 'tor' || kind === 'contactor') && (
+      {(kind === 'supply' ||
+        kind === 'mcb' ||
+        kind === 'elcb' ||
+        kind === 'tor' ||
+        kind === 'contactor' ||
+        isPeBus) && (
         <>
           <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
           <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
@@ -143,91 +173,266 @@ export function Component25D({
       >
         {kind === 'supply' && (
           <>
+            {/* Industrial anthracite/slate PHB kWh feeder enclosure */}
             <rect
               width={width}
               height={height}
-              rx={10}
+              rx={9}
               fill="url(#supplyBody)"
-              stroke={isSelected ? '#FACC15' : '#3B475C'}
-              strokeWidth={isSelected ? 2.2 : 1.3}
+              stroke={isSelected ? '#FACC15' : '#475569'}
+              strokeWidth={isSelected ? 2.4 : 1.4}
             />
-            <rect x={10} y={10} width={width - 20} height={30} rx={6} fill="#0F141D" stroke="#2D3748" />
+            {/* Brushed metallic front bezel inset */}
+            <rect
+              x={3}
+              y={3}
+              width={width - 6}
+              height={height - 6}
+              rx={7}
+              fill="none"
+              stroke="#64748B"
+              strokeOpacity={0.45}
+              strokeWidth={1}
+            />
+            {/* Corner enclosure hex screws */}
+            <circle cx={10} cy={10} r={2.2} fill="#94A3B8" stroke="#0F172A" strokeWidth={0.7} />
+            <circle cx={width - 10} cy={10} r={2.2} fill="#94A3B8" stroke="#0F172A" strokeWidth={0.7} />
+            {/* Top PHB feeder micro-header + live emerald LED */}
+            <text
+              x={20}
+              y={13.5}
+              fill="#94A3B8"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7}
+              fontWeight={700}
+              letterSpacing={0.6}
+            >
+              PHB · kWh FEEDER
+            </text>
+            <circle cx={width - 21} cy={11} r={2.8} fill="#22C55E" stroke="#86EFAC" strokeWidth={0.7} />
+
+            {/* Metallic LCD bezel + backlit amber/emerald digital kWh readout */}
+            <rect
+              x={11}
+              y={19}
+              width={width - 22}
+              height={46}
+              rx={5}
+              fill="#0A1916"
+              stroke="#475569"
+              strokeWidth={1.3}
+            />
+            <rect
+              x={13.5}
+              y={21.5}
+              width={width - 27}
+              height={41}
+              rx={3.5}
+              fill="#0E2620"
+              stroke="#10B981"
+              strokeOpacity={0.45}
+              strokeWidth={0.8}
+            />
             <text
               x={width / 2}
-              y={29}
+              y={39}
               textAnchor="middle"
               fill="#FACC15"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={12}
+              fontSize={13}
               fontWeight={700}
             >
               {standardSpec.supplyTag}
             </text>
             <text
               x={width / 2}
-              y={58}
+              y={53}
               textAnchor="middle"
-              fill="#94A3B8"
-              fontSize={10.5}
+              fill="#6EE7B7"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
               fontWeight={600}
             >
               {standardSpec.supplySubtitle}
             </text>
-            {/* Color indicator bars matching selected country standard */}
-            <rect x={24} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.L1} />
-            <rect x={66} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.N} />
-            <rect x={108} y={76} width={24} height={6} rx={3} fill={standardSpec.wireColors.PE} />
+            {/* Tiny LCD kWh meter bar */}
+            <rect x={20} y={57.5} width={width - 40} height={2} rx={1} fill="#064E3B" />
+            <rect x={20} y={57.5} width={(width - 40) * 0.62} height={2} rx={1} fill="#34D399" />
+
+            {/* Crisp L1 (Red), N (Blue), PE (Green-Yellow striped) indicator badges */}
+            {/* L1 Red badge */}
+            <rect x={16} y={73} width={40} height={18} rx={3.5} fill="#0F172A" stroke="#DC2626" strokeWidth={1.1} />
+            <rect x={18} y={75} width={36} height={5} rx={1.5} fill="#DC2626" />
+            <text
+              x={36}
+              y={88.5}
+              textAnchor="middle"
+              fill="#FCA5A5"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.5}
+              fontWeight={700}
+            >
+              L1
+            </text>
+
+            {/* N Blue badge */}
+            <rect x={62} y={73} width={40} height={18} rx={3.5} fill="#0F172A" stroke="#0284C7" strokeWidth={1.1} />
+            <rect x={64} y={75} width={36} height={5} rx={1.5} fill="#0284C7" />
+            <text
+              x={82}
+              y={88.5}
+              textAnchor="middle"
+              fill="#7DD3FC"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.5}
+              fontWeight={700}
+            >
+              N
+            </text>
+
+            {/* PE Green-Yellow striped badge */}
+            <rect x={108} y={73} width={40} height={18} rx={3.5} fill="#0F172A" stroke="#16A34A" strokeWidth={1.1} />
+            <rect x={110} y={75} width={36} height={5} rx={1.5} fill="#16A34A" />
+            <rect x={115} y={75} width={6} height={5} fill="#FACC15" />
+            <rect x={127} y={75} width={6} height={5} fill="#FACC15" />
+            <rect x={139} y={75} width={5} height={5} fill="#FACC15" />
+            <text
+              x={128}
+              y={88.5}
+              textAnchor="middle"
+              fill="#86EFAC"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.5}
+              fontWeight={700}
+            >
+              ⏚ PE
+            </text>
+
+            {/* Recessed brass terminal busbar bay with molded barrier ribs */}
+            <rect
+              x={10}
+              y={100}
+              width={width - 20}
+              height={37}
+              rx={5}
+              fill="#0B111C"
+              stroke="#334155"
+              strokeWidth={1}
+            />
+            {/* Brass busbar strips behind terminals */}
+            <rect x={24} y={121} width={24} height={12} rx={2} fill="#B45309" opacity={0.75} />
+            <rect x={70} y={121} width={24} height={12} rx={2} fill="#B45309" opacity={0.75} />
+            <rect x={116} y={121} width={24} height={12} rx={2} fill="#B45309" opacity={0.75} />
+            {/* Molded insulating barrier fins between L1 / N / PE */}
+            <rect x={57} y={102} width={3} height={33} rx={1} fill="#334155" />
+            <rect x={103} y={102} width={3} height={33} rx={1} fill="#334155" />
           </>
         )}
 
         {kind === 'mcb' && (
           <>
+            {/* Slim 18mm DIN-rail 1-Pole stepped polycarbonate housing (Schneider Acti9 / ABB / Broco style) */}
             <rect
               width={width}
               height={height}
-              rx={9}
+              rx={6}
               fill="url(#breakerBody)"
               stroke={isSelected ? '#FACC15' : '#64748B'}
               strokeWidth={isSelected ? 2.4 : 1.3}
             />
-            {/* Top label plate */}
+
+            {/* Top recessed tunnel-terminal cavity around IN (1) */}
+            <rect
+              x={17}
+              y={4}
+              width={50}
+              height={26}
+              rx={4}
+              fill="#1E293B"
+              stroke="#475569"
+              strokeWidth={1}
+            />
+            <rect x={23} y={8} width={38} height={18} rx={2.5} fill="#0F172A" />
+            <rect x={30} y={11} width={24} height={12} rx={2} fill="#B45309" opacity={0.55} />
+
+            {/* Bottom recessed tunnel-terminal cavity around OUT (2) */}
+            <rect
+              x={17}
+              y={132}
+              width={44}
+              height={29}
+              rx={4}
+              fill="#1E293B"
+              stroke="#475569"
+              strokeWidth={1}
+            />
+            <rect x={22} y={136} width={34} height={20} rx={2.5} fill="#0F172A" />
+            <rect x={29} y={140} width={20} height={12} rx={2} fill="#B45309" opacity={0.55} />
+
+            {/* Raised stepped front escutcheon module */}
+            <rect
+              x={3}
+              y={32}
+              width={width - 6}
+              height={98}
+              rx={4}
+              fill="#F8FAFC"
+              stroke="#CBD5E1"
+              strokeWidth={1.1}
+            />
+            {/* Top stepped shadow seam & brand accent line */}
+            <line x1={4} y1={33} x2={width - 4} y2={33} stroke="#FFFFFF" strokeWidth={1.4} />
+            <rect x={8} y={36} width={16} height={2.5} rx={1} fill="#16A34A" />
+            <text
+              x={width - 8}
+              y={41}
+              textAnchor="end"
+              fill="#64748B"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={6.5}
+              fontWeight={700}
+            >
+              IEC 60898
+            </text>
+
+            {/* Bold breaker tag / curve rating */}
             <text
               x={width / 2}
-              y={44}
+              y={54}
               textAnchor="middle"
               fill="#0F172A"
               fontFamily="Google Sans, system-ui, sans-serif"
-              fontSize={12}
-              fontWeight={700}
+              fontSize={11}
+              fontWeight={800}
             >
               {tag}
             </text>
 
-            {/* Mechanical status flag window */}
+            {/* Authentic mechanical red/green contact status window (I-ON red / O-OFF green / TRIP!) */}
             <rect
-              x={26}
-              y={52}
-              width={56}
-              height={15}
-              rx={3}
-              fill={mcbTripped ? '#DC2626' : mcbClosed ? '#EF4444' : '#22C55E'}
+              x={14}
+              y={59}
+              width={width - 28}
+              height={13}
+              rx={2.5}
+              fill={mcbTripped ? '#DC2626' : mcbClosed ? '#DC2626' : '#16A34A'}
               stroke="#334155"
               strokeWidth={1}
               className={mcbTripped ? 'trip-flash' : undefined}
             />
             <text
-              x={54}
-              y={63}
+              x={width / 2}
+              y={68.5}
               textAnchor="middle"
               fill="#FFFFFF"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
+              fontSize={8}
               fontWeight={700}
             >
-              {mcbTripped ? '⚡ TRIP!' : mcbClosed ? 'I · ON' : 'O · OFF'}
+              {mcbTripped ? 'TRIP!' : mcbClosed ? 'I-ON' : 'O-OFF'}
             </text>
 
-            {/* Interactive 3D Breaker Toggle Lever */}
+            {/* Interactive sculpted 3D black/anthracite curved toggle dolly lever */}
             <g
               onClick={(e) => {
                 e.stopPropagation()
@@ -235,61 +440,168 @@ export function Component25D({
               }}
               style={{ cursor: 'pointer' }}
             >
+              {/* Recessed toggle bezel & vertical guide track */}
               <rect
-                x={24}
-                y={72}
-                width={60}
-                height={42}
-                rx={6}
+                x={16}
+                y={76}
+                width={width - 32}
+                height={37}
+                rx={5}
                 fill={mcbTripped ? '#FEE2E2' : '#CBD5E1'}
                 stroke={mcbTripped ? '#DC2626' : '#64748B'}
-                strokeWidth={mcbTripped ? 1.5 : 1}
+                strokeWidth={mcbTripped ? 1.4 : 1}
               />
-              {/* 3D lever handle shifts UP (ON), MID (TRIP), or DOWN (OFF) */}
               <rect
-                x={31}
-                y={mcbTripped ? 84 : mcbClosed ? 76 : 92}
-                width={46}
-                height={18}
-                rx={4}
-                fill={mcbTripped ? '#991B1B' : mcbClosed ? '#1E293B' : '#334155'}
+                x={24}
+                y={80}
+                width={width - 48}
+                height={29}
+                rx={3}
+                fill="#475569"
+              />
+              {/* Lever drop shadow */}
+              <rect
+                x={20}
+                y={mcbTripped ? 88 : mcbClosed ? 80 : 96}
+                width={width - 40}
+                height={16}
+                rx={3.5}
+                fill="rgba(15, 23, 42, 0.4)"
+              />
+              {/* Curved 3D anthracite dolly body */}
+              <rect
+                x={20}
+                y={mcbTripped ? 86 : mcbClosed ? 78 : 94}
+                width={width - 40}
+                height={16}
+                rx={3.5}
+                fill={mcbTripped ? '#7F1D1D' : mcbClosed ? '#1E293B' : '#334155'}
                 stroke="#0F172A"
-                strokeWidth={1.2}
+                strokeWidth={1.1}
               />
+              {/* Orange/yellow top highlight strip */}
               <rect
-                x={35}
-                y={mcbTripped ? 87 : mcbClosed ? 79 : 95}
-                width={38}
-                height={4}
-                rx={2}
-                fill={mcbTripped ? '#FCA5A5' : mcbClosed ? '#FACC15' : '#94A3B8'}
+                x={23}
+                y={mcbTripped ? 88 : mcbClosed ? 80 : 96}
+                width={width - 46}
+                height={3.2}
+                rx={1.5}
+                fill={mcbTripped ? '#FCA5A5' : mcbClosed ? '#F59E0B' : '#94A3B8'}
               />
+              {/* Horizontal grip ribs across toggle lever */}
+              {[0, 3, 6].map((dy) => (
+                <line
+                  key={dy}
+                  x1={25}
+                  y1={(mcbTripped ? 93.5 : mcbClosed ? 85.5 : 101.5) + dy}
+                  x2={width - 25}
+                  y2={(mcbTripped ? 93.5 : mcbClosed ? 85.5 : 101.5) + dy}
+                  stroke={mcbTripped ? '#FCA5A5' : '#64748B'}
+                  strokeOpacity={0.55}
+                  strokeWidth={1}
+                  strokeLinecap="round"
+                />
+              ))}
             </g>
+
+            {/* Bottom IEC breaking capacity & voltage ratings */}
+            <rect x={11} y={117} width={24} height={9.5} rx={1.5} fill="none" stroke="#64748B" strokeWidth={0.8} />
             <text
-              x={width / 2}
-              y={126}
+              x={23}
+              y={124}
+              textAnchor="middle"
+              fill="#334155"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={6.5}
+              fontWeight={700}
+            >
+              6000A
+            </text>
+            <text
+              x={56}
+              y={124}
               textAnchor="middle"
               fill="#475569"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
-              fontWeight={600}
+              fontSize={7}
+              fontWeight={700}
             >
-              C10 · {standardSpec.voltage}V~
+              · {standardSpec.voltage}V~
             </text>
+
+            {/* Metallic brass DIN-rail Earth Ground Lug (PE) at bottom-right (x=74, y=150) */}
+            <g>
+              <rect
+                x={63}
+                y={138}
+                width={19}
+                height={24}
+                rx={3.5}
+                fill="#CA8A04"
+                stroke="#78350F"
+                strokeWidth={1}
+              />
+              <rect
+                x={65}
+                y={140}
+                width={15}
+                height={6}
+                rx={1.5}
+                fill="#FEF08A"
+                opacity={0.55}
+              />
+              <text
+                x={72.5}
+                y={135.5}
+                textAnchor="middle"
+                fill="#16A34A"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={8.5}
+                fontWeight={800}
+              >
+                ⏚
+              </text>
+            </g>
           </>
         )}
 
         {kind === 'switch-single' && (
           <>
+            {/* Crisp square 86x86mm architectural wall-plate (Schneider / Broco style) */}
             <rect
               width={width}
               height={height}
-              rx={12}
+              rx={10}
               fill="url(#switchFrame)"
-              stroke={isSelected ? '#FACC15' : '#64748B'}
+              stroke={isSelected ? '#FACC15' : '#94A3B8'}
               strokeWidth={isSelected ? 2.4 : 1.3}
             />
-            {/* Interactive 2.5D Rocker */}
+            {/* Subtle outer bevel highlight */}
+            <rect
+              x={2}
+              y={2}
+              width={width - 4}
+              height={height - 4}
+              rx={8.5}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity={0.85}
+              strokeWidth={1.1}
+            />
+
+            {/* Fine inner surround groove */}
+            <rect
+              x={15}
+              y={42}
+              width={width - 30}
+              height={height - 50}
+              rx={5}
+              fill="#CBD5E1"
+              stroke="#94A3B8"
+              strokeWidth={1}
+            />
+
+            {/* Interactive full-height tactile beveled rocker paddle */}
             <g
               onClick={(e) => {
                 e.stopPropagation()
@@ -297,48 +609,121 @@ export function Component25D({
               }}
               style={{ cursor: 'pointer' }}
             >
+              {/* Rocker body */}
               <rect
-                x={26}
-                y={46}
-                width={68}
-                height={64}
-                rx={7}
-                fill={switchStates[id] ? '#F8FAFC' : '#CBD5E1'}
-                stroke="#64748B"
-                strokeWidth={1.4}
+                x={19}
+                y={45}
+                width={width - 38}
+                height={height - 56}
+                rx={4}
+                fill={switchStates[id] ? '#FFFFFF' : '#E2E8F0'}
+                stroke={switchStates[id] ? '#64748B' : '#94A3B8'}
+                strokeWidth={1.1}
               />
-              <rect
-                x={28}
-                y={switchStates[id] ? 48 : 88}
-                width={64}
-                height={20}
-                rx={5}
-                fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
-                opacity={0.75}
-              />
-              {/* Live internal contact schematic (opens / closes with rocker) */}
-              <circle cx={42} cy={78} r={3} fill="#D97706" />
-              <circle cx={78} cy={78} r={3} fill="#D97706" />
-              <line
-                x1={45}
-                y1={78}
-                x2={75}
-                y2={switchStates[id] ? 78 : 66}
-                stroke={switchStates[id] ? '#16A34A' : '#64748B'}
-                strokeWidth={2.4}
-                strokeLinecap="round"
-              />
+              {/* Tilted shadow / specular band showing ON vs OFF angle */}
+              {switchStates[id] ? (
+                <>
+                  {/* Top pressed-in recessed shadow */}
+                  <rect
+                    x={20}
+                    y={46}
+                    width={width - 40}
+                    height={11}
+                    rx={3}
+                    fill="#E2E8F0"
+                    opacity={0.75}
+                  />
+                  {/* Bottom protruding raised 3D lip */}
+                  <rect
+                    x={20}
+                    y={height - 17}
+                    width={width - 40}
+                    height={5}
+                    rx={2}
+                    fill="#94A3B8"
+                    opacity={0.65}
+                  />
+                </>
+              ) : (
+                <>
+                  {/* Top raised bright highlight */}
+                  <rect
+                    x={20}
+                    y={46}
+                    width={width - 40}
+                    height={6}
+                    rx={2}
+                    fill="#FFFFFF"
+                    opacity={0.9}
+                  />
+                  {/* Bottom pressed-in shadow */}
+                  <rect
+                    x={20}
+                    y={height - 23}
+                    width={width - 40}
+                    height={11}
+                    rx={3}
+                    fill="#94A3B8"
+                    opacity={0.45}
+                  />
+                </>
+              )}
+
+              {/* Subtle architectural tag engraving */}
               <text
-                x={60}
-                y={124}
+                x={width / 2}
+                y={58}
                 textAnchor="middle"
-                fill="#334155"
+                fill="#475569"
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={10}
+                fontSize={8}
                 fontWeight={700}
               >
                 {tag} · {switchStates[id] ? 'ON' : 'OFF'}
               </text>
+
+              {/* Clean subtle micro-schematic (●—●) etched on rocker */}
+              <circle
+                cx={width / 2 - 14}
+                cy={74}
+                r={2.4}
+                fill={switchStates[id] ? '#DC2626' : '#64748B'}
+              />
+              <circle
+                cx={width / 2 + 14}
+                cy={74}
+                r={2.4}
+                fill={switchStates[id] ? '#16A34A' : '#64748B'}
+              />
+              <line
+                x1={width / 2 - 11.5}
+                y1={74}
+                x2={width / 2 + 11.5}
+                y2={switchStates[id] ? 74 : 65}
+                stroke={switchStates[id] ? '#16A34A' : '#64748B'}
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+
+              {/* Subtle bottom glowing indicator LED strip */}
+              <rect
+                x={width / 2 - 14}
+                y={height - 24}
+                width={28}
+                height={3.5}
+                rx={1.75}
+                fill={switchStates[id] ? '#22C55E' : '#94A3B8'}
+              />
+              {switchStates[id] && (
+                <rect
+                  x={width / 2 - 11}
+                  y={height - 23.3}
+                  width={22}
+                  height={1.6}
+                  rx={0.8}
+                  fill="#BBF7D0"
+                />
+              )}
             </g>
           </>
         )}
@@ -563,122 +948,254 @@ export function Component25D({
 
         {kind === 'lamp' && (
           <>
-            <rect
-              width={width}
-              height={height}
-              rx={12}
-              fill="url(#fixtureBody)"
-              stroke={isSelected ? '#FACC15' : '#3B475C'}
-              strokeWidth={isSelected ? 2.2 : 1.3}
-            />
-            {/* Warm radial glow when energized */}
+            {/* Warm radial halo when energized */}
             {isEnergized && (
               <circle
                 cx={width / 2}
-                cy={58}
-                r={52}
+                cy={50}
+                r={54}
                 fill="url(#lampGlow)"
                 pointerEvents="none"
               />
             )}
-            {/* Ceiling socket base ring */}
-            <circle cx={width / 2} cy={58} r={34} fill="#1E293B" stroke="#475569" strokeWidth={2} />
-            {/* Semi-3D Glass Bulb */}
+
+            {/* Molded cable neck bridging circular batten canopy to bottom terminal strip */}
+            <rect
+              x={width / 2 - 18}
+              y={84}
+              width={36}
+              height={14}
+              rx={3}
+              fill="#E2E8F0"
+              stroke="#94A3B8"
+              strokeWidth={1}
+            />
+
+            {/* Compact molded porcelain/polycarbonate bottom terminal block (L / N) */}
+            <rect
+              x={14}
+              y={height - 26}
+              width={width - 28}
+              height={23}
+              rx={5}
+              fill="#F1F5F9"
+              stroke={isSelected ? '#FACC15' : '#94A3B8'}
+              strokeWidth={isSelected ? 2 : 1.2}
+            />
+            <rect x={width / 2 - 1.5} y={height - 24} width={3} height={19} rx={1} fill="#CBD5E1" />
+
+            {/* Sleek circular ivory/white porcelain ceiling mounting canopy */}
             <circle
               cx={width / 2}
-              cy={58}
-              r={26}
-              fill={isEnergized ? 'url(#bulbOn)' : 'url(#bulbOff)'}
-              stroke={isEnergized ? '#FDE047' : '#64748B'}
-              strokeWidth={1.5}
+              cy={48}
+              r={42}
+              fill="#F8FAFC"
+              stroke={isSelected ? '#FACC15' : '#94A3B8'}
+              strokeWidth={isSelected ? 2.4 : 1.4}
             />
-            {/* Tungsten filament */}
-            <path
-              d={`M ${width / 2 - 8} 66 L ${width / 2 - 4} 50 L ${width / 2} 57 L ${width / 2 + 4} 50 L ${width / 2 + 8} 66`}
-              fill="none"
-              stroke={isEnergized ? '#FFFFFF' : '#94A3B8'}
-              strokeWidth={1.8}
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* Porcelain canopy stepped inner bevel ring */}
+            <circle
+              cx={width / 2}
+              cy={48}
+              r={36}
+              fill="#F1F5F9"
+              stroke="#CBD5E1"
+              strokeWidth={1.1}
             />
-            {/* Glass specular highlight */}
-            <path
-              d={`M ${width / 2 - 15} 48 A 18 18 0 0 1 ${width / 2 - 2} 36`}
-              fill="none"
-              stroke="rgba(255,255,255,0.55)"
-              strokeWidth={3}
-              strokeLinecap="round"
-            />
+            {/* Twin countersunk brass mounting screws on canopy flange */}
+            <circle cx={width / 2 - 36} cy={48} r={2.2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.6} />
+            <circle cx={width / 2 + 36} cy={48} r={2.2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.6} />
+
+            {/* Subtle top porcelain tag print */}
             <text
               x={width / 2}
-              y={99}
+              y={19}
               textAnchor="middle"
-              fill="#CBD5E1"
+              fill="#475569"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={9}
+              fontSize={7.5}
               fontWeight={700}
             >
               {tag} · {standardSpec.voltage}V
             </text>
+
+            {/* Metallic E27 threaded socket collar */}
+            <circle
+              cx={width / 2}
+              cy={50}
+              r={26.5}
+              fill="#94A3B8"
+              stroke="#64748B"
+              strokeWidth={1.4}
+            />
+            <circle
+              cx={width / 2}
+              cy={50}
+              r={23.5}
+              fill="#CBD5E1"
+              stroke="#64748B"
+              strokeWidth={0.9}
+              strokeDasharray="3 2"
+            />
+            <circle
+              cx={width / 2}
+              cy={50}
+              r={21.5}
+              fill="#E2E8F0"
+              stroke="#94A3B8"
+              strokeWidth={0.8}
+            />
+
+            {/* Realistic translucent pear-shaped / frosted A60 LED bulb dome */}
+            <path
+              d={`
+                M ${width / 2 - 14} 65
+                C ${width / 2 - 23} 59, ${width / 2 - 23} 32, ${width / 2} 28
+                C ${width / 2 + 23} 32, ${width / 2 + 23} 59, ${width / 2 + 14} 65
+                Q ${width / 2} 72 ${width / 2 - 14} 65
+                Z
+              `}
+              fill={isEnergized ? 'url(#bulbOn)' : '#F1F5F9'}
+              stroke={isEnergized ? '#F59E0B' : '#94A3B8'}
+              strokeWidth={1.4}
+            />
+            {/* Inner frosted diffuser depth & warm core when energized */}
+            <circle
+              cx={width / 2}
+              cy={49}
+              r={isEnergized ? 15 : 14}
+              fill={isEnergized ? '#FEF9C3' : '#E2E8F0'}
+              opacity={isEnergized ? 0.72 : 0.65}
+            />
+            {isEnergized ? (
+              <circle cx={width / 2} cy={49} r={7.5} fill="#FFFFFF" opacity={0.92} />
+            ) : (
+              <circle
+                cx={width / 2}
+                cy={49}
+                r={7}
+                fill="none"
+                stroke="#CBD5E1"
+                strokeWidth={1.2}
+                strokeDasharray="2.5 2"
+              />
+            )}
+            {/* Smooth specular highlight crescent on A60 polycarbonate diffuser */}
+            <path
+              d={`M ${width / 2 - 12} 43 A 14 14 0 0 1 ${width / 2 - 1} 33`}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity={isEnergized ? 0.85 : 0.9}
+              strokeWidth={2.8}
+              strokeLinecap="round"
+            />
           </>
         )}
 
         {kind === 'socket' && (
           <>
+            {/* Square 86x86mm architectural wall outlet matching single-pole switch */}
             <rect
               width={width}
               height={height}
-              rx={12}
+              rx={10}
               fill="url(#switchFrame)"
-              stroke={isSelected ? '#FACC15' : '#64748B'}
+              stroke={isSelected ? '#FACC15' : '#94A3B8'}
               strokeWidth={isSelected ? 2.4 : 1.3}
             />
+            {/* Crisp outer bevel highlight */}
+            <rect
+              x={2}
+              y={2}
+              width={width - 4}
+              height={height - 4}
+              rx={8.5}
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity={0.85}
+              strokeWidth={1.1}
+            />
+            {/* Inner architectural faceplate surround groove */}
+            <rect
+              x={9}
+              y={41}
+              width={width - 18}
+              height={height - 49}
+              rx={6}
+              fill="#F8FAFC"
+              stroke="#CBD5E1"
+              strokeWidth={1}
+            />
+
             {standardSpec.socketType === 'type-f' && (
               <>
-                {/* IEC / PUIL Type-F Schuko recessed circular well */}
-                <circle cx={width / 2} cy={82} r={34} fill="#CBD5E1" stroke="#64748B" strokeWidth={2} />
-                <circle cx={width / 2} cy={82} r={28} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
-                <rect x={width / 2 - 4} y={50} width={8} height={9} rx={1.5} fill="#CA8A04" />
-                <rect x={width / 2 - 4} y={105} width={8} height={9} rx={1.5} fill="#CA8A04" />
-                <circle cx={width / 2 - 13} cy={82} r={5.5} fill="#0F172A" />
-                <circle cx={width / 2 + 13} cy={82} r={5.5} fill="#0F172A" />
+                {/* IEC / PUIL Type-F Schuko deep recessed circular well */}
+                <circle cx={width / 2} cy={73} r={26.5} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.6} />
+                <circle cx={width / 2} cy={73} r={23} fill="#DCE4EE" stroke="#94A3B8" strokeWidth={0.9} />
+                <circle cx={width / 2} cy={73} r={20} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.8} />
+                {/* Inner well depth shadow arc */}
+                <path
+                  d={`M ${width / 2 - 17} 63 A 20 20 0 0 1 ${width / 2 + 15} 59`}
+                  fill="none"
+                  stroke="#94A3B8"
+                  strokeOpacity={0.45}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+                {/* Side plug alignment guide notches */}
+                <rect x={width / 2 - 22.5} y={70.5} width={3.5} height={5} rx={1} fill="#94A3B8" />
+                <rect x={width / 2 + 19} y={70.5} width={3.5} height={5} rx={1} fill="#94A3B8" />
+                {/* Realistic top & bottom shiny brass grounding clips */}
+                <rect x={width / 2 - 3.6} y={48} width={7.2} height={8.5} rx={1.6} fill="#CA8A04" stroke="#78350F" strokeWidth={0.7} />
+                <rect x={width / 2 - 2} y={49.2} width={4} height={2.8} rx={0.8} fill="#FEF08A" opacity={0.85} />
+                <rect x={width / 2 - 3.6} y={89.5} width={7.2} height={8.5} rx={1.6} fill="#CA8A04" stroke="#78350F" strokeWidth={0.7} />
+                <rect x={width / 2 - 2} y={90.7} width={4} height={2.8} rx={0.8} fill="#FEF08A" opacity={0.85} />
+                {/* Twin 4.8mm recessed pin holes with inner child-safety shutter shading */}
+                <circle cx={width / 2 - 10.5} cy={73} r={4.4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.9} />
+                <path d={`M ${width / 2 - 13} 73 A 2.6 2.6 0 0 1 ${width / 2 - 8} 73`} fill="#334155" />
+                <circle cx={width / 2 + 10.5} cy={73} r={4.4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.9} />
+                <path d={`M ${width / 2 + 8} 73 A 2.6 2.6 0 0 1 ${width / 2 + 13} 73`} fill="#334155" />
               </>
             )}
+
             {standardSpec.socketType === 'type-b' && (
               <>
-                {/* NEC US NEMA 5-15 (Type B) face */}
-                <rect x={width / 2 - 28} y={54} width={56} height={56} rx={14} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                {/* NEC US NEMA 5-15 (Type B) scaled cleanly inside 116x116 */}
+                <rect x={width / 2 - 23} y={50} width={46} height={46} rx={12} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
                 {/* Taller Neutral left slot, shorter Hot right slot */}
-                <rect x={width / 2 - 14} y={65} width={4.5} height={18} rx={1} fill="#0F172A" />
-                <rect x={width / 2 + 9.5} y={67} width={4.5} height={15} rx={1} fill="#0F172A" />
+                <rect x={width / 2 - 11.5} y={59} width={3.8} height={15} rx={0.9} fill="#0F172A" />
+                <rect x={width / 2 + 7.7} y={61} width={3.8} height={12.5} rx={0.9} fill="#0F172A" />
                 {/* U-shaped ground aperture */}
-                <path d={`M ${width / 2 - 4.5} 92 A 4.5 4.5 0 0 1 ${width / 2 + 4.5} 92 L ${width / 2 + 4.5} 99 L ${width / 2 - 4.5} 99 Z`} fill="#0F172A" />
+                <path d={`M ${width / 2 - 3.8} 81 A 3.8 3.8 0 0 1 ${width / 2 + 3.8} 81 L ${width / 2 + 3.8} 87.5 L ${width / 2 - 3.8} 87.5 Z`} fill="#0F172A" />
               </>
             )}
+
             {standardSpec.socketType === 'type-g' && (
               <>
-                {/* BS 7671 UK Type G 13A 3-pin rectangular face */}
-                <rect x={width / 2 - 32} y={54} width={64} height={56} rx={8} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                {/* BS 7671 UK Type G 13A 3-pin rectangular face scaled inside 116x116 */}
+                <rect x={width / 2 - 26} y={50} width={52} height={46} rx={7} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
                 {/* Top vertical rectangular Earth pin */}
-                <rect x={width / 2 - 3.5} y={61} width={7} height={14} rx={1} fill="#0F172A" />
+                <rect x={width / 2 - 3} y={56} width={6} height={11.5} rx={0.9} fill="#0F172A" />
                 {/* Bottom horizontal rectangular N & L pins */}
-                <rect x={width / 2 - 22} y={87} width={14} height={6.5} rx={1} fill="#0F172A" />
-                <rect x={width / 2 + 8} y={87} width={14} height={6.5} rx={1} fill="#0F172A" />
+                <rect x={width / 2 - 18.5} y={77} width={11.5} height={5.4} rx={0.9} fill="#0F172A" />
+                <rect x={width / 2 + 7} y={77} width={11.5} height={5.4} rx={0.9} fill="#0F172A" />
               </>
             )}
+
             {standardSpec.socketType === 'type-a' && (
               <>
-                {/* JIS Japan Type A twin blade face */}
-                <rect x={width / 2 - 28} y={58} width={56} height={48} rx={10} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
-                <rect x={width / 2 - 13} y={71} width={4.5} height={22} rx={1} fill="#0F172A" />
-                <rect x={width / 2 + 8.5} y={73} width={4.5} height={18} rx={1} fill="#0F172A" />
+                {/* JIS Japan Type A twin blade face scaled inside 116x116 */}
+                <rect x={width / 2 - 23} y={53} width={46} height={40} rx={9} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
+                <rect x={width / 2 - 10.5} y={64} width={3.8} height={18} rx={0.9} fill="#0F172A" />
+                <rect x={width / 2 + 6.7} y={65.5} width={3.8} height={15} rx={0.9} fill="#0F172A" />
               </>
             )}
-            {/* Live / Grounded status LED */}
+
+            {/* Crisp green / amber PE status LED */}
             <circle
-              cx={width - 18}
-              cy={50}
-              r={4.5}
+              cx={width - 16}
+              cy={49}
+              r={3.8}
               fill={
                 isSocketLive
                   ? isSocketGrounded
@@ -689,13 +1206,23 @@ export function Component25D({
               stroke="#FFFFFF"
               strokeWidth={1}
             />
+            {isSocketLive && (
+              <circle cx={width - 17} cy={48} r={1.1} fill="#FFFFFF" opacity={0.85} />
+            )}
+
             <text
               x={width / 2}
-              y={128}
+              y={height - 6}
               textAnchor="middle"
-              fill="#334155"
+              fill={
+                isSocketLive
+                  ? isSocketGrounded
+                    ? '#15803D'
+                    : '#D97706'
+                  : '#475569'
+              }
               fontFamily="JetBrains Mono, monospace"
-              fontSize={9.5}
+              fontSize={8}
               fontWeight={700}
             >
               {isSocketLive
@@ -1252,7 +1779,12 @@ export function Component25D({
             : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
         const isMcb = kind === 'mcb'
-        const labelX = isMcb ? 28 : 0
+        const badgeW = Math.max(22, Math.min(42, Math.ceil(pin.label.length * 6 + 8)))
+        const labelX = isMcb
+          ? pin.id === 'PE'
+            ? 23
+            : -(badgeW / 2 + 11)
+          : 0
         const labelY = isMcb ? 3 : isTopPin ? 20 : -13
 
         return (
@@ -1318,9 +1850,9 @@ export function Component25D({
 
             {/* High-contrast inward pin label badge */}
             <rect
-              x={labelX - 18}
+              x={labelX - badgeW / 2}
               y={labelY - 9.5}
-              width={36}
+              width={badgeW}
               height={12.5}
               rx={3.5}
               fill={isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(11, 14, 19, 0.92)'}

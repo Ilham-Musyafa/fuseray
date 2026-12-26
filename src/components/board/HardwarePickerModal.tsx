@@ -264,6 +264,19 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <text x="48" y="43" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FFFFFF">T · 30mA</text>
         </>
       )}
+      {kind === 'pe-bus' && (
+        <>
+          {/* Real DIN-Rail Brass PE Grounding Earth Busbar */}
+          <rect x="8" y="18" width="80" height="32" rx="6" fill="#16A34A" stroke="#15803D" strokeWidth="1.5" />
+          <rect x="14" y="23" width="68" height="22" rx="3" fill="#EAB308" stroke="#A16207" strokeWidth="1.2" />
+          {[24, 40, 56, 72].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="34" r="5" fill="#FEF08A" stroke="#854D0E" strokeWidth="1.2" />
+              <line x1={cx - 2.5} y1="34" x2={cx + 2.5} y2="34" stroke="#713F12" strokeWidth="1.2" />
+            </g>
+          ))}
+        </>
+      )}
       {kind === 'junction-box' && (
         <>
           {/* Real IP55 T-Dos Junction Box with 4 conduit entries */}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   Award,
+  Box,
   Compass,
   Copy,
   LayoutGrid,
@@ -11,6 +12,7 @@ import {
   Printer,
   Redo2,
   RotateCcw,
+  RotateCw,
   Sun,
   Target,
   Trash2,
@@ -29,7 +31,10 @@ import {
   LIGHTING_LAYOUTS,
   type SpawnableComponentKind,
 } from '../../data/lightingExercises'
-import { REGIONAL_STANDARDS } from '../../data/regionalStandards'
+import {
+  MARKET_WIRE_COLORS,
+  REGIONAL_STANDARDS,
+} from '../../data/regionalStandards'
 import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
@@ -51,6 +56,7 @@ import {
   playShortCircuitZap,
   playTestpenBeep,
 } from '../../utils/soundFx'
+import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import { Component25D } from './Component25D'
 import { HardwarePickerModal } from './HardwarePickerModal'
 
@@ -109,11 +115,11 @@ function checkContinuity(
 }
 
 const WIRE_COLORS: Record<WireType, string> = {
-  L1: '#D97706',
-  L2: '#374151',
-  L3: '#94A3B8',
-  N: '#38BDF8',
-  PE: '#84CC16',
+  L1: '#DC2626',
+  L2: '#92400E',
+  L3: '#1E293B',
+  N: '#0284C7',
+  PE: '#16A34A',
 }
 
 function getPinCoords(
@@ -179,10 +185,10 @@ function buildCurvedWirePath(
 ): string {
   const dx = Math.abs(x2 - x1)
   const dy = Math.abs(y2 - y1)
-  const bow = Math.min(82, Math.max(36, (dx + dy) * 0.2)) + (indexOffset % 3) * 8
+  const bow = Math.min(92, Math.max(40, (dx + dy) * 0.22)) + (indexOffset % 4) * 11
 
   if (y1 > 180 && y1 < 250 && y2 < 120) {
-    const midX = (x1 + x2) / 2 + 12
+    const midX = (x1 + x2) / 2 + 14 + (indexOffset % 3) * 8
     return `M ${x1} ${y1} C ${x1} ${y1 + 42}, ${midX} ${y1 + 42}, ${midX} ${(y1 + y2) / 2} C ${midX} ${y2 - 36}, ${x2} ${y2 - 36}, ${x2} ${y2}`
   }
 
@@ -204,6 +210,7 @@ function buildWirePath(
   indexOffset = 0,
   routingStyle: WireRoutingStyle = 'duct90',
   waypoints?: WirePoint[],
+  pinFanX = 0,
 ): string {
   if (waypoints && waypoints.length > 0) {
     return buildRoundedPolyline([{ x: x1, y: y1 }, ...waypoints, { x: x2, y: y2 }], 11)
@@ -213,19 +220,23 @@ function buildWirePath(
     return buildCurvedWirePath(x1, y1, x2, y2, indexOffset)
   }
 
-  // 90-degree Industrial Panel Duct routing
-  const laneY = 263 + (indexOffset % 6) * 6.2
+  // 90-degree Industrial Panel Duct routing with clean 9.5px wire separation lanes
+  const laneY = 248 + (indexOffset % 7) * 9.5
+  const stemX1 = x1 + pinFanX
+  const stemX2 = x2 - pinFanX * 0.45
 
   // Top-row bottom pin (e.g. PLN L1) going to top-row top pin (e.g. MCB IN)
-  if (y1 > 180 && y1 < 250 && y2 < 120) {
-    const gapX = Math.min(x1, x2) + Math.abs(x2 - x1) * 0.64
+  if (y1 > 175 && y1 < 250 && y2 < 120) {
+    const gapX = Math.min(x1, x2) + Math.abs(x2 - x1) * 0.6 + (indexOffset % 3) * 8
+    const dropY = y1 + 24 + (indexOffset % 3) * 6
+    const topY = y2 - 22 - (indexOffset % 3) * 6
     return buildRoundedPolyline(
       [
         { x: x1, y: y1 },
-        { x: x1, y: y1 + 24 },
-        { x: gapX, y: y1 + 24 },
-        { x: gapX, y: y2 - 22 },
-        { x: x2, y: y2 - 22 },
+        { x: x1, y: dropY },
+        { x: gapX, y: dropY },
+        { x: gapX, y: topY },
+        { x: x2, y: topY },
         { x: x2, y: y2 },
       ],
       10,
@@ -234,7 +245,7 @@ function buildWirePath(
 
   // Both pins near top of MCBs (e.g. Q1 IN -> Q2 IN busbar jumper)
   if (y1 < 120 && y2 < 120) {
-    const busY = Math.min(y1, y2) - 22 - (indexOffset % 3) * 6
+    const busY = Math.min(y1, y2) - 24 - (indexOffset % 4) * 9
     return buildRoundedPolyline(
       [
         { x: x1, y: y1 },
@@ -246,16 +257,19 @@ function buildWirePath(
     )
   }
 
-  // Standard 90-degree route through the central IEC/PUIL conduit channel
-  return buildRoundedPolyline(
-    [
-      { x: x1, y: y1 },
-      { x: x1, y: laneY },
-      { x: x2, y: laneY },
-      { x: x2, y: y2 },
-    ],
-    10,
-  )
+  // Standard 90-degree route through the central IEC/PUIL conduit channel with subtle stem fan-out
+  const pts: WirePoint[] = [{ x: x1, y: y1 }]
+  if (Math.abs(pinFanX) > 1 && Math.abs(y1 - laneY) > 30) {
+    const fanY1 = y1 < laneY ? y1 + 16 : y1 - 16
+    pts.push({ x: x1, y: fanY1 }, { x: stemX1, y: fanY1 })
+  }
+  pts.push({ x: stemX1, y: laneY }, { x: stemX2, y: laneY })
+  if (Math.abs(pinFanX) > 1 && Math.abs(y2 - laneY) > 30) {
+    const fanY2 = y2 < laneY ? y2 + 16 : y2 - 16
+    pts.push({ x: stemX2, y: fanY2 }, { x: x2, y: fanY2 })
+  }
+  pts.push({ x: x2, y: y2 })
+  return buildRoundedPolyline(pts, 10)
 }
 
 interface TestedPinState {
@@ -283,12 +297,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const prevLatchedRef = useRef(false)
   const prevElcbRef = useRef(false)
   const toastTimerRef = useRef<number | null>(null)
+  const zoomHoldDelayRef = useRef<number | null>(null)
+  const zoomHoldTimerRef = useRef<number | null>(null)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null)
   const [roomNightMode, setRoomNightMode] = useState(false)
+  const [view3dMode, setView3dMode] = useState(false)
+  const [tiltDeg, setTiltDeg] = useState(20)
+  const [yawDeg, setYawDeg] = useState(0)
   const [toast, setToast] = useState<{
     id: number
     text: string
@@ -701,21 +720,73 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const camY = (BOARD_H - camH) / 2 + clampedPanY
 
   const applyZoom = (next: number) => {
-    const clamped = Math.max(0.65, Math.min(2.2, Number(next.toFixed(2))))
+    const clamped = Math.max(0.5, Math.min(2.2, Number(next.toFixed(2))))
     setZoomLevel(clamped)
     if (clamped <= 1) {
       setPan({ x: 0, y: 0 })
     }
   }
 
+  const stepZoomByOnePercent = (dir: 1 | -1) => {
+    setZoomLevel((prev) => {
+      const next = Math.max(0.5, Math.min(2.2, Number((prev + dir * 0.01).toFixed(2))))
+      if (next <= 1) {
+        setPan({ x: 0, y: 0 })
+      }
+      return next
+    })
+  }
+
+  const stopZoomHold = () => {
+    if (zoomHoldDelayRef.current !== null) {
+      window.clearTimeout(zoomHoldDelayRef.current)
+      zoomHoldDelayRef.current = null
+    }
+    if (zoomHoldTimerRef.current !== null) {
+      window.clearInterval(zoomHoldTimerRef.current)
+      zoomHoldTimerRef.current = null
+    }
+  }
+
+  const startZoomHold = (dir: 1 | -1) => {
+    stopZoomHold()
+    stepZoomByOnePercent(dir)
+    zoomHoldDelayRef.current = window.setTimeout(() => {
+      zoomHoldTimerRef.current = window.setInterval(() => {
+        stepZoomByOnePercent(dir)
+      }, 50)
+    }, 320)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (zoomHoldDelayRef.current !== null) {
+        window.clearTimeout(zoomHoldDelayRef.current)
+      }
+      if (zoomHoldTimerRef.current !== null) {
+        window.clearInterval(zoomHoldTimerRef.current)
+      }
+    }
+  }, [])
+
   const resetCamera = () => {
+    stopZoomHold()
     setZoomLevel(1)
     setPan({ x: 0, y: 0 })
   }
 
   const getSvgCoords = (e: React.MouseEvent<SVGElement>): WirePoint | null => {
-    if (!svgRef.current) return null
-    const rect = svgRef.current.getBoundingClientRect()
+    const svg = svgRef.current
+    if (!svg) return null
+    const ctm = svg.getScreenCTM()
+    if (ctm) {
+      const pt = svg.createSVGPoint()
+      pt.x = e.clientX
+      pt.y = e.clientY
+      const transformed = pt.matrixTransform(ctm.inverse())
+      return { x: transformed.x, y: transformed.y }
+    }
+    const rect = svg.getBoundingClientRect()
     const svgAspect = camW / camH
     const boxAspect = rect.width / rect.height
     let renderW = rect.width
@@ -1048,7 +1119,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 : 'Aktifkan Mode Ruang Gelap untuk melihat pancaran cahaya & Lux lampu nyata'
             }
           >
-            {roomNightMode ? <Sun size={13} /> : <Moon size={13} />}
+            {roomNightMode ? <Sun size={14} /> : <Moon size={14} />}
             <span>
               {roomNightMode
                 ? locale === 'en'
@@ -1058,6 +1129,41 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   ? 'Night'
                   : 'Malam'}
             </span>
+          </button>
+          <button
+            id="btn-3d-view"
+            type="button"
+            className={
+              view3dMode
+                ? 'board-tool-btn view3d-btn-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={view3dMode}
+            onClick={() => {
+              const next = !view3dMode
+              setView3dMode(next)
+              if (!next) {
+                setYawDeg(0)
+              }
+              pushToast(
+                next
+                  ? locale === 'en'
+                    ? '📐 Semi-3D Tabletop Workbench active — adjust tilt & angle anytime!'
+                    : '📐 Meja Praktik Semi-3D aktif — atur kemiringan & rotasi papan sesuka hati!'
+                  : locale === 'en'
+                    ? '📋 Flat 2D Technical Panel view restored'
+                    : '📋 Tampilan Panel Datar 2D dikembalikan',
+                'info',
+              )
+            }}
+            title={
+              locale === 'en'
+                ? 'Toggle Semi-3D Tiltable Tabletop Workbench View'
+                : 'Aktifkan Tampilan Meja Praktik Semi-3D (bisa diputar & dimiringkan)'
+            }
+          >
+            <Box size={14} />
+            <span>{view3dMode ? '2D Flat' : '3D Desk'}</span>
           </button>
           <button
             id="btn-undo"
@@ -1286,13 +1392,35 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
       <div
         className={
-          boardZoomed ? 'board-svg-scroller board-zoomed' : 'board-svg-scroller'
+          boardZoomed
+            ? view3dMode
+              ? 'board-svg-scroller board-zoomed board-3d-stage'
+              : 'board-svg-scroller board-zoomed'
+            : view3dMode
+              ? 'board-svg-scroller board-3d-stage'
+              : 'board-svg-scroller'
         }
       >
         <svg
           ref={svgRef}
           viewBox={`${camX} ${camY} ${camW} ${camH}`}
-          className={panning ? 'wiring-svg wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg wiring-svg-pannable' : 'wiring-svg'}
+          className={
+            [
+              'wiring-svg',
+              panning ? 'wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg-pannable' : '',
+              view3dMode ? 'wiring-svg-3d' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+          }
+          style={{
+            ...(testpenMode ? { cursor: getTestpenCursorCss() } : {}),
+            ...(view3dMode
+              ? {
+                  transform: `rotateX(${tiltDeg}deg) rotateZ(${yawDeg}deg)`,
+                }
+              : {}),
+          }}
           onPointerDown={handlePointerDownSvg}
           onPointerMove={handlePointerMove}
           onPointerUp={() => {
@@ -1572,21 +1700,21 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <rect x={0} y={0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
         </g>
 
-        {/* Wiring Conduit Channel */}
+        {/* Wiring Conduit Channel (Expanded 74px height for crisp 9.5px lane separation) */}
         <rect
           data-board-bg="true"
           x={42}
-          y={258}
+          y={240}
           width={1116}
-          height={42}
-          rx={8}
+          height={74}
+          rx={10}
           fill={roomNightMode ? 'rgba(9, 14, 26, 0.72)' : isLight ? '#F8FAFC' : '#0B0F16'}
           stroke={roomNightMode ? '#1E293B' : isLight ? '#CBD5E1' : '#1E293B'}
           strokeDasharray="6 6"
         />
         <text
           x={600}
-          y={283}
+          y={281}
           textAnchor="middle"
           fill={isLight ? '#94A3B8' : '#334155'}
           fontFamily="JetBrains Mono, monospace"
@@ -1646,146 +1774,171 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               : undefined
           }
         >
-          {wires.map((wire, idx) => {
-            const p1 = getPinCoords(
-              effectiveComponents,
-              wire.fromComponentId,
-              wire.fromPinId,
-            )
-            const p2 = getPinCoords(
-              effectiveComponents,
-              wire.toComponentId,
-              wire.toPinId,
-            )
-            if (!p1 || !p2) return null
+          {(() => {
+            const seenPinSlot = new Map<string, number>()
+            return wires.map((wire, idx) => {
+              const p1 = getPinCoords(
+                effectiveComponents,
+                wire.fromComponentId,
+                wire.fromPinId,
+              )
+              const p2 = getPinCoords(
+                effectiveComponents,
+                wire.toComponentId,
+                wire.toPinId,
+              )
+              if (!p1 || !p2) return null
 
-            const d = buildWirePath(
-              p1.x,
-              p1.y,
-              p2.x,
-              p2.y,
-              idx,
-              wireRoutingStyle,
-              wire.waypoints,
-            )
-            const color =
-              wire.customColor ??
-              wireColorOverrides[wire.wireType] ??
-              WIRE_COLORS[wire.wireType]
-            const isHovered = hoveredWireId === wire.id
-            const isWireSelected = selectedWireId === wire.id
-            const isLiveCurrent = sim.activeWireIds.includes(wire.id)
-            const activePaintColor = wireColorOverrides[selectedWireType]
+              const fromKey = `${wire.fromComponentId}:${wire.fromPinId}`
+              const slotIdx = seenPinSlot.get(fromKey) ?? 0
+              seenPinSlot.set(fromKey, slotIdx + 1)
+              const totalOnFromPin = pinWireCounts.get(fromKey) ?? 1
+              const pinFanX =
+                totalOnFromPin > 1
+                  ? (slotIdx - (totalOnFromPin - 1) / 2) * 8.5
+                  : 0
 
-            return (
-              <g
-                key={wire.id}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (paintMode) {
-                    recolorWire(wire.id, activePaintColor)
-                  } else if (!testpenMode && !multimeterMode) {
-                    selectComponent(null)
-                    setSelectedWireId((prev) => (prev === wire.id ? null : wire.id))
-                  }
-                }}
-                onPointerEnter={() => setHoveredWireId(wire.id)}
-                onPointerLeave={() => setHoveredWireId(null)}
-                style={{ cursor: paintMode ? 'copy' : 'pointer' }}
-              >
-                <title>
-                  {paintMode
-                    ? locale === 'en'
-                      ? 'Click wire to repaint with selected color'
-                      : 'Klik kabel untuk mengganti warnanya'
-                    : locale === 'en'
-                      ? `${formatWireLabel(wire)} — Click to inspect, recolor, or delete`
-                      : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
-                </title>
+              const d = buildWirePath(
+                p1.x,
+                p1.y,
+                p2.x,
+                p2.y,
+                idx,
+                wireRoutingStyle,
+                wire.waypoints,
+                pinFanX,
+              )
+              const color =
+                wire.customColor ??
+                wireColorOverrides[wire.wireType] ??
+                WIRE_COLORS[wire.wireType]
+              const isHovered = hoveredWireId === wire.id
+              const isWireSelected = selectedWireId === wire.id
+              const isLiveCurrent = sim.activeWireIds.includes(wire.id)
+              const activePaintColor = wireColorOverrides[selectedWireType]
 
-                {/* 2.5D Wire drop shadow on backplate */}
-                <path
-                  d={d}
-                  transform="translate(2, 6)"
-                  fill="none"
-                  stroke={isLight ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.45)'}
-                  strokeWidth={7}
-                  strokeLinecap="round"
-                />
+              return (
+                <g
+                  key={wire.id}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (paintMode) {
+                      recolorWire(wire.id, activePaintColor)
+                    } else if (!testpenMode && !multimeterMode) {
+                      selectComponent(null)
+                      setSelectedWireId((prev) => (prev === wire.id ? null : wire.id))
+                    }
+                  }}
+                  onPointerEnter={() => setHoveredWireId(wire.id)}
+                  onPointerLeave={() => setHoveredWireId(null)}
+                  style={{ cursor: paintMode ? 'copy' : 'pointer' }}
+                >
+                  <title>
+                    {paintMode
+                      ? locale === 'en'
+                        ? 'Click wire to repaint with selected color'
+                        : 'Klik kabel untuk mengganti warnanya'
+                      : locale === 'en'
+                        ? `${formatWireLabel(wire)} — Click to inspect, recolor, or delete`
+                        : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
+                  </title>
 
-                {/* Hover / Selected halo (active paint color in Paint Mode, blue highlight in Inspect Mode) */}
-                {(isHovered || isWireSelected) && !testpenMode && (
+                  {/* 2.5D Wire drop shadow on backplate */}
+                  <path
+                    d={d}
+                    transform="translate(2, 5)"
+                    fill="none"
+                    stroke={isLight && !roomNightMode ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.45)'}
+                    strokeWidth={7.5}
+                    strokeLinecap="round"
+                  />
+
+                  {/* Subtle insulation separation border so parallel wires never visually merge */}
                   <path
                     d={d}
                     fill="none"
-                    stroke={paintMode ? activePaintColor : '#3B82F6'}
-                    strokeWidth={isWireSelected ? 14 : 11}
+                    stroke={roomNightMode || !isLight ? '#0B0F17' : '#FFFFFF'}
+                    strokeWidth={7.8}
                     strokeLinecap="round"
-                    strokeOpacity={isWireSelected ? 0.55 : 0.35}
+                    strokeOpacity={0.85}
                   />
-                )}
 
-                {/* Main IEC/PUIL insulated cable */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={6}
-                  strokeLinecap="round"
-                />
-
-                {/* PE Green-Yellow authentic stripe (IEC/BS standards only) */}
-                {wire.wireType === 'PE' &&
-                  standardSpec.usePeStripe &&
-                  (!wire.customColor || wire.customColor === '#84CC16') && (
+                  {/* Hover / Selected halo */}
+                  {(isHovered || isWireSelected) && !testpenMode && (
                     <path
                       d={d}
                       fill="none"
-                      stroke="#FACC15"
-                      strokeWidth={6}
-                      strokeDasharray="10 10"
-                      strokeLinecap="butt"
+                      stroke={paintMode ? activePaintColor : '#3B82F6'}
+                      strokeWidth={isWireSelected ? 14 : 11}
+                      strokeLinecap="round"
+                      strokeOpacity={isWireSelected ? 0.55 : 0.35}
                     />
                   )}
 
-                {/* Live animated electrical current pulse */}
-                {isLiveCurrent && (
+                  {/* Main IEC/PUIL insulated cable */}
                   <path
                     d={d}
                     fill="none"
-                    stroke="#FEF08A"
-                    strokeWidth={2.8}
-                    strokeDasharray="6 14"
+                    stroke={color}
+                    strokeWidth={5.6}
                     strokeLinecap="round"
-                    className="wire-current-flow"
-                    pointerEvents="none"
                   />
-                )}
 
-                {/* 3D tubular top specular sheen */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.34)"
-                  strokeWidth={1.6}
-                  strokeLinecap="round"
-                />
+                  {/* PE Green-Yellow authentic stripe (IEC/BS standards only) */}
+                  {wire.wireType === 'PE' &&
+                    standardSpec.usePeStripe &&
+                    (!wire.customColor ||
+                      wire.customColor === '#16A34A' ||
+                      wire.customColor === '#84CC16') && (
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke="#FACC15"
+                        strokeWidth={5.6}
+                        strokeDasharray="10 10"
+                        strokeLinecap="butt"
+                      />
+                    )}
 
-                {/* Copper crimp ferrules at pins */}
-                <circle cx={p1.x} cy={p1.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
-                <circle cx={p2.x} cy={p2.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+                  {/* Live animated electrical current pulse */}
+                  {isLiveCurrent && (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="#FEF08A"
+                      strokeWidth={2.6}
+                      strokeDasharray="6 14"
+                      strokeLinecap="round"
+                      className="wire-current-flow"
+                      pointerEvents="none"
+                    />
+                  )}
 
-                {/* Wide invisible click hitbox */}
-                <path
-                  d={d}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={18}
-                  strokeLinecap="round"
-                />
-              </g>
-            )
-          })}
+                  {/* 3D tubular top specular sheen */}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.34)"
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+
+                  {/* Copper crimp ferrules at pins */}
+                  <circle cx={p1.x} cy={p1.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+                  <circle cx={p2.x} cy={p2.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+
+                  {/* Wide invisible click hitbox */}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={16}
+                    strokeLinecap="round"
+                  />
+                </g>
+              )
+            })
+          })()}
 
           {/* Live rubber-band preview wire with magnetic pin snap & manual bend waypoints */}
           {pendingCoords && cursorPos && (
@@ -2046,8 +2199,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                       r={12}
                       fill="transparent"
                       style={{
-                        cursor:
-                          testpenMode || multimeterMode ? 'crosshair' : 'pointer',
+                        cursor: testpenMode
+                          ? getTestpenCursorCss()
+                          : multimeterMode
+                            ? 'crosshair'
+                            : 'pointer',
                       }}
                       data-pin-top={`${comp.id}:${pin.id}`}
                       onPointerEnter={() =>
@@ -2067,6 +2223,62 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         )}
         </svg>
       </div>
+
+      {/* Floating Semi-3D Orientation Controller Pill (shown when 3D Desk View is active) */}
+      {view3dMode && (
+        <div
+          id="board-3d-controls"
+          className="board-3d-pill"
+          role="region"
+          aria-label={locale === 'en' ? '3D Workbench orientation controls' : 'Kontrol orientasi meja 3D'}
+        >
+          <span className="board-3d-label">
+            <Box size={13} />
+            <span>{locale === 'en' ? 'Tilt' : 'Miring'} {tiltDeg}°</span>
+          </span>
+          <input
+            id="input-3d-tilt"
+            type="range"
+            className="board-3d-slider"
+            min={0}
+            max={34}
+            step={1}
+            value={tiltDeg}
+            onChange={(e) => setTiltDeg(Number(e.target.value))}
+            aria-label="3D tabletop tilt angle"
+          />
+          <button
+            id="btn-3d-rot-left"
+            type="button"
+            className="board-3d-btn"
+            onClick={() => setYawDeg((y) => Math.max(-24, y - 6))}
+            title={locale === 'en' ? 'Rotate board left' : 'Putar papan ke kiri'}
+          >
+            <RotateCcw size={13} />
+          </button>
+          <button
+            id="btn-3d-rot-reset"
+            type="button"
+            className="board-3d-btn"
+            onClick={() => {
+              setTiltDeg(20)
+              setYawDeg(0)
+            }}
+            title={locale === 'en' ? 'Reset 3D angle' : 'Reset sudut 3D'}
+          >
+            <span>{yawDeg}°</span>
+          </button>
+          <button
+            id="btn-3d-rot-right"
+            type="button"
+            className="board-3d-btn"
+            onClick={() => setYawDeg((y) => Math.min(24, y + 6))}
+            title={locale === 'en' ? 'Rotate board right' : 'Putar papan ke kanan'}
+          >
+            <RotateCw size={13} />
+          </button>
+        </div>
+      )}
 
       {/* Top-Center Floating Contextual Bar (Drawing Wire / Safe Wire Inspector / Component Quick Actions) */}
       {pendingPin && (
@@ -2137,21 +2349,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             className="wire-swatch-group"
             aria-label={locale === 'en' ? 'Quick wire recolor' : 'Ganti warna kabel cepat'}
           >
-            {[
-              { hex: '#92400E', name: 'Brown (L1)' },
-              { hex: '#1E293B', name: 'Black (L2)' },
-              { hex: '#DC2626', name: 'Red (Phase)' },
-              { hex: '#0284C7', name: 'Blue (Neutral)' },
-              { hex: '#7C3AED', name: 'Purple (Switched)' },
-              { hex: '#84CC16', name: 'Green-Yellow (PE)' },
-            ].map((sw) => (
+            {MARKET_WIRE_COLORS.slice(0, 7).map((sw) => (
               <button
                 key={sw.hex}
                 type="button"
                 className="wire-swatch-dot"
-                style={{ backgroundColor: sw.hex }}
-                title={sw.name}
-                aria-label={sw.name}
+                style={
+                  sw.stripeHex
+                    ? {
+                        backgroundImage: `repeating-linear-gradient(135deg, ${sw.hex} 0 4px, ${sw.stripeHex} 4px 8px)`,
+                      }
+                    : { backgroundColor: sw.hex }
+                }
+                title={locale === 'en' ? `${sw.nameEn} (${sw.code})` : `${sw.nameId} (${sw.code})`}
+                aria-label={sw.nameEn}
                 onClick={() => recolorWire(selectedWire.id, sw.hex)}
               />
             ))}
@@ -2297,21 +2508,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      {/* Smooth Vertical Floating Zoom Sidebar Rail (Figma / CAD style) */}
+      {/* Tactile Horizontal Zoom Bar (1% precision slider + press-and-hold -1% / +1%) */}
       <aside
         id="canvas-zoom-rail"
         className="canvas-zoom-rail"
         aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
       >
         <button
-          id="btn-zoom-in"
+          id="btn-zoom-out"
           type="button"
           className="zoom-rail-btn"
-          onClick={() => applyZoom(zoomLevel + 0.15)}
-          title={locale === 'en' ? 'Zoom In (Ctrl + Scroll Up)' : 'Perbesar (Ctrl + Scroll)'}
-          aria-label="Zoom in"
+          onPointerDown={() => startZoomHold(-1)}
+          onPointerUp={stopZoomHold}
+          onPointerLeave={stopZoomHold}
+          onPointerCancel={stopZoomHold}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              stepZoomByOnePercent(-1)
+            }
+          }}
+          title={locale === 'en' ? 'Zoom Out −1% (hold for smooth zoom)' : 'Perkecil −1% (tahan untuk zoom mulus)'}
+          aria-label="Zoom out 1%"
         >
-          <ZoomIn size={14} />
+          <ZoomOut size={15} />
         </button>
 
         <div className="zoom-slider-wrap">
@@ -2319,24 +2539,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="input-zoom-slider"
             type="range"
             className="zoom-rail-slider"
-            min={0.65}
+            min={0.5}
             max={2.2}
-            step={0.05}
+            step={0.01}
             value={zoomLevel}
+            style={{
+              background: `linear-gradient(to right, var(--accent-primary) 0%, var(--accent-primary) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) 100%)`,
+            }}
             onChange={(e) => applyZoom(Number(e.target.value))}
-            aria-label={locale === 'en' ? 'Zoom level slider' : 'Slider tingkat zoom'}
+            aria-label={locale === 'en' ? 'Zoom level slider (50% to 220%)' : 'Slider tingkat zoom (50% hingga 220%)'}
           />
         </div>
 
         <button
-          id="btn-zoom-out"
+          id="btn-zoom-in"
           type="button"
           className="zoom-rail-btn"
-          onClick={() => applyZoom(zoomLevel - 0.15)}
-          title={locale === 'en' ? 'Zoom Out (Ctrl + Scroll Down)' : 'Perkecil (Ctrl + Scroll)'}
-          aria-label="Zoom out"
+          onPointerDown={() => startZoomHold(1)}
+          onPointerUp={stopZoomHold}
+          onPointerLeave={stopZoomHold}
+          onPointerCancel={stopZoomHold}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              stepZoomByOnePercent(1)
+            }
+          }}
+          title={locale === 'en' ? 'Zoom In +1% (hold for smooth zoom)' : 'Perbesar +1% (tahan untuk zoom mulus)'}
+          aria-label="Zoom in 1%"
         >
-          <ZoomOut size={14} />
+          <ZoomIn size={15} />
         </button>
 
         <div className="zoom-rail-divider" />
@@ -2354,7 +2586,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         >
           <span>{Math.round(zoomLevel * 100)}%</span>
           {(zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0) && (
-            <Maximize2 size={11} />
+            <Maximize2 size={12} />
           )}
         </button>
       </aside>
