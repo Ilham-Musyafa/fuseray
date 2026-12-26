@@ -129,7 +129,7 @@ interface LabState {
   markExerciseCompleted: (exerciseId: ExerciseId) => void
   moveComponent: (componentId: string, x: number, y: number) => void
   addCustomComponent: (kind: SpawnableComponentKind) => void
-  addCatalogComponent: (catalogId: string, watts?: number) => void
+  addCatalogComponent: (catalogId: string, watts?: number, overridePos?: WirePoint) => void
   swapComponent: (componentId: string, catalogId: string, watts?: number) => void
   setComponentWatts: (componentId: string, watts: number) => void
   removeCustomComponent: (componentId: string) => void
@@ -446,9 +446,14 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
-  addCatalogComponent: (catalogId, watts) =>
+  addCatalogComponent: (catalogId, watts, overridePos) =>
     set((state) => {
-      const comp = instantiateCatalogComponent(catalogId, customCompCounter++, undefined, watts)
+      const comp = instantiateCatalogComponent(
+        catalogId,
+        customCompCounter++,
+        overridePos,
+        watts,
+      )
       if (!comp) return state
       playSwitchClick(state.soundEnabled)
       return {
