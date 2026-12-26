@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
 import type { BoardComponentDef, WireConnection } from '../types/circuit'
-import { solveCircuit } from './circuitSolver'
+import { checkBoardContinuity, solveCircuit } from './circuitSolver'
 
 function toWires(
   items: Omit<WireConnection, 'id'>[],
@@ -369,7 +369,307 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(mcbPeWarn?.titleId).toContain('Belum Ter-grounding (PE)')
     expect(res.isSafePass).toBe(false)
   })
+
+  it('keeps DOL contactor KM1 latched after momentary Start PB release ONLY when 13–14 is wired', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const correctWires = toWires(dolLayout.presets.correct)
+    const noLatchWires = toWires(dolLayout.presets['neutral-switch'])
+
+    // 1. Hold Start PB -> KM1 pulls in
+    const pressedCorrect = solveCircuit(
+      dolLayout.components,
+      correctWires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+    )
+    expect(pressedCorrect.latchedContactorIds).toEqual(['km1'])
+    expect(pressedCorrect.motorRunning).toBe(true)
+
+    // 2. Release Start PB -> KM1 STAYS LATCHED via 13–14 self-holding
+    const releasedCorrect = solveCircuit(
+      dolLayout.components,
+      correctWires,
+      true,
+      { 'pb-stop': false, 'pb-start': false },
+      false,
+      false,
+      true,
+      { prevLatchedContactorIds: pressedCorrect.latchedContactorIds },
+    )
+    expect(releasedCorrect.contactorLatched).toBe(true)
+    expect(releasedCorrect.motorRunning).toBe(true)
+    expect(releasedCorrect.isSafePass).toBe(true)
+
+    // 3. Press Stop PB -> KM1 drops out and stays OFF after Stop release
+    const stopped = solveCircuit(
+      dolLayout.components,
+      correctWires,
+      true,
+      { 'pb-stop': true, 'pb-start': false },
+      false,
+      false,
+      true,
+      { prevLatchedContactorIds: releasedCorrect.latchedContactorIds },
+    )
+    expect(stopped.contactorLatched).toBe(false)
+    expect(stopped.latchedContactorIds).toEqual([])
+    expect(stopped.motorRunning).toBe(false)
+
+    // 4. Without 13–14 wired: holding Start runs motor, releasing Start DROPS OUT immediately!
+    const pressedNoLatch = solveCircuit(
+      dolLayout.components,
+      noLatchWires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+    )
+    expect(pressedNoLatch.latchedContactorIds).toEqual(['km1'])
+    const releasedNoLatch = solveCircuit(
+      dolLayout.components,
+      noLatchWires,
+      true,
+      { 'pb-stop': false, 'pb-start': false },
+      false,
+      false,
+      true,
+      { prevLatchedContactorIds: pressedNoLatch.latchedContactorIds },
+    )
+    expect(releasedNoLatch.contactorLatched).toBe(false)
+    expect(releasedNoLatch.motorRunning).toBe(false)
+    expect(
+      releasedNoLatch.violations.some((v) => v.code === 'MISSING_SELF_HOLDING'),
+    ).toBe(true)
+  })
+
+  it('supports independent per-MCB breaker toggle and trips ONLY overloaded MCB group (I > Rating)', () => {
+    const dualLayout = LIGHTING_LAYOUTS['lighting-dual-group']
+    const wires = toWires(dualLayout.presets.correct)
+
+    // Turn OFF Q1 (6A Lamp) while keeping Q2 (10A Socket) ON
+    const q1Off = solveCircuit(
+      dualLayout.components,
+      wires,
+      true,
+      { sw1: true },
+      false,
+      false,
+      true,
+      { mcbStates: { mcb1: false, mcb2: true } },
+    )
+    expect(q1Off.energizedLampIds).toEqual([])
+    expect(q1Off.energizedSocketIds).toEqual(['sock1'])
+    expect(q1Off.mcbTripped).toBe(false)
+
+    // Overload Q1 (6A) with a 1500W floodlight (1500W / 230V = 6.52A > 6A) -> trips ONLY mcb1!
+    const overloadedComponents = dualLayout.components.map((c) =>
+      c.id === 'lamp1' ? { ...c, watts: 1500 } : c,
+    )
+    const overloaded = solveCircuit(
+      overloadedComponents,
+      wires,
+      true,
+      { sw1: true },
+      false,
+      false,
+      true,
+      { mcbStates: { mcb1: true, mcb2: true }, supplyVoltage: 230 },
+    )
+    expect(overloaded.mcbTripped).toBe(true)
+    expect(overloaded.trippedMcbIds).toEqual(['mcb1'])
+    expect(overloaded.energizedLampIds).toEqual([])
+    expect(overloaded.energizedSocketIds).toEqual(['sock1'])
+    expect(
+      overloaded.violations.some((v) => v.code === 'MCB_OVERLOAD_TRIP'),
+    ).toBe(true)
+    expect(overloaded.isSafePass).toBe(false)
+  })
+
+  it('computes realistic regional loadAmps for NEC 120V and JIS 100V supply voltages', () => {
+    const wires = toWires(singleLayout.presets.correct)
+    const nec120 = solveCircuit(
+      singleLayout.components,
+      wires,
+      true,
+      { sw1: true },
+      false,
+      false,
+      true,
+      { supplyVoltage: 120 },
+    )
+    expect(nec120.loadWatts).toBe(60)
+    expect(nec120.loadAmps).toBe(0.5)
+
+    const jis100 = solveCircuit(
+      singleLayout.components,
+      wires,
+      true,
+      { sw1: true },
+      false,
+      false,
+      true,
+      { supplyVoltage: 100 },
+    )
+    expect(jis100.loadAmps).toBe(0.6)
+  })
+
+  it('auto-trips ELCB 30mA when load Neutral bypasses ELCB N·OUT (ΣI ≠ 0) or leaks N↔PE', () => {
+    const elcbLayout = LIGHTING_LAYOUTS['lighting-elcb']
+    // Bypass ELCB N·OUT by wiring lamp1:N straight to pln:N
+    const bypassNeutralWires = toWires(
+      elcbLayout.presets.correct.map((w) =>
+        w.fromComponentId === 'elcb1' &&
+        w.fromPinId === 'NOUT' &&
+        w.toComponentId === 'lamp1'
+          ? { ...w, fromComponentId: 'pln', fromPinId: 'N' }
+          : w,
+      ),
+    )
+    const resBypass = solveCircuit(
+      elcbLayout.components,
+      bypassNeutralWires,
+      true,
+      { sw1: true },
+    )
+    expect(resBypass.elcbTripped).toBe(true)
+    expect(resBypass.energizedLampIds).toEqual([])
+    expect(resBypass.energizedSocketIds).toEqual([])
+    const elcbErr = resBypass.violations.find((v) => v.code === 'ELCB_TRIPPED')
+    expect(elcbErr?.severity).toBe('error')
+    expect(elcbErr?.titleEn).toContain('ΣI ≠ 0')
+
+    // Bridge downstream N·OUT (sock1:N) to PE while load runs -> earth leakage auto-trip
+    const leakWires = toWires([
+      ...elcbLayout.presets.correct,
+      { fromComponentId: 'sock1', fromPinId: 'N', toComponentId: 'sock1', toPinId: 'PE', wireType: 'N' },
+    ])
+    const resLeak = solveCircuit(
+      elcbLayout.components,
+      leakWires,
+      true,
+      { sw1: true },
+    )
+    expect(resLeak.elcbTripped).toBe(true)
+    expect(resLeak.energizedLampIds).toEqual([])
+  })
+
+  it('requires Neutral (N) on LDR photoswitch and scales wattage/brightness on 4-step switch-dimmer', () => {
+    const ldrLayout = LIGHTING_LAYOUTS['lighting-ldr']
+    const unwiredNeutralLdr = toWires(
+      ldrLayout.presets.correct.filter(
+        (w) => !(w.toComponentId === 'ldr1' && w.toPinId === 'N'),
+      ),
+    )
+    const resLdrNoN = solveCircuit(
+      ldrLayout.components,
+      unwiredNeutralLdr,
+      true,
+      {},
+      false,
+      false,
+      true,
+    )
+    expect(resLdrNoN.energizedLampIds).toEqual([])
+
+    const dimmerComponents: BoardComponentDef[] = singleLayout.components.map((c) =>
+      c.id === 'sw1' ? { ...c, kind: 'switch-dimmer' } : c,
+    )
+    const wires = toWires(singleLayout.presets.correct)
+    const dimmed35 = solveCircuit(
+      dimmerComponents,
+      wires,
+      true,
+      { sw1: true },
+      false,
+      false,
+      true,
+      { dimmerLevels: { sw1: 35 } },
+    )
+    expect(dimmed35.energizedLampIds).toEqual(['lamp1'])
+    expect(dimmed35.dimmerBrightnessMap.lamp1).toBe(0.35)
+    expect(dimmed35.loadWatts).toBe(21)
+  })
+
+  it('detects open-neutral live back-feed for Testpen and 2-lamp series dim loads (SERIES_LOAD_WARNING)', () => {
+    // Open neutral: disconnect lamp1:N while switch is ON -> lamp1:N is back-fed live!
+    const openNeutralWires = toWires(
+      singleLayout.presets.correct.filter(
+        (w) => !(w.toComponentId === 'lamp1' && w.toPinId === 'N'),
+      ),
+    )
+    const resOpenN = solveCircuit(
+      singleLayout.components,
+      openNeutralWires,
+      true,
+      { sw1: true },
+    )
+    expect(resOpenN.energizedLampIds).toEqual([])
+    expect(resOpenN.openNeutralLiveNodes).toContain('lamp1:N')
+
+    // 2 lamps wired in SERIES: sw-ser:L1 -> lamp1:L, lamp1:N -> lamp2:L, lamp2:N -> pln:N
+    const seriesLayout = LIGHTING_LAYOUTS['lighting-series']
+    const seriesLampWires = toWires([
+      { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'sw-ser', toPinId: 'COM', wireType: 'L1' },
+      { fromComponentId: 'sw-ser', fromPinId: 'L1', toComponentId: 'lamp1', toPinId: 'L', wireType: 'L1' },
+      { fromComponentId: 'lamp1', fromPinId: 'N', toComponentId: 'lamp2', toPinId: 'L', wireType: 'L1' },
+      { fromComponentId: 'lamp2', fromPinId: 'N', toComponentId: 'pln', toPinId: 'N', wireType: 'N' },
+      { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'mcb1', toPinId: 'PE', wireType: 'PE' },
+    ])
+    const resSeries = solveCircuit(seriesLayout.components, seriesLampWires, true, {
+      'sw-ser:1': true,
+    })
+    expect(resSeries.dimLampIds).toEqual(['lamp1', 'lamp2'])
+    expect(resSeries.dimmerBrightnessMap.lamp1).toBe(0.28)
+    expect(
+      resSeries.violations.some((v) => v.code === 'SERIES_LOAD_WARNING'),
+    ).toBe(true)
+  })
+
+  it('flags Green-Yellow PE wire misused on live Phase/Neutral and checks universal AVO continuity on ELCB/T-Dos/PE-Bus', () => {
+    // Misuse PE wire on switched phase sw1:L1 -> lamp1:L
+    const badPeWires = toWires(
+      singleLayout.presets.correct.map((w) =>
+        w.fromComponentId === 'sw1' && w.toComponentId === 'lamp1'
+          ? { ...w, wireType: 'PE' as const }
+          : w,
+      ),
+    )
+    const resPe = solveCircuit(singleLayout.components, badPeWires, true, { sw1: true })
+    expect(
+      resPe.violations.some((v) => v.code === 'WIRE_COLOR_MISMATCH'),
+    ).toBe(true)
+
+    // Universal continuity check across ELCB when power is OFF
+    const elcbLayout = LIGHTING_LAYOUTS['lighting-elcb']
+    const elcbWires = toWires(elcbLayout.presets.correct)
+    expect(
+      checkBoardContinuity(
+        elcbLayout.components,
+        elcbWires,
+        false,
+        { sw1: true },
+        false,
+        false,
+        true,
+        'pln:N',
+        'lamp1:N',
+      ),
+    ).toBe(true)
+    expect(
+      checkBoardContinuity(
+        elcbLayout.components,
+        elcbWires,
+        false,
+        { sw1: true },
+        false,
+        true,
+        true,
+        'pln:N',
+        'lamp1:N',
+      ),
+    ).toBe(false)
+  })
 })
+
 
 
 

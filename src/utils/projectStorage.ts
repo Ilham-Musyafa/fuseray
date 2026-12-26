@@ -17,6 +17,8 @@ export interface SavedProject {
   exerciseId: ExerciseId
   moduleId: ModuleId
   mcbClosed: boolean
+  mcbStates?: Record<string, boolean>
+  dimmerLevels?: Record<string, number>
   switchStates?: Record<string, boolean>
   torTripped?: boolean
   elcbTripped?: boolean
@@ -150,6 +152,8 @@ export function saveProjectSnapshot(
     exerciseId: input.exerciseId,
     moduleId: input.moduleId,
     mcbClosed: input.mcbClosed,
+    ...(input.mcbStates ? { mcbStates: cloneSnapshot(input.mcbStates) } : {}),
+    ...(input.dimmerLevels ? { dimmerLevels: cloneSnapshot(input.dimmerLevels) } : {}),
     ...(input.switchStates ? { switchStates: cloneSnapshot(input.switchStates) } : {}),
     ...(typeof input.torTripped === 'boolean' ? { torTripped: input.torTripped } : {}),
     ...(typeof input.elcbTripped === 'boolean' ? { elcbTripped: input.elcbTripped } : {}),

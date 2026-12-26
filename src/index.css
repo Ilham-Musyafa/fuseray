@@ -928,6 +928,24 @@
     color: #ffffff;
   }
 
+  .mcb-dock-btn.mcb-dock-tripped,
+  .mcb-dock-btn.mcb-dock-tripped[aria-pressed='true'] {
+    background-color: #dc2626;
+    border-color: #fca5a5;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.28);
+    animation: mcbTripPulse 900ms ease-in-out infinite alternate;
+  }
+
+  @keyframes mcbTripPulse {
+    from {
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.24);
+    }
+    to {
+      box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.48);
+    }
+  }
+
   .clear-dock-btn {
     display: inline-flex;
     align-items: center;

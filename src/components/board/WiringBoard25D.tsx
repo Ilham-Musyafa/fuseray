@@ -39,6 +39,7 @@ import {
   MARKET_WIRE_COLORS,
   REGIONAL_STANDARDS,
 } from '../../data/regionalStandards'
+import { checkBoardContinuity } from '../../engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
@@ -69,60 +70,6 @@ import {
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import { Component25D } from './Component25D'
 import { HardwarePickerModal } from './HardwarePickerModal'
-
-function checkContinuity(
-  wires: WireConnection[],
-  switchStates: Record<string, boolean>,
-  mcbClosed: boolean,
-  torTripped: boolean,
-  startKey: string,
-  targetKey: string,
-): boolean {
-  if (startKey === targetKey) return true
-  const adj = new Map<string, Set<string>>()
-  const link = (a: string, b: string) => {
-    if (!adj.has(a)) adj.set(a, new Set())
-    if (!adj.has(b)) adj.set(b, new Set())
-    adj.get(a)!.add(b)
-    adj.get(b)!.add(a)
-  }
-  for (const w of wires) {
-    link(`${w.fromComponentId}:${w.fromPinId}`, `${w.toComponentId}:${w.toPinId}`)
-  }
-  if (mcbClosed) {
-    link('mcb1:IN', 'mcb1:OUT')
-    link('mcb2:IN', 'mcb2:OUT')
-  }
-  if (switchStates.sw1) link('sw1:COM', 'sw1:L1')
-  if (switchStates['sw-ser:1']) link('sw-ser:COM', 'sw-ser:L1')
-  if (switchStates['sw-ser:2']) link('sw-ser:COM', 'sw-ser:L2')
-  link('sw-h1:COM', switchStates['sw-h1'] ? 'sw-h1:T2' : 'sw-h1:T1')
-  link('sw-h2:COM', switchStates['sw-h2'] ? 'sw-h2:T2' : 'sw-h2:T1')
-  if (switchStates['sw-cross']) {
-    link('sw-cross:A1', 'sw-cross:B2')
-    link('sw-cross:A2', 'sw-cross:B1')
-  } else {
-    link('sw-cross:A1', 'sw-cross:B1')
-    link('sw-cross:A2', 'sw-cross:B2')
-  }
-  if (!torTripped) link('tor1:95', 'tor1:96')
-  if (!switchStates['pb-stop']) link('pb-stop:1', 'pb-stop:2')
-  if (switchStates['pb-start']) link('pb-start:3', 'pb-start:4')
-
-  const visited = new Set<string>([startKey])
-  const queue = [startKey]
-  while (queue.length > 0) {
-    const curr = queue.shift()!
-    if (curr === targetKey) return true
-    for (const next of adj.get(curr) ?? []) {
-      if (!visited.has(next)) {
-        visited.add(next)
-        queue.push(next)
-      }
-    }
-  }
-  return false
-}
 
 const WIRE_COLORS: Record<WireType, string> = {
   L1: '#DC2626',
@@ -285,6 +232,7 @@ function buildWirePath(
 }
 
 interface TestedPinState {
+  exerciseId: string
   componentId: string
   pinId: string
   x: number
@@ -293,6 +241,7 @@ interface TestedPinState {
 }
 
 interface ProbePin {
+  exerciseId: string
   componentId: string
   pinId: string
   x: number
@@ -375,8 +324,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     examPassedSeconds,
     soundEnabled,
     mcbClosed,
+    mcbStates,
+    latchedContactorIds,
+    dimmerLevels,
     torTripped,
-    elcbTripped,
     ldrNightMode,
     wires,
     positionOverrides,
@@ -414,13 +365,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     setComponentWatts,
     removeCustomComponent,
     resetLayout,
-    toggleMcb,
+    toggleMcbById,
     toggleTorTrip,
     toggleElcbTrip,
     toggleLdrNightMode,
     toggleSwitch,
+    setMomentarySwitch,
+    cycleDimmer,
     selectComponent,
   } = useLabStore()
+
+  // Automatically hide Testpen & AVO probe readouts whenever mode turns off or exercise switches
+  const activeTestedPin =
+    testpenMode && testedPin?.exerciseId === activeExercise ? testedPin : null
+  const activeRedProbe =
+    multimeterMode && redProbe?.exerciseId === activeExercise ? redProbe : null
+  const activeBlackProbe =
+    multimeterMode && blackProbe?.exerciseId === activeExercise
+      ? blackProbe
+      : null
 
   useEffect(() => {
     if (!examMode || !examStartedAt || examPassedSeconds !== null) return
@@ -622,6 +585,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
   }, [])
 
+  const connectedCompIds = new Set<string>()
+  for (const w of wires) {
+    connectedCompIds.add(w.fromComponentId)
+    connectedCompIds.add(w.toComponentId)
+  }
+  const allMcbIds = effectiveComponents
+    .filter((c) => c.kind === 'mcb')
+    .map((c) => c.id)
+
   // Compute reactive ambient room light pools (warm 2700K, cool 6500K, emergency green)
   const COOL_WHITE_LAMPS = new Set([
     'lamp-tl',
@@ -643,7 +615,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     .map((comp) => {
       const isMainsLit = sim.energizedLampIds.includes(comp.id)
       const isEmergencyBackup =
-        comp.kind === 'lamp-emergency' && (!mcbClosed || sim.mcbTripped)
+        comp.kind === 'lamp-emergency' &&
+        connectedCompIds.has(comp.id) &&
+        (!mcbClosed || sim.mcbTripped)
       if (!isMainsLit && !isEmergencyBackup) return null
       if (
         !WARM_LAMPS.has(comp.kind) &&
@@ -652,8 +626,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       ) {
         return null
       }
-      const watts = comp.watts ?? getDefaultWattsForKind(comp.kind)
-      const radius = Math.min(245, Math.max(88, 70 + Math.sqrt(watts) * 12.5))
+      const brightness = isEmergencyBackup
+        ? 1
+        : (sim.dimmerBrightnessMap[comp.id] ?? 1)
+      const watts = (comp.watts ?? getDefaultWattsForKind(comp.kind)) * brightness
+      const radius = Math.min(
+        245,
+        Math.max(64, (70 + Math.sqrt(Math.max(1, watts)) * 12.5) * Math.max(0.55, brightness)),
+      )
       const gradientId =
         comp.kind === 'lamp-emergency'
           ? 'ambientEmergencyPool'
@@ -678,30 +658,35 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   )
 
   // Trigger procedural Web Audio SFX & micro-toasts when MCB/ELCB trips or KM1 latches
+  const hasOverloadTrip = sim.violations.some((v) => v.code === 'MCB_OVERLOAD_TRIP')
   useEffect(() => {
     if (sim.mcbTripped && !prevTrippedRef.current) {
       playShortCircuitZap(soundEnabled)
       pushToast(
-        locale === 'en'
-          ? '⚡ MCB Tripped — Short Circuit Detected!'
-          : '⚡ MCB Trip — Korsleting Terdeteksi!',
+        hasOverloadTrip && !sim.shortCircuit
+          ? locale === 'en'
+            ? '🔥 MCB Tripped — Branch Overload (I > Rating)!'
+            : '🔥 MCB Trip — Beban Lebih Melebihi Rating Ampere!'
+          : locale === 'en'
+            ? '⚡ MCB Tripped — Short Circuit Detected!'
+            : '⚡ MCB Trip — Korsleting Terdeteksi!',
         'danger',
       )
     }
     prevTrippedRef.current = sim.mcbTripped
-  }, [sim.mcbTripped, soundEnabled, locale])
+  }, [sim.mcbTripped, sim.shortCircuit, hasOverloadTrip, soundEnabled, locale])
 
   useEffect(() => {
-    if (elcbTripped && !prevElcbRef.current) {
+    if (sim.elcbTripped && !prevElcbRef.current) {
       pushToast(
         locale === 'en'
-          ? '🛡️ ELCB 30mA Tripped — Earth Leakage Protection!'
-          : '🛡️ ELCB 30mA Trip — Proteksi Anti-Setrum Aktif!',
+          ? '🛡️ ELCB 30mA Tripped — Current Imbalance / Leakage!'
+          : '🛡️ ELCB 30mA Trip — Arus Bocor / Ketidakseimbangan ΣI ≠ 0!',
         'danger',
       )
     }
-    prevElcbRef.current = elcbTripped
-  }, [elcbTripped, locale])
+    prevElcbRef.current = sim.elcbTripped
+  }, [sim.elcbTripped, locale])
 
   useEffect(() => {
     if (sim.contactorLatched && !prevLatchedRef.current) {
@@ -995,32 +980,60 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     applyZoom(zoomLevel + delta)
   }
 
+  const anyLiveBreaker =
+    !sim.shortCircuit &&
+    (allMcbIds.length > 0
+      ? allMcbIds.some(
+          (id) => (mcbStates[id] ?? mcbClosed) && !sim.trippedMcbIds.includes(id),
+        )
+      : mcbClosed && !sim.mcbTripped)
+
+  const measurePotentialBetween = (k1: string, k2: string): boolean => {
+    const isHot = (k: string) =>
+      sim.livePhaseNodes.includes(k) || sim.openNeutralLiveNodes.includes(k)
+    const isReturnRef = (k: string) =>
+      sim.liveNeutralNodes.includes(k) || sim.liveEarthNodes.includes(k)
+    return (isHot(k1) && isReturnRef(k2)) || (isHot(k2) && isReturnRef(k1))
+  }
+
   const onBoardPinClick = (componentId: string, pinId: string) => {
     if (editLayoutMode) return
     if (multimeterMode) {
       const coords = getPinCoords(effectiveComponents, componentId, pinId, view3dState)
       if (!coords) return
-      const probe: ProbePin = { componentId, pinId, x: coords.x, y: coords.y }
-      if (!redProbe || (redProbe && blackProbe)) {
+      const probe: ProbePin = {
+        exerciseId: activeExercise,
+        componentId,
+        pinId,
+        x: coords.x,
+        y: coords.y,
+      }
+      if (!activeRedProbe || (activeRedProbe && activeBlackProbe)) {
         setRedProbe(probe)
         setBlackProbe(null)
         playTestpenBeep(soundEnabled, false)
       } else {
         setBlackProbe(probe)
-        const k1 = `${redProbe.componentId}:${redProbe.pinId}`
+        const k1 = `${activeRedProbe.componentId}:${activeRedProbe.pinId}`
         const k2 = `${componentId}:${pinId}`
-        if (mcbClosed && !sim.mcbTripped) {
-          const p1Live = sim.livePhaseNodes.includes(k1)
-          const p2Live = sim.livePhaseNodes.includes(k2)
-          playTestpenBeep(soundEnabled, p1Live !== p2Live)
+        if (anyLiveBreaker) {
+          playTestpenBeep(soundEnabled, measurePotentialBetween(k1, k2))
         } else {
-          const isCont = checkContinuity(
+          const isCont = checkBoardContinuity(
+            effectiveComponents,
             wires,
-            switchStates,
             mcbClosed,
+            switchStates,
             torTripped,
+            sim.elcbTripped,
+            ldrNightMode,
             k1,
             k2,
+            {
+              mcbStates,
+              dimmerLevels,
+              prevLatchedContactorIds: latchedContactorIds,
+            },
           )
           playTestpenBeep(soundEnabled, isCont)
         }
@@ -1030,11 +1043,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
     if (testpenMode) {
       const coords = getPinCoords(effectiveComponents, componentId, pinId, view3dState)
+      const pinIdKey = `${componentId}:${pinId}`
       const isLive =
-        sim.livePhaseNodes.includes(`${componentId}:${pinId}`) && !sim.mcbTripped
+        !sim.shortCircuit &&
+        (sim.livePhaseNodes.includes(pinIdKey) ||
+          sim.openNeutralLiveNodes.includes(pinIdKey))
       playTestpenBeep(soundEnabled, isLive)
       if (coords) {
         setTestedPin({
+          exerciseId: activeExercise,
           componentId,
           pinId,
           x: coords.x,
@@ -1051,27 +1068,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   // Compute live Digital Multimeter reading when both Red & Black probes are placed
   const multimeterReading = (() => {
-    if (!multimeterMode || !redProbe || !blackProbe) return null
-    const k1 = `${redProbe.componentId}:${redProbe.pinId}`
-    const k2 = `${blackProbe.componentId}:${blackProbe.pinId}`
-    if (mcbClosed && !sim.mcbTripped) {
-      const p1Live = sim.livePhaseNodes.includes(k1)
-      const p2Live = sim.livePhaseNodes.includes(k2)
-      const volts = p1Live !== p2Live ? `${standardSpec.voltage}.0 V AC` : '0.0 V AC'
+    if (!multimeterMode || !activeRedProbe || !activeBlackProbe) return null
+    const k1 = `${activeRedProbe.componentId}:${activeRedProbe.pinId}`
+    const k2 = `${activeBlackProbe.componentId}:${activeBlackProbe.pinId}`
+    if (anyLiveBreaker) {
+      const hasFullVolt = measurePotentialBetween(k1, k2)
+      const volts = hasFullVolt ? `${standardSpec.voltage}.0 V AC` : '0.0 V AC'
       return {
         mode: 'AC VOLT',
         value: volts,
-        alert: p1Live !== p2Live,
+        alert: hasFullVolt,
         pins: `${k1} ↔ ${k2}`,
       }
     }
-    const isContinuous = checkContinuity(
+    const isContinuous = checkBoardContinuity(
+      effectiveComponents,
       wires,
-      switchStates,
       mcbClosed,
+      switchStates,
       torTripped,
+      sim.elcbTripped,
+      ldrNightMode,
       k1,
       k2,
+      {
+        mcbStates,
+        dimmerLevels,
+        prevLatchedContactorIds: latchedContactorIds,
+      },
     )
     return {
       mode: 'OHM / BEEP',
@@ -1086,7 +1110,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     : null
 
   const statusPillClass =
-    sim.mcbTripped || sim.torTripped
+    sim.mcbTripped || sim.torTripped || sim.elcbTripped
       ? 'sim-pill sim-pill-danger'
       : sim.violations.length > 0
         ? 'sim-pill sim-pill-warn'
@@ -1095,22 +1119,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           : 'board-badge'
 
   const statusPillText = sim.mcbTripped
-    ? locale === 'en'
-      ? '⚡ MCB TRIPPED · SHORT CIRCUIT'
-      : '⚡ MCB TRIP · KORSLETING'
-    : sim.torTripped
+    ? hasOverloadTrip && !sim.shortCircuit
       ? locale === 'en'
-        ? '🔥 TOR 95–96 TRIPPED · OVERLOAD'
-        : '🔥 TOR 95–96 TRIP · BEBAN LEBIH'
-      : sim.violations.length > 0
+        ? '🔥 MCB TRIPPED · OVERLOAD'
+        : '🔥 MCB TRIP · BEBAN LEBIH'
+      : locale === 'en'
+        ? '⚡ MCB TRIPPED · SHORT CIRCUIT'
+        : '⚡ MCB TRIP · KORSLETING'
+    : sim.elcbTripped
+      ? locale === 'en'
+        ? '🛡️ ELCB 30mA TRIPPED · LEAKAGE'
+        : '🛡️ ELCB 30mA TRIP · ARUS BOCOR'
+      : sim.torTripped
         ? locale === 'en'
-          ? `⚠ ${sim.violations.length} PUIL ISSUE`
-          : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
-        : sim.motorRunning
-          ? `✓ 3Φ MOTOR RUNNING · ${sim.loadWatts}W (${sim.loadAmps}A)`
-          : sim.isSafePass
-            ? `✓ ${standardSpec.shortLabel.split(' ')[0]} PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
-            : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
+          ? '🔥 TOR 95–96 TRIPPED · OVERLOAD'
+          : '🔥 TOR 95–96 TRIP · BEBAN LEBIH'
+        : sim.violations.length > 0
+          ? locale === 'en'
+            ? `⚠ ${sim.violations.length} PUIL ISSUE`
+            : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
+          : sim.motorRunning
+            ? `✓ 3Φ MOTOR RUNNING · ${sim.loadWatts}W (${sim.loadAmps}A)`
+            : sim.isSafePass
+              ? `✓ ${standardSpec.shortLabel.split(' ')[0]} PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+              : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
 
   const boardHintText = editLayoutMode
     ? locale === 'en'
@@ -1983,46 +2015,60 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </text>
 
         {/* Volumetric 3D / 2.5D Hardware Components */}
-        {effectiveComponents.map((comp) => (
-          <Component25D
-            key={comp.id}
-            component={comp}
-            locale={locale}
-            theme={roomNightMode ? 'dark' : theme}
-            standardSpec={standardSpec}
-            view3d={view3dState}
-            mcbClosed={mcbClosed}
-            mcbTripped={sim.mcbTripped}
-            torTripped={torTripped}
-            elcbTripped={elcbTripped}
-            ldrNightMode={ldrNightMode}
-            contactorLatched={sim.contactorLatched}
-            motorRunning={sim.motorRunning}
-            motorDirection={sim.motorDirection}
-            switchStates={switchStates}
-            pendingPin={pendingPin}
-            isSelected={selectedComponentId === comp.id}
-            isEnergized={sim.energizedLampIds.includes(comp.id)}
-            isSocketLive={sim.energizedSocketIds.includes(comp.id)}
-            isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
-            faultPins={faultPins}
-            guidedPins={guidedPins}
-            editLayoutMode={editLayoutMode}
-            isCustom={customCompIds.has(comp.id)}
-            onPinClick={onBoardPinClick}
-            onPinHover={(compId, pinId) =>
-              setHoveredPin(pinId ? { componentId: compId, pinId } : null)
-            }
-            onToggleMcb={toggleMcb}
-            onToggleTorTrip={toggleTorTrip}
-            onToggleElcbTrip={toggleElcbTrip}
-            onToggleLdrNightMode={toggleLdrNightMode}
-            onToggleSwitch={toggleSwitch}
-            onSelectComponent={selectComponent}
-            onStartDrag={handleStartDrag}
-            onRemoveCustom={removeCustomComponent}
-          />
-        ))}
+        {effectiveComponents.map((comp) => {
+          const isThisMcbClosed =
+            comp.kind === 'mcb' ? (mcbStates[comp.id] ?? mcbClosed) : mcbClosed
+          const isThisMcbTripped =
+            comp.kind === 'mcb'
+              ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
+              : sim.mcbTripped
+          return (
+            <Component25D
+              key={comp.id}
+              component={comp}
+              locale={locale}
+              theme={roomNightMode ? 'dark' : theme}
+              standardSpec={standardSpec}
+              view3d={view3dState}
+              mcbClosed={isThisMcbClosed}
+              mcbTripped={isThisMcbTripped}
+              torTripped={torTripped}
+              elcbTripped={sim.elcbTripped}
+              ldrNightMode={ldrNightMode}
+              contactorLatched={sim.contactorLatched}
+              isThisContactorLatched={sim.latchedContactorIds.includes(comp.id)}
+              motorRunning={sim.motorRunning}
+              motorDirection={sim.motorDirection}
+              switchStates={switchStates}
+              pendingPin={pendingPin}
+              isSelected={selectedComponentId === comp.id}
+              isEnergized={sim.energizedLampIds.includes(comp.id)}
+              brightnessFactor={sim.dimmerBrightnessMap[comp.id] ?? 1}
+              dimmerLevel={dimmerLevels[comp.id]}
+              hasWires={connectedCompIds.has(comp.id)}
+              isSocketLive={sim.energizedSocketIds.includes(comp.id)}
+              isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
+              faultPins={faultPins}
+              guidedPins={guidedPins}
+              editLayoutMode={editLayoutMode}
+              isCustom={customCompIds.has(comp.id)}
+              onPinClick={onBoardPinClick}
+              onPinHover={(compId, pinId) =>
+                setHoveredPin(pinId ? { componentId: compId, pinId } : null)
+              }
+              onToggleMcb={() => toggleMcbById(comp.id, allMcbIds)}
+              onToggleTorTrip={toggleTorTrip}
+              onToggleElcbTrip={toggleElcbTrip}
+              onToggleLdrNightMode={toggleLdrNightMode}
+              onToggleSwitch={toggleSwitch}
+              onMomentarySwitch={setMomentarySwitch}
+              onCycleDimmer={cycleDimmer}
+              onSelectComponent={selectComponent}
+              onStartDrag={handleStartDrag}
+              onRemoveCustom={removeCustomComponent}
+            />
+          )
+        })}
 
         {/* Connected 2.5D/3D Multi-Layer Wires */}
         <g
@@ -2069,9 +2115,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 wire.waypoints,
                 pinFanX,
               )
+              // Never fall back to live wireColorOverrides so changing Wire Color Studio
+              // only affects newly drawn wires (and Paint mode), never existing wires.
               const color =
                 wire.customColor ??
-                wireColorOverrides[wire.wireType] ??
+                standardSpec.wireColors[wire.wireType] ??
                 WIRE_COLORS[wire.wireType]
               const isHovered = hoveredWireId === wire.id
               const isWireSelected = selectedWireId === wire.id
@@ -2295,41 +2343,46 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           )}
 
           {/* Floating 2.5D/3D Neon Testpen Probe Readout (dynamically tracks 3D tilt/rotate & live power state) */}
-          {testedPin &&
+          {activeTestedPin &&
             (() => {
               const livePos =
                 getPinCoords(
                   effectiveComponents,
-                  testedPin.componentId,
-                  testedPin.pinId,
+                  activeTestedPin.componentId,
+                  activeTestedPin.pinId,
                   view3dState,
-                ) ?? { x: testedPin.x, y: testedPin.y }
-              const isLiveNow =
-                sim.livePhaseNodes.includes(
-                  `${testedPin.componentId}:${testedPin.pinId}`,
-                ) && !sim.mcbTripped
+                ) ?? { x: activeTestedPin.x, y: activeTestedPin.y }
+              const pinIdKey = `${activeTestedPin.componentId}:${activeTestedPin.pinId}`
+              const isPhaseLive =
+                sim.livePhaseNodes.includes(pinIdKey) && !sim.shortCircuit
+              const isOpenNeutralLive =
+                !isPhaseLive &&
+                sim.openNeutralLiveNodes.includes(pinIdKey) &&
+                !sim.shortCircuit
+              const isLiveNow = isPhaseLive || isOpenNeutralLive
+              const badgeW = isOpenNeutralLive ? 186 : 144
               return (
                 <g
-                  transform={`translate(${Math.min(1100, Math.max(80, livePos.x))}, ${
+                  transform={`translate(${Math.min(1090, Math.max(96, livePos.x))}, ${
                     livePos.y > 220 ? livePos.y - 54 : livePos.y + 42
                   })`}
                   pointerEvents="none"
                 >
                   <rect
-                    x={-72}
+                    x={-badgeW / 2}
                     y={-20}
-                    width={144}
+                    width={badgeW}
                     height={36}
                     rx={10}
-                    fill={isLiveNow ? '#991B1B' : '#14532D'}
-                    stroke={isLiveNow ? '#FCA5A5' : '#86EFAC'}
+                    fill={isOpenNeutralLive ? '#B45309' : isLiveNow ? '#991B1B' : '#14532D'}
+                    stroke={isOpenNeutralLive ? '#FDE047' : isLiveNow ? '#FCA5A5' : '#86EFAC'}
                     strokeWidth={1.8}
                   />
                   <circle
-                    cx={-54}
+                    cx={-badgeW / 2 + 18}
                     cy={-2}
                     r={6}
-                    fill={isLiveNow ? '#FF4500' : '#22C55E'}
+                    fill={isOpenNeutralLive ? '#FACC15' : isLiveNow ? '#FF4500' : '#22C55E'}
                     className={isLiveNow ? 'trip-flash' : undefined}
                   />
                   <text
@@ -2341,9 +2394,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     fontSize={10.5}
                     fontWeight={700}
                   >
-                    {isLiveNow
-                      ? `⚡ ${standardSpec.voltage}V LIVE`
-                      : '✓ 0V SAFE'}
+                    {isOpenNeutralLive
+                      ? `⚡ ${standardSpec.voltage}V LIVE (OPEN N)`
+                      : isPhaseLive
+                        ? `⚡ ${standardSpec.voltage}V LIVE`
+                        : '✓ 0V SAFE'}
                   </text>
                 </g>
               )
@@ -2351,15 +2406,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
           {/* 2-Probe Digital Multimeter Markers (dynamically locked to 3D elevated pins) */}
           {multimeterMode &&
-            redProbe &&
+            activeRedProbe &&
             (() => {
               const pos =
                 getPinCoords(
                   effectiveComponents,
-                  redProbe.componentId,
-                  redProbe.pinId,
+                  activeRedProbe.componentId,
+                  activeRedProbe.pinId,
                   view3dState,
-                ) ?? { x: redProbe.x, y: redProbe.y }
+                ) ?? { x: activeRedProbe.x, y: activeRedProbe.y }
               return (
                 <g transform={`translate(${pos.x}, ${pos.y})`} pointerEvents="none">
                   <circle r={12} fill="rgba(220, 38, 38, 0.25)" stroke="#DC2626" strokeWidth={2.2} />
@@ -2370,15 +2425,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               )
             })()}
           {multimeterMode &&
-            blackProbe &&
+            activeBlackProbe &&
             (() => {
               const pos =
                 getPinCoords(
                   effectiveComponents,
-                  blackProbe.componentId,
-                  blackProbe.pinId,
+                  activeBlackProbe.componentId,
+                  activeBlackProbe.pinId,
                   view3dState,
-                ) ?? { x: blackProbe.x, y: blackProbe.y }
+                ) ?? { x: activeBlackProbe.x, y: activeBlackProbe.y }
               return (
                 <g transform={`translate(${pos.x}, ${pos.y})`} pointerEvents="none">
                   <circle r={12} fill="rgba(15, 23, 42, 0.25)" stroke="#0F172A" strokeWidth={2.2} />
@@ -2412,7 +2467,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               >
                 {multimeterReading
                   ? multimeterReading.value
-                  : redProbe
+                  : activeRedProbe
                     ? 'PICK COM (−)'
                     : 'PICK RED (+)'}
               </text>

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import type { MentorPipelineResult } from '../../agents/mentorPipeline'
 import { MARKET_WIRE_COLORS } from '../../data/regionalStandards'
-import { TRANSLATIONS } from '../../i18n/translations'
+import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from '../../store/useLabStore'
 import type { MentorTabId, SimulationResult } from '../../types/circuit'
 
@@ -273,9 +273,11 @@ export function MentorPanel({
               <button
                 type="button"
                 className="next-action-btn"
-                onClick={() =>
-                  setActiveExercise(report.coach.nextExerciseId!, 'lighting')
-                }
+                onClick={() => {
+                  const nextId = report.coach.nextExerciseId!
+                  const meta = EXERCISES.find((ex) => ex.id === nextId)
+                  setActiveExercise(nextId, meta?.moduleId ?? 'lighting')
+                }}
               >
                 <span>
                   {locale === 'en' ? 'Start Next Module' : 'Mulai Latihan Berikutnya'}

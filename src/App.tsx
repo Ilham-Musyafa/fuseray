@@ -30,6 +30,7 @@ import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
   REGIONAL_STANDARD_LIST,
+  REGIONAL_STANDARDS,
   type RegionalStandardId,
 } from './data/regionalStandards'
 import { solveCircuit } from './engine/circuitSolver'
@@ -56,6 +57,9 @@ export function App() {
     wireRoutingStyle,
     soundEnabled,
     mcbClosed,
+    mcbStates,
+    latchedContactorIds,
+    dimmerLevels,
     torTripped,
     elcbTripped,
     ldrNightMode,
@@ -75,6 +79,7 @@ export function App() {
     setActiveExercise,
     setSelectedWireType,
     toggleMcb,
+    syncLatchedContactors,
     loadPreset,
     loadCustomLoadout,
     loadSavedProject,
@@ -105,6 +110,8 @@ export function App() {
       exerciseId: activeExercise,
       moduleId: activeModule,
       mcbClosed,
+      mcbStates,
+      dimmerLevels,
       switchStates,
       torTripped,
       elcbTripped,
@@ -121,6 +128,8 @@ export function App() {
       activeExercise,
       activeModule,
       mcbClosed,
+      mcbStates,
+      dimmerLevels,
       switchStates,
       torTripped,
       elcbTripped,
@@ -268,6 +277,8 @@ export function App() {
     return [...base, ...customComponents]
   }, [currentLayout.components, componentSwaps, wattageOverrides, customComponents])
 
+  const supplyVoltage = REGIONAL_STANDARDS[regionalStandard].voltage
+
   const sim = useMemo(
     () =>
       solveCircuit(
@@ -278,17 +289,31 @@ export function App() {
         torTripped,
         elcbTripped,
         ldrNightMode,
+        {
+          mcbStates,
+          prevLatchedContactorIds: latchedContactorIds,
+          supplyVoltage,
+          dimmerLevels,
+        },
       ),
     [
       activeComponents,
       wires,
       mcbClosed,
+      mcbStates,
+      latchedContactorIds,
+      supplyVoltage,
+      dimmerLevels,
       switchStates,
       torTripped,
       elcbTripped,
       ldrNightMode,
     ],
   )
+
+  useEffect(() => {
+    syncLatchedContactors(sim.latchedContactorIds)
+  }, [sim.latchedContactorIds, syncLatchedContactors])
 
   useEffect(() => {
     if (sim.isSafePass) {
@@ -587,7 +612,7 @@ export function App() {
         <button
           id="mcb-main-toggle"
           type="button"
-          className="mcb-dock-btn"
+          className={sim.mcbTripped ? 'mcb-dock-btn mcb-dock-tripped' : 'mcb-dock-btn'}
           aria-pressed={mcbClosed}
           onClick={toggleMcb}
         >
