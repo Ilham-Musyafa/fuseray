@@ -425,8 +425,8 @@ export const useLabStore = create<LabState>((set, get) => ({
 
   moveComponent: (componentId, rawX, rawY) =>
     set((state) => {
-      const snappedX = Math.max(24, Math.min(760, Math.round(rawX / 10) * 10))
-      const snappedY = Math.max(46, Math.min(370, Math.round(rawY / 10) * 10))
+      const snappedX = Math.max(24, Math.min(1040, Math.round(rawX / 10) * 10))
+      const snappedY = Math.max(46, Math.min(530, Math.round(rawY / 10) * 10))
       return {
         positionOverrides: {
           ...state.positionOverrides,

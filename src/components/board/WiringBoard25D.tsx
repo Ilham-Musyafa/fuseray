@@ -5,10 +5,13 @@ import {
   Compass,
   Copy,
   LayoutGrid,
+  Maximize2,
+  Moon,
   Plus,
   Printer,
   Redo2,
   RotateCcw,
+  Sun,
   Target,
   Trash2,
   Undo2,
@@ -278,16 +281,31 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const prevTrippedRef = useRef(false)
   const prevLatchedRef = useRef(false)
+  const prevElcbRef = useRef(false)
+  const toastTimerRef = useRef<number | null>(null)
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(
     null,
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null)
+  const [roomNightMode, setRoomNightMode] = useState(false)
+  const [toast, setToast] = useState<{
+    id: number
+    text: string
+    tone: 'info' | 'success' | 'danger'
+  } | null>(null)
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [panning, setPanning] = useState<{
+    startClientX: number
+    startClientY: number
+    startPanX: number
+    startPanY: number
+  } | null>(null)
   const [examElapsed, setExamElapsed] = useState(0)
   const [showExamHint, setShowExamHint] = useState(false)
   const [pickerMode, setPickerMode] = useState<'add' | 'swap' | null>(null)
@@ -468,12 +486,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return `${formatWireLabel(hoveredWire)} · ${hoveredWire.wireType} · ${voltBadge}`
   })()
 
+  const pinWireCounts = (() => {
+    const counts = new Map<string, number>()
+    for (const w of wires) {
+      const k1 = `${w.fromComponentId}:${w.fromPinId}`
+      const k2 = `${w.toComponentId}:${w.toPinId}`
+      counts.set(k1, (counts.get(k1) ?? 0) + 1)
+      counts.set(k2, (counts.get(k2) ?? 0) + 1)
+    }
+    return counts
+  })()
+
   const hoveredPinText = (() => {
     if (!hoveredPin) return null
     const comp = effectiveComponents.find((c) => c.id === hoveredPin.componentId)
     const pin = comp?.pins.find((p) => p.id === hoveredPin.pinId)
     if (!comp || !pin) return null
-    return describePinRole(comp, pin, locale, standardSpec.voltage)
+    const base = describePinRole(comp, pin, locale, standardSpec.voltage)
+    const cnt = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
+    if (cnt === 0) return base
+    const suffix =
+      locale === 'en'
+        ? cnt === 1
+          ? ' · 1 wire (click to couple)'
+          : ` · ${cnt} wires coupled`
+        : cnt === 1
+          ? ' · 1 kabel (klik untuk kopel)'
+          : ` · ${cnt} kabel dikopel`
+    return `${base}${suffix}`
   })()
 
   // Magnetic Pin Snap: lock rubber-band wire to nearest valid target pin within 28px
@@ -519,13 +559,105 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return comp ? `${comp.tag}·${pin?.label ?? pendingPin.pinId}` : pendingPin.pinId
   })()
 
-  // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
+  const pushToast = (text: string, tone: 'info' | 'success' | 'danger' = 'info') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+    }
+    setToast({ id: Date.now(), text, tone })
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 2600)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
+
+  // Compute reactive ambient room light pools (warm 2700K, cool 6500K, emergency green)
+  const COOL_WHITE_LAMPS = new Set([
+    'lamp-tl',
+    'lamp-panel',
+    'lamp-floodlight',
+    'lamp-pju',
+  ])
+  const WARM_LAMPS = new Set([
+    'lamp',
+    'lamp-downlight',
+    'lamp-spotlight',
+    'lamp-sconce',
+    'lamp-pendant',
+    'lamp-strip',
+    'lamp-bollard',
+  ])
+
+  const ambientLightPools = effectiveComponents
+    .map((comp) => {
+      const isMainsLit = sim.energizedLampIds.includes(comp.id)
+      const isEmergencyBackup =
+        comp.kind === 'lamp-emergency' && (!mcbClosed || sim.mcbTripped)
+      if (!isMainsLit && !isEmergencyBackup) return null
+      if (
+        !WARM_LAMPS.has(comp.kind) &&
+        !COOL_WHITE_LAMPS.has(comp.kind) &&
+        comp.kind !== 'lamp-emergency'
+      ) {
+        return null
+      }
+      const watts = comp.watts ?? getDefaultWattsForKind(comp.kind)
+      const radius = Math.min(245, Math.max(88, 70 + Math.sqrt(watts) * 12.5))
+      const gradientId =
+        comp.kind === 'lamp-emergency'
+          ? 'ambientEmergencyPool'
+          : COOL_WHITE_LAMPS.has(comp.kind)
+            ? 'ambientCoolPool'
+            : 'ambientWarmPool'
+      return {
+        id: comp.id,
+        cx: comp.x + comp.width / 2,
+        cy: comp.y + comp.height / 2,
+        radius,
+        watts,
+        gradientId,
+        isEmergencyBackup,
+      }
+    })
+    .filter((p): p is NonNullable<typeof p> => p !== null)
+
+  // Estimated room illuminance (~90 lm/W over ~12 m² room area => ~7.5 lx/W)
+  const estimatedRoomLux = Math.round(
+    ambientLightPools.reduce((sum, p) => sum + p.watts * 7.5, 0),
+  )
+
+  // Trigger procedural Web Audio SFX & micro-toasts when MCB/ELCB trips or KM1 latches
   useEffect(() => {
     if (sim.mcbTripped && !prevTrippedRef.current) {
       playShortCircuitZap(soundEnabled)
+      pushToast(
+        locale === 'en'
+          ? '⚡ MCB Tripped — Short Circuit Detected!'
+          : '⚡ MCB Trip — Korsleting Terdeteksi!',
+        'danger',
+      )
     }
     prevTrippedRef.current = sim.mcbTripped
-  }, [sim.mcbTripped, soundEnabled])
+  }, [sim.mcbTripped, soundEnabled, locale])
+
+  useEffect(() => {
+    if (elcbTripped && !prevElcbRef.current) {
+      pushToast(
+        locale === 'en'
+          ? '🛡️ ELCB 30mA Tripped — Earth Leakage Protection!'
+          : '🛡️ ELCB 30mA Trip — Proteksi Anti-Setrum Aktif!',
+        'danger',
+      )
+    }
+    prevElcbRef.current = elcbTripped
+  }, [elcbTripped, locale])
 
   useEffect(() => {
     if (sim.contactorLatched && !prevLatchedRef.current) {
@@ -557,14 +689,49 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pendingPin, cancelPendingPin, selectedWireId, selectedComponentId, selectComponent])
 
+  const BOARD_W = 1200
+  const BOARD_H = 680
+  const camW = BOARD_W / zoomLevel
+  const camH = BOARD_H / zoomLevel
+  const maxPanX = Math.max(0, (BOARD_W - camW) / 2 + 120)
+  const maxPanY = Math.max(0, (BOARD_H - camH) / 2 + 90)
+  const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, pan.x))
+  const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, pan.y))
+  const camX = (BOARD_W - camW) / 2 + clampedPanX
+  const camY = (BOARD_H - camH) / 2 + clampedPanY
+
+  const applyZoom = (next: number) => {
+    const clamped = Math.max(0.65, Math.min(2.2, Number(next.toFixed(2))))
+    setZoomLevel(clamped)
+    if (clamped <= 1) {
+      setPan({ x: 0, y: 0 })
+    }
+  }
+
+  const resetCamera = () => {
+    setZoomLevel(1)
+    setPan({ x: 0, y: 0 })
+  }
+
   const getSvgCoords = (e: React.MouseEvent<SVGElement>): WirePoint | null => {
     if (!svgRef.current) return null
     const rect = svgRef.current.getBoundingClientRect()
-    const scaleX = 920 / rect.width
-    const scaleY = 540 / rect.height
+    const svgAspect = camW / camH
+    const boxAspect = rect.width / rect.height
+    let renderW = rect.width
+    let renderH = rect.height
+    let offsetX = 0
+    let offsetY = 0
+    if (boxAspect > svgAspect) {
+      renderW = rect.height * svgAspect
+      offsetX = (rect.width - renderW) / 2
+    } else {
+      renderH = rect.width / svgAspect
+      offsetY = (rect.height - renderH) / 2
+    }
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: camX + ((e.clientX - rect.left - offsetX) / renderW) * camW,
+      y: camY + ((e.clientY - rect.top - offsetY) / renderH) * camH,
     }
   }
 
@@ -582,7 +749,35 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     })
   }
 
+  const handlePointerDownSvg = (e: React.PointerEvent<SVGSVGElement>) => {
+    // Allow smooth canvas pan when zoomed in (left-drag on empty board) or middle-mouse drag
+    if (dragging || pendingPin || editLayoutMode) return
+    const isMiddle = e.button === 1
+    const isEmptyBoard =
+      e.target === svgRef.current ||
+      (e.target instanceof Element && e.target.getAttribute('data-board-bg') === 'true')
+    if (isMiddle || (zoomLevel > 1.02 && isEmptyBoard && e.button === 0)) {
+      if (isMiddle) e.preventDefault()
+      setPanning({
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startPanX: clampedPanX,
+        startPanY: clampedPanY,
+      })
+    }
+  }
+
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (panning && svgRef.current) {
+      const rect = svgRef.current.getBoundingClientRect()
+      const dx = ((e.clientX - panning.startClientX) / rect.width) * camW
+      const dy = ((e.clientY - panning.startClientY) / rect.height) * camH
+      setPan({
+        x: Math.max(-maxPanX, Math.min(maxPanX, panning.startPanX - dx)),
+        y: Math.max(-maxPanY, Math.min(maxPanY, panning.startPanY - dy)),
+      })
+      return
+    }
     if (dragging) {
       const pt = getSvgCoords(e)
       if (pt) {
@@ -597,6 +792,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     if (!pendingPin) return
     const pt = getSvgCoords(e)
     if (pt) setCursorPos(pt)
+  }
+
+  const handleWheelSvg = (e: React.WheelEvent<SVGSVGElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return
+    e.preventDefault()
+    const delta = e.deltaY < 0 ? 0.12 : -0.12
+    applyZoom(zoomLevel + delta)
   }
 
   const onBoardPinClick = (componentId: string, pinId: string) => {
@@ -816,6 +1018,46 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
+          </button>
+          <button
+            id="btn-room-night-mode"
+            type="button"
+            className={
+              roomNightMode
+                ? 'board-tool-btn night-room-btn-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={roomNightMode}
+            onClick={() => {
+              const next = !roomNightMode
+              setRoomNightMode(next)
+              pushToast(
+                next
+                  ? locale === 'en'
+                    ? '🌙 Night Room View — Lamps now cast reactive Watt/Lux light pools!'
+                    : '🌙 Mode Ruang Gelap — Lampu memancarkan cahaya reaktif sesuai Watt & Lux!'
+                  : locale === 'en'
+                    ? '☀️ Daylight Workbench View restored'
+                    : '☀️ Mode Siang Papan Praktik dikembalikan',
+                'info',
+              )
+            }}
+            title={
+              locale === 'en'
+                ? 'Toggle Night Room Lighting to preview real lamp illumination & Lux'
+                : 'Aktifkan Mode Ruang Gelap untuk melihat pancaran cahaya & Lux lampu nyata'
+            }
+          >
+            {roomNightMode ? <Sun size={13} /> : <Moon size={13} />}
+            <span>
+              {roomNightMode
+                ? locale === 'en'
+                  ? 'Day'
+                  : 'Siang'
+                : locale === 'en'
+                  ? 'Night'
+                  : 'Malam'}
+            </span>
           </button>
           <button
             id="btn-undo"
@@ -1049,19 +1291,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       >
         <svg
           ref={svgRef}
-          viewBox="0 0 920 540"
-          className="wiring-svg"
-          style={
-            zoomLevel !== 1
-              ? {
-                  transform: `scale(${zoomLevel})`,
-                  transformOrigin: 'top center',
-                }
-              : undefined
-          }
+          viewBox={`${camX} ${camY} ${camW} ${camH}`}
+          className={panning ? 'wiring-svg wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg wiring-svg-pannable' : 'wiring-svg'}
+          onPointerDown={handlePointerDownSvg}
           onPointerMove={handlePointerMove}
-          onPointerUp={() => setDragging(null)}
-          onPointerLeave={() => setDragging(null)}
+          onPointerUp={() => {
+            setDragging(null)
+            setPanning(null)
+          }}
+          onPointerLeave={() => {
+            setDragging(null)
+            setPanning(null)
+          }}
+          onWheel={handleWheelSvg}
           onContextMenu={(e) => {
             if (pendingPin) {
               e.preventDefault()
@@ -1155,26 +1397,121 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <stop offset="0%" stopColor="#FACC15" stopOpacity="0.55" />
             <stop offset="100%" stopColor="#FACC15" stopOpacity="0" />
           </radialGradient>
+
+          <linearGradient id="panelBackplateNight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#070B14" />
+            <stop offset="100%" stopColor="#0D1424" />
+          </linearGradient>
+
+          <radialGradient id="ambientWarmPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FEF08A" stopOpacity="0.68" />
+            <stop offset="42%" stopColor="#F59E0B" stopOpacity="0.32" />
+            <stop offset="78%" stopColor="#D97706" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="ambientCoolPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.68" />
+            <stop offset="45%" stopColor="#38BDF8" stopOpacity="0.28" />
+            <stop offset="80%" stopColor="#0284C7" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+          </radialGradient>
+
+          <radialGradient id="ambientEmergencyPool" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#86EFAC" stopOpacity="0.72" />
+            <stop offset="45%" stopColor="#22C55E" stopOpacity="0.32" />
+            <stop offset="82%" stopColor="#16A34A" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#22C55E" stopOpacity="0" />
+          </radialGradient>
+
+          <clipPath id="panelBackplateClip">
+            <rect x={14} y={14} width={1172} height={652} rx={20} />
+          </clipPath>
+
+          <pattern id="panelDotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle
+              cx="12"
+              cy="12"
+              r="1"
+              fill={roomNightMode ? '#334155' : isLight ? '#CBD5E1' : '#1E293B'}
+              opacity={roomNightMode ? 0.35 : 0.48}
+            />
+          </pattern>
         </defs>
 
-        {/* Architectural Panel Backplate */}
+        {/* Architectural Panel Backplate (Expanded 1200x680 Workbench) */}
         <rect
-          x={12}
-          y={12}
-          width={896}
-          height={516}
-          rx={18}
-          fill="url(#panelBackplate)"
-          stroke={isLight ? '#E2E8F0' : '#273142'}
+          data-board-bg="true"
+          x={14}
+          y={14}
+          width={1172}
+          height={652}
+          rx={20}
+          fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
+          stroke={roomNightMode ? '#1E293B' : isLight ? '#E2E8F0' : '#273142'}
           strokeWidth={1.5}
         />
+        <rect
+          data-board-bg="true"
+          x={14}
+          y={14}
+          width={1172}
+          height={652}
+          rx={20}
+          fill="url(#panelDotGrid)"
+          pointerEvents="none"
+        />
+
+        {/* Reactive Ambient Room Light Pools (scales with real Wattage & color temperature) */}
+        {ambientLightPools.length > 0 && (
+          <g clipPath="url(#panelBackplateClip)" pointerEvents="none">
+            {ambientLightPools.map((pool) => (
+              <circle
+                key={`pool-${pool.id}`}
+                cx={pool.cx}
+                cy={pool.cy}
+                r={roomNightMode ? pool.radius : pool.radius * 0.58}
+                fill={`url(#${pool.gradientId})`}
+                opacity={roomNightMode ? 0.95 : 0.24}
+              />
+            ))}
+          </g>
+        )}
+
+        {/* Night Room Live Illuminance (Lux) Readout Badge */}
+        {roomNightMode && (
+          <g transform="translate(56, 26)" pointerEvents="none">
+            <rect
+              x={0}
+              y={0}
+              width={estimatedRoomLux > 0 ? 186 : 158}
+              height={24}
+              rx={12}
+              fill="rgba(15, 23, 42, 0.85)"
+              stroke={estimatedRoomLux > 0 ? '#FACC15' : '#475569'}
+              strokeWidth={1.2}
+            />
+            <text
+              x={12}
+              y={15.5}
+              fill={estimatedRoomLux > 0 ? '#FEF08A' : '#94A3B8'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
+              fontWeight={700}
+            >
+              {estimatedRoomLux > 0
+                ? `🌙 ROOM · ~${estimatedRoomLux} lx (${sim.loadWatts}W)`
+                : '🌙 DARK ROOM · 0 lx'}
+            </text>
+          </g>
+        )}
 
         {/* Corner mounting bolts */}
         {[
-          [32, 32],
-          [888, 32],
-          [32, 508],
-          [888, 508],
+          [36, 36],
+          [1164, 36],
+          [36, 644],
+          [1164, 644],
         ].map(([cx, cy], idx) => (
           <g key={idx} transform={`translate(${cx}, ${cy})`}>
             <circle
@@ -1188,7 +1525,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               y1={-3}
               x2={3}
               y2={3}
-              stroke={isLight ? '#64748B' : '#64748B'}
+              stroke="#64748B"
               strokeWidth={1.2}
             />
           </g>
@@ -1199,42 +1536,56 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <rect
             x={0}
             y={7}
-            width={848}
+            width={1128}
             height={28}
             rx={3}
             fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
           />
-          <rect x={0} y={0} width={848} height={28} rx={3} fill="url(#dinRailMetal)" />
-          <line x1={8} y1={6} x2={840} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
-          <line x1={8} y1={22} x2={840} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
+          <rect x={0} y={0} width={1128} height={28} rx={3} fill="url(#dinRailMetal)" />
+          <line x1={8} y1={6} x2={1120} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
+          <line x1={8} y1={22} x2={1120} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
         </g>
 
-        {/* Bottom Wall-Mount Rail */}
+        {/* Middle Wall-Mount Rail */}
         <g transform="translate(36, 388)">
           <rect
             x={0}
             y={7}
-            width={848}
+            width={1128}
             height={26}
             rx={3}
             fill={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.45)'}
           />
-          <rect x={0} y={0} width={848} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
+          <rect x={0} y={0} width={1128} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
+        </g>
+
+        {/* Lower Expansion Rail (Extra Custom Switches, Lamps & Sockets) */}
+        <g transform="translate(36, 566)" opacity={0.78}>
+          <rect
+            x={0}
+            y={6}
+            width={1128}
+            height={24}
+            rx={3}
+            fill={isLight ? 'rgba(15,23,42,0.08)' : 'rgba(0,0,0,0.4)'}
+          />
+          <rect x={0} y={0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
         </g>
 
         {/* Wiring Conduit Channel */}
         <rect
+          data-board-bg="true"
           x={42}
           y={258}
-          width={836}
+          width={1116}
           height={42}
           rx={8}
-          fill={isLight ? '#F8FAFC' : '#0B0F16'}
-          stroke={isLight ? '#CBD5E1' : '#1E293B'}
+          fill={roomNightMode ? 'rgba(9, 14, 26, 0.72)' : isLight ? '#F8FAFC' : '#0B0F16'}
+          stroke={roomNightMode ? '#1E293B' : isLight ? '#CBD5E1' : '#1E293B'}
           strokeDasharray="6 6"
         />
         <text
-          x={460}
+          x={600}
           y={283}
           textAnchor="middle"
           fill={isLight ? '#94A3B8' : '#334155'}
@@ -1251,7 +1602,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             key={comp.id}
             component={comp}
             locale={locale}
-            theme={theme}
+            theme={roomNightMode ? 'dark' : theme}
             standardSpec={standardSpec}
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
@@ -1290,7 +1641,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <g
           className="wire-layer"
           pointerEvents={
-            testpenMode || multimeterMode || editLayoutMode ? 'none' : undefined
+            testpenMode || multimeterMode || editLayoutMode || pendingPin
+              ? 'none'
+              : undefined
           }
         >
           {wires.map((wire, idx) => {
@@ -1580,7 +1933,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </g>
           )}
           {multimeterMode && (
-            <g transform="translate(716, 20)" pointerEvents="none">
+            <g transform="translate(996, 26)" pointerEvents="none">
               <rect
                 x={0}
                 y={0}
@@ -1643,6 +1996,75 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             />
           )}
         </g>
+
+        {/* Top-most Interactive Pin Hit-Target Layer (ensures occupied pins can always be coupled/looped without hitting existing wires) */}
+        {!editLayoutMode && (
+          <g className="pin-hit-layer">
+            {effectiveComponents.map((comp) =>
+              comp.pins.map((pin) => {
+                const cx = comp.x + pin.dx
+                const cy = comp.y + pin.dy
+                const wireCount = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
+                const isPendingThis =
+                  pendingPin?.componentId === comp.id &&
+                  pendingPin?.pinId === pin.id
+                const isHoveredThis =
+                  hoveredPin?.componentId === comp.id &&
+                  hoveredPin?.pinId === pin.id
+
+                return (
+                  <g key={`pin-top-${comp.id}-${pin.id}`}>
+                    {/* Coupled multi-wire terminal indicator ring */}
+                    {wireCount >= 2 && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={8}
+                        fill="none"
+                        stroke="#FACC15"
+                        strokeWidth={1.6}
+                        strokeDasharray="3 2"
+                        pointerEvents="none"
+                      />
+                    )}
+                    {/* Subtle hover halo when pointing at an occupied or free pin */}
+                    {isHoveredThis && !isPendingThis && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={11}
+                        fill="rgba(59, 130, 246, 0.16)"
+                        stroke="#3B82F6"
+                        strokeWidth={1.5}
+                        pointerEvents="none"
+                      />
+                    )}
+                    {/* Always-reachable pin hit target on top of wire layer */}
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={12}
+                      fill="transparent"
+                      style={{
+                        cursor:
+                          testpenMode || multimeterMode ? 'crosshair' : 'pointer',
+                      }}
+                      data-pin-top={`${comp.id}:${pin.id}`}
+                      onPointerEnter={() =>
+                        setHoveredPin({ componentId: comp.id, pinId: pin.id })
+                      }
+                      onPointerLeave={() => setHoveredPin(null)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onBoardPinClick(comp.id, pin.id)
+                      }}
+                    />
+                  </g>
+                )
+              }),
+            )}
+          </g>
+        )}
         </svg>
       </div>
 
@@ -1741,6 +2163,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={() => {
               removeWire(selectedWire.id)
               setSelectedWireId(null)
+              pushToast(
+                locale === 'en' ? '✓ Wire removed' : '✓ Kabel dilepas',
+                'info',
+              )
             }}
           >
             <Trash2 size={12} />
@@ -1811,6 +2237,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   y: Math.min(370, selectedComp.y + 24),
                 },
               )
+              pushToast(
+                locale === 'en'
+                  ? `✓ Duplicated ${selectedComp.tag}`
+                  : `✓ Berhasil duplikat ${selectedComp.tag}`,
+                'success',
+              )
             }}
             title={locale === 'en' ? 'Duplicate component' : 'Duplikat komponen'}
           >
@@ -1822,7 +2254,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               id="btn-delete-component"
               type="button"
               className="ctx-btn ctx-btn-danger"
-              onClick={() => removeCustomComponent(selectedComp.id)}
+              onClick={() => {
+                removeCustomComponent(selectedComp.id)
+                pushToast(
+                  locale === 'en' ? '✓ Component removed' : '✓ Komponen dihapus',
+                  'info',
+                )
+              }}
             >
               <Trash2 size={12} />
               <span>{locale === 'en' ? 'Delete' : 'Hapus'}</span>
@@ -1839,6 +2277,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
+      {/* Micro-Toast Feedback Pill (bottom-left, non-intrusive) */}
+      {toast && (
+        <div
+          id="board-micro-toast"
+          key={toast.id}
+          className={`board-micro-toast board-micro-toast-${toast.tone}`}
+          role="status"
+          aria-live="polite"
+        >
+          {toast.text}
+        </div>
+      )}
+
       {/* Bottom Floating Canvas Overlays: Pin/Wire Hover Tooltip & Zoom/Fit Pill */}
       {(hoveredPinText || hoveredWireText) && (
         <div className="pin-hover-tooltip" role="tooltip">
@@ -1846,37 +2297,67 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      <div className="canvas-zoom-pill" aria-label="Canvas zoom controls">
-        <button
-          id="btn-zoom-out"
-          type="button"
-          className="zoom-pill-btn"
-          onClick={() => setZoomLevel((z) => Math.max(0.8, Number((z - 0.1).toFixed(2))))}
-          title={locale === 'en' ? 'Zoom Out' : 'Perkecil'}
-          aria-label="Zoom out"
-        >
-          −
-        </button>
-        <button
-          id="btn-zoom-fit"
-          type="button"
-          className="zoom-pill-value"
-          onClick={() => setZoomLevel(1)}
-          title={locale === 'en' ? 'Reset to 100% Fit' : 'Paskan 100%'}
-        >
-          {Math.round(zoomLevel * 100)}%
-        </button>
+      {/* Smooth Vertical Floating Zoom Sidebar Rail (Figma / CAD style) */}
+      <aside
+        id="canvas-zoom-rail"
+        className="canvas-zoom-rail"
+        aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
+      >
         <button
           id="btn-zoom-in"
           type="button"
-          className="zoom-pill-btn"
-          onClick={() => setZoomLevel((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))))}
-          title={locale === 'en' ? 'Zoom In' : 'Perbesar'}
+          className="zoom-rail-btn"
+          onClick={() => applyZoom(zoomLevel + 0.15)}
+          title={locale === 'en' ? 'Zoom In (Ctrl + Scroll Up)' : 'Perbesar (Ctrl + Scroll)'}
           aria-label="Zoom in"
         >
-          +
+          <ZoomIn size={14} />
         </button>
-      </div>
+
+        <div className="zoom-slider-wrap">
+          <input
+            id="input-zoom-slider"
+            type="range"
+            className="zoom-rail-slider"
+            min={0.65}
+            max={2.2}
+            step={0.05}
+            value={zoomLevel}
+            onChange={(e) => applyZoom(Number(e.target.value))}
+            aria-label={locale === 'en' ? 'Zoom level slider' : 'Slider tingkat zoom'}
+          />
+        </div>
+
+        <button
+          id="btn-zoom-out"
+          type="button"
+          className="zoom-rail-btn"
+          onClick={() => applyZoom(zoomLevel - 0.15)}
+          title={locale === 'en' ? 'Zoom Out (Ctrl + Scroll Down)' : 'Perkecil (Ctrl + Scroll)'}
+          aria-label="Zoom out"
+        >
+          <ZoomOut size={14} />
+        </button>
+
+        <div className="zoom-rail-divider" />
+
+        <button
+          id="btn-zoom-fit"
+          type="button"
+          className={
+            zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0
+              ? 'zoom-rail-pct zoom-rail-pct-active'
+              : 'zoom-rail-pct'
+          }
+          onClick={resetCamera}
+          title={locale === 'en' ? 'Reset to 100% Fit' : 'Paskan 100%'}
+        >
+          <span>{Math.round(zoomLevel * 100)}%</span>
+          {(zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0) && (
+            <Maximize2 size={11} />
+          )}
+        </button>
+      </aside>
       <HardwarePickerModal
         open={pickerMode !== null}
         mode={pickerMode ?? 'add'}
