@@ -1467,7 +1467,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             key={comp.id}
             component={comp}
             locale={locale}
-            theme={theme}
+            theme={roomNightMode ? 'dark' : theme}
             standardSpec={standardSpec}
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
