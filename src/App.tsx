@@ -7,6 +7,7 @@ import {
   Download,
   Moon,
   Power,
+  Printer,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
@@ -22,6 +23,7 @@ import {
 } from './agents/mentorPipeline'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
+import { LabReportPrint } from './components/report/LabReportPrint'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
   REGIONAL_STANDARD_LIST,
@@ -51,6 +53,7 @@ export function App() {
     switchStates,
     selectedComponentId,
     completedExercises,
+    examPassedSeconds,
     setLocale,
     toggleTheme,
     setRegionalStandard,
@@ -521,7 +524,34 @@ export function App() {
           style={{ display: 'none' }}
           aria-label="Import FuseRay JSON Loadout"
         />
+
+        <button
+          id="btn-print-report"
+          type="button"
+          className="wire-pill"
+          onClick={() => window.print()}
+          title={
+            locale === 'en'
+              ? 'Print or Save PDF Vocational Lab Report'
+              : 'Cetak atau Simpan PDF Laporan Praktikum'
+          }
+        >
+          <Printer size={14} />
+          <span>{locale === 'en' ? 'Report' : 'Laporan'}</span>
+        </button>
       </footer>
+
+      <LabReportPrint
+        locale={locale}
+        exerciseId={activeExercise}
+        regionalStandard={regionalStandard}
+        components={activeComponents}
+        wires={wires}
+        sim={sim}
+        mentorReport={mentorReport}
+        completedCount={completedExercises.length}
+        examPassedSeconds={examPassedSeconds}
+      />
 
       {/* Native-App Mobile Bottom Tab Navigation (visible <= 768px) */}
       <nav className="mobile-tab-bar" aria-label="Mobile workspace views">

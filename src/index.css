@@ -1718,7 +1718,266 @@
       display: none;
     }
   }
+
+  /* PR #16: Fault-Finding Exam Mode & Printable Vocational Lab Report */
+  .exam-btn-active {
+    background-color: #4f46e5;
+    border-color: #4338ca;
+    color: #ffffff;
+  }
+
+  .exam-btn-active:hover:not(:disabled) {
+    background-color: #4338ca;
+    border-color: #3730a3;
+    color: #ffffff;
+  }
+
+  .exam-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.52rem 0.8rem;
+    border-radius: var(--radius-md);
+    background-color: color-mix(in srgb, #4f46e5 10%, var(--bg-surface-solid));
+    border: 1px solid color-mix(in srgb, #4f46e5 34%, transparent);
+    flex-wrap: wrap;
+  }
+
+  .exam-banner-passed {
+    background-color: color-mix(in srgb, #16a34a 12%, var(--bg-surface-solid));
+    border-color: color-mix(in srgb, #16a34a 40%, transparent);
+  }
+
+  .exam-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-inline-size: 0;
+    flex: 1 1 auto;
+  }
+
+  .exam-timer-badge {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.56rem;
+    border-radius: var(--radius-pill);
+    background-color: #4f46e5;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  .exam-timer-passed {
+    background-color: #16a34a;
+  }
+
+  .exam-banner-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    font-size: 0.76rem;
+    color: var(--text-primary);
+  }
+
+  .exam-banner-hint {
+    font-size: 0.71rem;
+    color: var(--text-secondary);
+  }
+
+  .exam-banner-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .exam-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.24rem 0.6rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-size: 0.71rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .exam-action-btn:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  .exam-print-btn {
+    background-color: #16a34a;
+    border-color: #15803d;
+    color: #ffffff;
+  }
+
+  .exam-print-btn:hover {
+    background-color: #15803d;
+    color: #ffffff;
+  }
+
+  .exam-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.24rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .exam-close-btn:hover {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+  }
+
+  .print-report-sheet {
+    display: none;
+  }
+
+  @media print {
+    .floating-topbar,
+    .workspace-grid,
+    .floating-bottom-dock,
+    .mobile-tab-bar {
+      display: none !important;
+    }
+
+    body,
+    .pro-shell {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+
+    .print-report-sheet {
+      display: block !important;
+      padding: 1.5rem 2rem;
+      font-family: 'Google Sans', system-ui, sans-serif;
+      color: #0f172a;
+    }
+
+    .print-report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 0.85rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .print-report-title {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .print-report-sub {
+      margin: 0.25rem 0 0;
+      font-size: 0.88rem;
+      color: #475569;
+    }
+
+    .print-report-meta {
+      text-align: right;
+      font-size: 0.78rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .print-student-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+      padding: 0.5rem 0.65rem;
+      border: 1px dashed #94a3b8;
+      border-radius: 6px;
+    }
+
+    .print-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .print-kpi-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .print-kpi-label {
+      font-size: 0.7rem;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+
+    .print-kpi-val {
+      font-size: 0.95rem;
+    }
+
+    .print-section-heading {
+      font-size: 0.95rem;
+      margin: 1rem 0 0.5rem;
+    }
+
+    .print-netlist-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-bottom: 1rem;
+    }
+
+    .print-netlist-table th,
+    .print-netlist-table td {
+      border: 1px solid #cbd5e1;
+      padding: 0.35rem 0.55rem;
+      text-align: left;
+    }
+
+    .print-netlist-table th {
+      background-color: #f1f5f9;
+    }
+
+    .print-mentor-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    .print-mentor-box p {
+      margin: 0.3rem 0;
+    }
+
+    .print-report-footer {
+      margin-top: 1.4rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid #cbd5e1;
+      font-size: 0.72rem;
+      color: #64748b;
+      text-align: center;
+    }
+  }
 }
+
 
 
 
