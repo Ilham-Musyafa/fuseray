@@ -320,6 +320,11 @@ export const useLabStore = create<LabState>((set, get) => ({
     }))
     playSwitchClick(state.soundEnabled)
     set({
+      historyPast:
+        state.wires.length > 0
+          ? [...state.historyPast, takeSnapshot(state)].slice(-40)
+          : state.historyPast,
+      historyFuture: [],
       examMode: true,
       examAttempt: nextIdx,
       examStartedAt: Date.now(),

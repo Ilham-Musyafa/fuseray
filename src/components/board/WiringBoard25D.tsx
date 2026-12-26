@@ -277,6 +277,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [examElapsed, setExamElapsed] = useState(0)
+  const [showExamHint, setShowExamHint] = useState(false)
   const [hoveredPin, setHoveredPin] = useState<{
     componentId: string
     pinId: string
@@ -660,15 +661,31 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               examMode ? 'board-tool-btn exam-btn-active' : 'board-tool-btn'
             }
             aria-pressed={examMode}
-            onClick={() => (examMode ? exitExamMode() : startExamMode(false))}
+            onClick={() => {
+              if (examMode) {
+                exitExamMode()
+                setShowExamHint(false)
+                return
+              }
+              if (wires.length > 0) {
+                const ok = window.confirm(
+                  locale === 'en'
+                    ? 'Start Fault-Finding Challenge? Your current wiring will be replaced (you can press Undo / Ctrl+Z to restore it).'
+                    : 'Mulai Tantangan Cari Gangguan? Kabel saat ini akan diganti dengan soal gangguan (Anda bisa klik Undo / Ctrl+Z untuk mengembalikannya).',
+                )
+                if (!ok) return
+              }
+              setShowExamHint(false)
+              startExamMode(false)
+            }}
             title={
               locale === 'en'
-                ? 'Timed Fault-Finding Exam Challenge'
-                : 'Mode Ujian Cari Gangguan (Berwaktu)'
+                ? 'Timed Fault-Finding Challenge'
+                : 'Tantangan Cari Gangguan (Berwaktu)'
             }
           >
             <Target size={13} />
-            <span>{locale === 'en' ? 'Exam' : 'Ujian'}</span>
+            <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
           </button>
           <button
             id="btn-undo"
@@ -696,8 +713,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             className="board-progress-pill"
             title={
               locale === 'en'
-                ? 'Completed modules (100% SAFE)'
-                : 'Modul selesai (100% AMAN)'
+                ? 'Completed modules on this device (100% SAFE)'
+                : 'Modul selesai di perangkat ini (100% AMAN)'
             }
           >
             <Award size={12} />
@@ -730,7 +747,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       </div>
 
-      {/* Fault-Finding Exam Challenge Banner */}
+      {/* Fault-Finding Practice Challenge Banner */}
       {examMode && (() => {
         const briefing = pickExamFaultPreset(activeExercise, examAttempt)
         const text = getExamBriefingText(briefing, locale)
@@ -752,8 +769,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 }
               >
                 {passed
-                  ? `🏆 ${locale === 'en' ? 'PASSED' : 'LULUS'} · ${displayTime}`
-                  : `🎯 ${locale === 'en' ? 'EXAM' : 'UJIAN'} · ${displayTime}`}
+                  ? `🏆 ${locale === 'en' ? 'SOLVED' : 'SELESAI'} · ${displayTime}`
+                  : `🎯 ${locale === 'en' ? 'DRILL' : 'LATIHAN'} · ${displayTime}`}
               </span>
               <div className="exam-banner-copy">
                 <strong>
@@ -763,10 +780,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                       : 'Gangguan berhasil diperbaiki — 100/100 Standar PUIL!'
                     : text.title}
                 </strong>
-                {!passed && <span className="exam-banner-hint">{text.hint}</span>}
+                {!passed && showExamHint && (
+                  <span className="exam-banner-hint">{text.hint}</span>
+                )}
               </div>
             </div>
             <div className="exam-banner-actions">
+              {!passed && (
+                <button
+                  id="btn-exam-hint"
+                  type="button"
+                  className="exam-action-btn"
+                  onClick={() => setShowExamHint((h) => !h)}
+                >
+                  <span>
+                    {showExamHint
+                      ? locale === 'en'
+                        ? 'Hide Hint'
+                        : 'Tutup Hint'
+                      : locale === 'en'
+                        ? '💡 Show Hint'
+                        : '💡 Lihat Hint'}
+                  </span>
+                </button>
+              )}
               {passed && (
                 <button
                   id="btn-exam-print"
@@ -782,7 +819,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 id="btn-exam-next"
                 type="button"
                 className="exam-action-btn"
-                onClick={() => startExamMode(true)}
+                onClick={() => {
+                  setShowExamHint(false)
+                  startExamMode(true)
+                }}
               >
                 <RotateCcw size={12} />
                 <span>{locale === 'en' ? 'New Fault' : 'Soal Baru'}</span>
@@ -791,9 +831,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 id="btn-exam-exit"
                 type="button"
                 className="exam-close-btn"
-                onClick={exitExamMode}
-                title={locale === 'en' ? 'Exit Exam Mode' : 'Keluar Mode Ujian'}
-                aria-label="Exit Exam Mode"
+                onClick={() => {
+                  setShowExamHint(false)
+                  exitExamMode()
+                }}
+                title={locale === 'en' ? 'Exit Challenge' : 'Keluar Tantangan'}
+                aria-label="Exit Challenge"
               >
                 <X size={13} />
               </button>

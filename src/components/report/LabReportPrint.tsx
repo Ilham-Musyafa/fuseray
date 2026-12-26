@@ -44,7 +44,7 @@ export function LabReportPrint({
       <header className="print-report-header">
         <div>
           <h1 className="print-report-title">
-            ⚡ FuseRay — {locale === 'en' ? 'Vocational Electrical Lab Report' : 'Laporan Praktikum Instalasi Listrik'}
+            ⚡ FuseRay — {locale === 'en' ? 'Vocational Electrical Practice Worksheet' : 'Lembar Kerja Praktikum Instalasi Listrik'}
           </h1>
           <p className="print-report-sub">
             {exMeta ? (locale === 'en' ? exMeta.titleEn : exMeta.titleId) : exerciseId} · {std.shortLabel}
@@ -53,19 +53,25 @@ export function LabReportPrint({
         <div className="print-report-meta">
           <div>{generatedAt}</div>
           <div>
-            {locale === 'en' ? 'Modules Passed' : 'Modul Lulus'}:{' '}
+            {locale === 'en' ? 'This Device Progress' : 'Progres Perangkat Ini'}:{' '}
             <strong>
               {completedCount}/{EXERCISES.length}
             </strong>
           </div>
           {examPassedSeconds !== null && (
             <div>
-              {locale === 'en' ? 'Exam Clear Time' : 'Waktu Lulus Ujian'}:{' '}
+              {locale === 'en' ? 'Self-Timed Practice' : 'Waktu Latihan Mandiri'}:{' '}
               <strong>{formatExamTimer(examPassedSeconds)}</strong>
             </div>
           )}
         </div>
       </header>
+
+      <div className="print-student-row">
+        <span>{locale === 'en' ? 'Student Name' : 'Nama Siswa'}: ____________________________</span>
+        <span>{locale === 'en' ? 'Class / Group' : 'Kelas'}: ______________</span>
+        <span>{locale === 'en' ? 'Date' : 'Tanggal'}: ______________</span>
+      </div>
 
       <div className="print-kpi-grid">
         <div className="print-kpi-card">
