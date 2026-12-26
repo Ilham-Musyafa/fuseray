@@ -587,8 +587,8 @@ export function HardwarePickerModal({
               }}
               placeholder={
                 locale === 'en'
-                  ? 'Search downlight, floodlight, PIR, timer...'
-                  : 'Cari downlight, sorot, PIR, timer...'
+                  ? 'Search switch, lamp, PIR...'
+                  : 'Cari saklar, lampu, PIR...'
               }
             />
           </div>
@@ -612,12 +612,6 @@ export function HardwarePickerModal({
                 kind={inspectedItem.kind}
                 alt={locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
               />
-              {inspectedHasStudio && (
-                <span className="hw-studio-pill">
-                  <Sparkles size={9} />
-                  <span>3D Studio</span>
-                </span>
-              )}
             </div>
 
             <div className="hw-inspector-info">
@@ -625,11 +619,19 @@ export function HardwarePickerModal({
                 <strong className="hw-inspector-name">
                   {locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
                 </strong>
-                <span className="hw-pin-chip hw-pin-phase">
-                  {inspectedWatts
-                    ? `${inspectedWatts}W · ${inspectedItem.standardBadge}`
-                    : inspectedItem.standardBadge}
-                </span>
+                <div className="hw-inspector-badges">
+                  {inspectedHasStudio && (
+                    <span className="hw-studio-pill">
+                      <Sparkles size={10} />
+                      <span>3D Studio</span>
+                    </span>
+                  )}
+                  <span className="hw-pin-chip hw-pin-phase">
+                    {inspectedWatts
+                      ? `${inspectedWatts}W · ${inspectedItem.standardBadge}`
+                      : inspectedItem.standardBadge}
+                  </span>
+                </div>
               </div>
 
               <p className="hw-inspector-meta">
@@ -711,17 +713,19 @@ export function HardwarePickerModal({
                     kind={item.kind}
                     alt={locale === 'en' ? item.nameEn : item.nameId}
                   />
-                  {hasStudio && (
-                    <span className="hw-studio-pill">
-                      <Sparkles size={9} />
-                      <span>3D</span>
-                    </span>
-                  )}
-                  <span className="hw-card-badge">
-                    {activeW ? `${activeW}W` : item.standardBadge}
-                  </span>
                 </div>
                 <div className="hw-card-body">
+                  <div className="hw-card-meta-row">
+                    <span className="hw-card-badge">
+                      {activeW ? `${activeW}W · ${item.standardBadge}` : item.standardBadge}
+                    </span>
+                    {hasStudio && (
+                      <span className="hw-studio-pill">
+                        <Sparkles size={9} />
+                        <span>3D</span>
+                      </span>
+                    )}
+                  </div>
                   <strong className="hw-card-name">
                     {locale === 'en' ? item.nameEn : item.nameId}
                   </strong>
