@@ -5,6 +5,7 @@ import {
   Compass,
   Copy,
   LayoutGrid,
+  Maximize2,
   Moon,
   Plus,
   Printer,
@@ -298,6 +299,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [panning, setPanning] = useState<{
+    startClientX: number
+    startClientY: number
+    startPanX: number
+    startPanY: number
+  } | null>(null)
   const [examElapsed, setExamElapsed] = useState(0)
   const [showExamHint, setShowExamHint] = useState(false)
   const [pickerMode, setPickerMode] = useState<'add' | 'swap' | null>(null)
@@ -681,14 +689,49 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [pendingPin, cancelPendingPin, selectedWireId, selectedComponentId, selectComponent])
 
+  const BOARD_W = 1200
+  const BOARD_H = 680
+  const camW = BOARD_W / zoomLevel
+  const camH = BOARD_H / zoomLevel
+  const maxPanX = Math.max(0, (BOARD_W - camW) / 2 + 120)
+  const maxPanY = Math.max(0, (BOARD_H - camH) / 2 + 90)
+  const clampedPanX = Math.max(-maxPanX, Math.min(maxPanX, pan.x))
+  const clampedPanY = Math.max(-maxPanY, Math.min(maxPanY, pan.y))
+  const camX = (BOARD_W - camW) / 2 + clampedPanX
+  const camY = (BOARD_H - camH) / 2 + clampedPanY
+
+  const applyZoom = (next: number) => {
+    const clamped = Math.max(0.65, Math.min(2.2, Number(next.toFixed(2))))
+    setZoomLevel(clamped)
+    if (clamped <= 1) {
+      setPan({ x: 0, y: 0 })
+    }
+  }
+
+  const resetCamera = () => {
+    setZoomLevel(1)
+    setPan({ x: 0, y: 0 })
+  }
+
   const getSvgCoords = (e: React.MouseEvent<SVGElement>): WirePoint | null => {
     if (!svgRef.current) return null
     const rect = svgRef.current.getBoundingClientRect()
-    const scaleX = 920 / rect.width
-    const scaleY = 540 / rect.height
+    const svgAspect = camW / camH
+    const boxAspect = rect.width / rect.height
+    let renderW = rect.width
+    let renderH = rect.height
+    let offsetX = 0
+    let offsetY = 0
+    if (boxAspect > svgAspect) {
+      renderW = rect.height * svgAspect
+      offsetX = (rect.width - renderW) / 2
+    } else {
+      renderH = rect.width / svgAspect
+      offsetY = (rect.height - renderH) / 2
+    }
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: camX + ((e.clientX - rect.left - offsetX) / renderW) * camW,
+      y: camY + ((e.clientY - rect.top - offsetY) / renderH) * camH,
     }
   }
 
@@ -706,7 +749,35 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     })
   }
 
+  const handlePointerDownSvg = (e: React.PointerEvent<SVGSVGElement>) => {
+    // Allow smooth canvas pan when zoomed in (left-drag on empty board) or middle-mouse drag
+    if (dragging || pendingPin || editLayoutMode) return
+    const isMiddle = e.button === 1
+    const isEmptyBoard =
+      e.target === svgRef.current ||
+      (e.target instanceof Element && e.target.getAttribute('data-board-bg') === 'true')
+    if (isMiddle || (zoomLevel > 1.02 && isEmptyBoard && e.button === 0)) {
+      if (isMiddle) e.preventDefault()
+      setPanning({
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startPanX: clampedPanX,
+        startPanY: clampedPanY,
+      })
+    }
+  }
+
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (panning && svgRef.current) {
+      const rect = svgRef.current.getBoundingClientRect()
+      const dx = ((e.clientX - panning.startClientX) / rect.width) * camW
+      const dy = ((e.clientY - panning.startClientY) / rect.height) * camH
+      setPan({
+        x: Math.max(-maxPanX, Math.min(maxPanX, panning.startPanX - dx)),
+        y: Math.max(-maxPanY, Math.min(maxPanY, panning.startPanY - dy)),
+      })
+      return
+    }
     if (dragging) {
       const pt = getSvgCoords(e)
       if (pt) {
@@ -721,6 +792,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     if (!pendingPin) return
     const pt = getSvgCoords(e)
     if (pt) setCursorPos(pt)
+  }
+
+  const handleWheelSvg = (e: React.WheelEvent<SVGSVGElement>) => {
+    if (!e.ctrlKey && !e.metaKey) return
+    e.preventDefault()
+    const delta = e.deltaY < 0 ? 0.12 : -0.12
+    applyZoom(zoomLevel + delta)
   }
 
   const onBoardPinClick = (componentId: string, pinId: string) => {
@@ -1213,19 +1291,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       >
         <svg
           ref={svgRef}
-          viewBox="0 0 920 540"
-          className="wiring-svg"
-          style={
-            zoomLevel !== 1
-              ? {
-                  transform: `scale(${zoomLevel})`,
-                  transformOrigin: 'top center',
-                }
-              : undefined
-          }
+          viewBox={`${camX} ${camY} ${camW} ${camH}`}
+          className={panning ? 'wiring-svg wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg wiring-svg-pannable' : 'wiring-svg'}
+          onPointerDown={handlePointerDownSvg}
           onPointerMove={handlePointerMove}
-          onPointerUp={() => setDragging(null)}
-          onPointerLeave={() => setDragging(null)}
+          onPointerUp={() => {
+            setDragging(null)
+            setPanning(null)
+          }}
+          onPointerLeave={() => {
+            setDragging(null)
+            setPanning(null)
+          }}
+          onWheel={handleWheelSvg}
           onContextMenu={(e) => {
             if (pendingPin) {
               e.preventDefault()
@@ -1347,20 +1425,41 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </radialGradient>
 
           <clipPath id="panelBackplateClip">
-            <rect x={12} y={12} width={896} height={516} rx={18} />
+            <rect x={14} y={14} width={1172} height={652} rx={20} />
           </clipPath>
+
+          <pattern id="panelDotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle
+              cx="12"
+              cy="12"
+              r="1"
+              fill={roomNightMode ? '#334155' : isLight ? '#CBD5E1' : '#1E293B'}
+              opacity={roomNightMode ? 0.35 : 0.48}
+            />
+          </pattern>
         </defs>
 
-        {/* Architectural Panel Backplate */}
+        {/* Architectural Panel Backplate (Expanded 1200x680 Workbench) */}
         <rect
-          x={12}
-          y={12}
-          width={896}
-          height={516}
-          rx={18}
+          data-board-bg="true"
+          x={14}
+          y={14}
+          width={1172}
+          height={652}
+          rx={20}
           fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
           stroke={roomNightMode ? '#1E293B' : isLight ? '#E2E8F0' : '#273142'}
           strokeWidth={1.5}
+        />
+        <rect
+          data-board-bg="true"
+          x={14}
+          y={14}
+          width={1172}
+          height={652}
+          rx={20}
+          fill="url(#panelDotGrid)"
+          pointerEvents="none"
         />
 
         {/* Reactive Ambient Room Light Pools (scales with real Wattage & color temperature) */}
@@ -1381,7 +1480,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
         {/* Night Room Live Illuminance (Lux) Readout Badge */}
         {roomNightMode && (
-          <g transform="translate(56, 24)" pointerEvents="none">
+          <g transform="translate(56, 26)" pointerEvents="none">
             <rect
               x={0}
               y={0}
@@ -1409,10 +1508,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
         {/* Corner mounting bolts */}
         {[
-          [32, 32],
-          [888, 32],
-          [32, 508],
-          [888, 508],
+          [36, 36],
+          [1164, 36],
+          [36, 644],
+          [1164, 644],
         ].map(([cx, cy], idx) => (
           <g key={idx} transform={`translate(${cx}, ${cy})`}>
             <circle
@@ -1426,7 +1525,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               y1={-3}
               x2={3}
               y2={3}
-              stroke={isLight ? '#64748B' : '#64748B'}
+              stroke="#64748B"
               strokeWidth={1.2}
             />
           </g>
@@ -1437,34 +1536,48 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <rect
             x={0}
             y={7}
-            width={848}
+            width={1128}
             height={28}
             rx={3}
             fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
           />
-          <rect x={0} y={0} width={848} height={28} rx={3} fill="url(#dinRailMetal)" />
-          <line x1={8} y1={6} x2={840} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
-          <line x1={8} y1={22} x2={840} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
+          <rect x={0} y={0} width={1128} height={28} rx={3} fill="url(#dinRailMetal)" />
+          <line x1={8} y1={6} x2={1120} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
+          <line x1={8} y1={22} x2={1120} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
         </g>
 
-        {/* Bottom Wall-Mount Rail */}
+        {/* Middle Wall-Mount Rail */}
         <g transform="translate(36, 388)">
           <rect
             x={0}
             y={7}
-            width={848}
+            width={1128}
             height={26}
             rx={3}
             fill={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.45)'}
           />
-          <rect x={0} y={0} width={848} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
+          <rect x={0} y={0} width={1128} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
+        </g>
+
+        {/* Lower Expansion Rail (Extra Custom Switches, Lamps & Sockets) */}
+        <g transform="translate(36, 566)" opacity={0.78}>
+          <rect
+            x={0}
+            y={6}
+            width={1128}
+            height={24}
+            rx={3}
+            fill={isLight ? 'rgba(15,23,42,0.08)' : 'rgba(0,0,0,0.4)'}
+          />
+          <rect x={0} y={0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
         </g>
 
         {/* Wiring Conduit Channel */}
         <rect
+          data-board-bg="true"
           x={42}
           y={258}
-          width={836}
+          width={1116}
           height={42}
           rx={8}
           fill={roomNightMode ? 'rgba(9, 14, 26, 0.72)' : isLight ? '#F8FAFC' : '#0B0F16'}
@@ -1472,7 +1585,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           strokeDasharray="6 6"
         />
         <text
-          x={460}
+          x={600}
           y={283}
           textAnchor="middle"
           fill={isLight ? '#94A3B8' : '#334155'}
@@ -1820,7 +1933,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </g>
           )}
           {multimeterMode && (
-            <g transform="translate(716, 20)" pointerEvents="none">
+            <g transform="translate(996, 26)" pointerEvents="none">
               <rect
                 x={0}
                 y={0}
@@ -2184,37 +2297,67 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      <div className="canvas-zoom-pill" aria-label="Canvas zoom controls">
-        <button
-          id="btn-zoom-out"
-          type="button"
-          className="zoom-pill-btn"
-          onClick={() => setZoomLevel((z) => Math.max(0.8, Number((z - 0.1).toFixed(2))))}
-          title={locale === 'en' ? 'Zoom Out' : 'Perkecil'}
-          aria-label="Zoom out"
-        >
-          −
-        </button>
-        <button
-          id="btn-zoom-fit"
-          type="button"
-          className="zoom-pill-value"
-          onClick={() => setZoomLevel(1)}
-          title={locale === 'en' ? 'Reset to 100% Fit' : 'Paskan 100%'}
-        >
-          {Math.round(zoomLevel * 100)}%
-        </button>
+      {/* Smooth Vertical Floating Zoom Sidebar Rail (Figma / CAD style) */}
+      <aside
+        id="canvas-zoom-rail"
+        className="canvas-zoom-rail"
+        aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
+      >
         <button
           id="btn-zoom-in"
           type="button"
-          className="zoom-pill-btn"
-          onClick={() => setZoomLevel((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))))}
-          title={locale === 'en' ? 'Zoom In' : 'Perbesar'}
+          className="zoom-rail-btn"
+          onClick={() => applyZoom(zoomLevel + 0.15)}
+          title={locale === 'en' ? 'Zoom In (Ctrl + Scroll Up)' : 'Perbesar (Ctrl + Scroll)'}
           aria-label="Zoom in"
         >
-          +
+          <ZoomIn size={14} />
         </button>
-      </div>
+
+        <div className="zoom-slider-wrap">
+          <input
+            id="input-zoom-slider"
+            type="range"
+            className="zoom-rail-slider"
+            min={0.65}
+            max={2.2}
+            step={0.05}
+            value={zoomLevel}
+            onChange={(e) => applyZoom(Number(e.target.value))}
+            aria-label={locale === 'en' ? 'Zoom level slider' : 'Slider tingkat zoom'}
+          />
+        </div>
+
+        <button
+          id="btn-zoom-out"
+          type="button"
+          className="zoom-rail-btn"
+          onClick={() => applyZoom(zoomLevel - 0.15)}
+          title={locale === 'en' ? 'Zoom Out (Ctrl + Scroll Down)' : 'Perkecil (Ctrl + Scroll)'}
+          aria-label="Zoom out"
+        >
+          <ZoomOut size={14} />
+        </button>
+
+        <div className="zoom-rail-divider" />
+
+        <button
+          id="btn-zoom-fit"
+          type="button"
+          className={
+            zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0
+              ? 'zoom-rail-pct zoom-rail-pct-active'
+              : 'zoom-rail-pct'
+          }
+          onClick={resetCamera}
+          title={locale === 'en' ? 'Reset to 100% Fit' : 'Paskan 100%'}
+        >
+          <span>{Math.round(zoomLevel * 100)}%</span>
+          {(zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0) && (
+            <Maximize2 size={11} />
+          )}
+        </button>
+      </aside>
       <HardwarePickerModal
         open={pickerMode !== null}
         mode={pickerMode ?? 'add'}
