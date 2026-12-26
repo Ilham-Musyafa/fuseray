@@ -87,6 +87,7 @@ export interface BoardComponentDef {
   width: number
   height: number
   watts?: number
+  ratingAmps?: number
   pins: PinDef[]
   coachEn: string
   coachId: string
@@ -148,6 +149,7 @@ export type ViolationSeverity = 'error' | 'warning'
 export type ViolationCode =
   | 'SHORT_CIRCUIT'
   | 'MCB_BYPASS'
+  | 'MCB_OVERLOAD_TRIP'
   | 'NEUTRAL_SWITCH_VIOLATION'
   | 'MISSING_EARTH_PE'
   | 'NEUTRAL_EARTH_BRIDGE'
@@ -155,6 +157,7 @@ export type ViolationCode =
   | 'MISSING_SELF_HOLDING'
   | 'TOR_TRIPPED'
   | 'ELCB_TRIPPED'
+  | 'SERIES_LOAD_WARNING'
 
 export interface CircuitViolation {
   code: ViolationCode
@@ -166,19 +169,33 @@ export interface CircuitViolation {
   affectedPins: string[]
 }
 
+export interface SolveCircuitOptions {
+  mcbStates?: Record<string, boolean>
+  prevLatchedContactorIds?: string[]
+  supplyVoltage?: number
+  dimmerLevels?: Record<string, number>
+}
+
 export interface SimulationResult {
   shortCircuit: boolean
   mcbTripped: boolean
+  trippedMcbIds: string[]
   torTripped: boolean
   elcbTripped: boolean
   contactorLatched: boolean
+  latchedContactorIds: string[]
   motorRunning: boolean
   motorDirection: 'off' | 'cw' | 'ccw'
   energizedLampIds: string[]
+  dimLampIds: string[]
+  dimmerBrightnessMap: Record<string, number>
   energizedSocketIds: string[]
   groundedSocketIds: string[]
   activeWireIds: string[]
   livePhaseNodes: string[]
+  liveNeutralNodes: string[]
+  liveEarthNodes: string[]
+  openNeutralLiveNodes: string[]
   loadWatts: number
   loadAmps: number
   violations: CircuitViolation[]

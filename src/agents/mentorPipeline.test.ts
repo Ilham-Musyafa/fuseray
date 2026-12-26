@@ -72,4 +72,79 @@ describe('FuseRay 3-Agent AI Mentor Pipeline', () => {
     expect(allFocusPins).toContain('lamp1:L')
     expect(allFocusPins).toContain('sock1:PE')
   })
+
+  it('keeps Inspector summary aligned with WARNING score when an unwired component exists in Sandbox', async () => {
+    const sandboxLayout = LIGHTING_LAYOUTS['lighting-sandbox']
+    const wires = toWires(sandboxLayout.presets.correct)
+    const componentsWithFloating = [
+      ...sandboxLayout.components,
+      {
+        id: 'lamp-extra',
+        kind: 'lamp-downlight' as const,
+        tag: 'H2',
+        labelEn: 'Unwired Downlight',
+        labelId: 'Downlight Belum Terpasang',
+        x: 740,
+        y: 80,
+        width: 112,
+        height: 122,
+        pins: [
+          { id: 'L', label: 'L', dx: 34, dy: 108, role: 'switched' as const },
+          { id: 'N', label: 'N', dx: 78, dy: 108, role: 'neutral' as const },
+        ],
+        coachEn: 'Test floating downlight',
+        coachId: 'Uji downlight mengambang',
+      },
+    ]
+    const sim = solveCircuit(componentsWithFloating, wires, true, { sw1: true })
+    const result = await runMentorPipeline({
+      exerciseId: 'lighting-sandbox',
+      locale: 'en',
+      components: componentsWithFloating,
+      wires,
+      mcbClosed: true,
+      sim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+
+    expect(result.inspector.riskLevel).toBe('WARNING')
+    expect(result.inspector.complianceScore).toBe(90)
+    expect(result.inspector.floatingComponentIds).toEqual(['lamp-extra'])
+    expect(result.inspector.summaryEn).toContain('WARNING:')
+    expect(result.inspector.summaryEn).not.toContain('SAFE: 100%')
+    expect(result.inspector.summaryId).toContain('PERINGATAN:')
+  })
+
+  it('generates dedicated troubleshooting guidance for MCB_OVERLOAD_TRIP and ELCB ΣI ≠ 0 auto-trip', async () => {
+    const elcbLayout = LIGHTING_LAYOUTS['lighting-elcb']
+    // Bypass ELCB N·OUT by wiring lamp1:N directly to pln:N
+    const bypassWires = toWires(
+      elcbLayout.presets.correct.map((w) =>
+        w.fromComponentId === 'elcb1' &&
+        w.fromPinId === 'NOUT' &&
+        w.toComponentId === 'lamp1'
+          ? { ...w, fromComponentId: 'pln', fromPinId: 'N' }
+          : w,
+      ),
+    )
+    const sim = solveCircuit(elcbLayout.components, bypassWires, true, { sw1: true })
+    const result = await runMentorPipeline({
+      exerciseId: 'lighting-elcb',
+      locale: 'en',
+      components: elcbLayout.components,
+      wires: bypassWires,
+      mcbClosed: true,
+      sim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+
+    expect(sim.elcbTripped).toBe(true)
+    expect(result.inspector.riskLevel).toBe('CRITICAL')
+    expect(result.troubleshooter.steps.some((s) => s.id === 'fix-elcb-balance')).toBe(
+      true,
+    )
+  })
 })
+

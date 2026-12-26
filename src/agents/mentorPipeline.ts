@@ -123,27 +123,31 @@ function runInspectorAgent(input: MentorPipelineInput): {
     wires.length === 0
       ? 'Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch COM → Lamp L, or load a preset.'
       : sim.shortCircuit
-        ? `CRITICAL: Direct short circuit detected. MCB C10 tripped to isolate the fault.`
+        ? 'CRITICAL: Direct short circuit detected. MCB tripped to isolate the fault.'
         : errorCount > 0
           ? `CRITICAL: ${errorCount} IEC 60364 / PUIL safety violation(s) found in netlist.`
           : warnCount > 0
             ? `WARNING: Circuit functions with ${warnCount} PUIL advisory warning(s).`
-            : sim.isSafePass
-              ? `SAFE: 100% IEC 60364 / PUIL compliant (${sim.loadWatts}W · ${sim.loadAmps}A).`
-              : 'Circuit wired without faults. Close MCB and toggle switch to test load.'
+            : floatingComponentIds.length > 0
+              ? `WARNING: ${floatingComponentIds.length} component(s) placed on board are not yet wired (Score ${complianceScore}/100).`
+              : sim.isSafePass
+                ? `SAFE: 100% IEC 60364 / PUIL compliant (${sim.loadWatts}W · ${sim.loadAmps}A).`
+                : 'Circuit wired without faults. Close MCB and toggle switch to test load.'
 
   const summaryId =
     wires.length === 0
       ? 'Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar COM → Lampu L, atau klik preset.'
       : sim.shortCircuit
-        ? 'KRITIS: Korsleting langsung terdeteksi. MCB C10 otomatis TRIP untuk memutus bahaya.'
+        ? 'KRITIS: Korsleting langsung terdeteksi. MCB otomatis TRIP untuk memutus bahaya.'
         : errorCount > 0
           ? `KRITIS: Ditemukan ${errorCount} pelanggaran keselamatan PUIL / IEC 60364 pada netlist.`
           : warnCount > 0
             ? `PERINGATAN: Rangkaian menyala dengan ${warnCount} catatan standar PUIL.`
-            : sim.isSafePass
-              ? `AMAN: 100% lulus standar PUIL / IEC 60364 (${sim.loadWatts}W · ${sim.loadAmps}A).`
-              : 'Tidak ada korsleting. Naikkan MCB dan tekan saklar untuk menguji nyala lampu.'
+            : floatingComponentIds.length > 0
+              ? `PERINGATAN: Ada ${floatingComponentIds.length} komponen di papan yang belum terpasang kabel (Skor ${complianceScore}/100).`
+              : sim.isSafePass
+                ? `AMAN: 100% lulus standar PUIL / IEC 60364 (${sim.loadWatts}W · ${sim.loadAmps}A).`
+                : 'Tidak ada korsleting. Naikkan MCB dan tekan saklar untuk menguji nyala lampu.'
 
   const durationMs = Math.max(1, Math.round(nowMs() - t0))
 
@@ -232,9 +236,9 @@ function buildFallbackTroubleshooter(
     return {
       provider: 'adaption-deterministic-fallback',
       rootCauseEn:
-        'A zero-resistance path directly connects Live Phase (230V) to Neutral/Earth, causing massive fault current and instant MCB C10 trip.',
+        'A zero-resistance path directly connects Live Phase to Neutral/Earth, causing massive fault current and instant MCB trip.',
       rootCauseId:
-        'Terdapat kabel tanpa beban yang menyambungkan Fase (230V) langsung ke Netral/PE sehingga arus hubung singkat melonjak dan MCB C10 langsung trip.',
+        'Terdapat kabel tanpa beban yang menyambungkan Fase langsung ke Netral/PE sehingga arus hubung singkat melonjak dan MCB langsung trip.',
       steps,
     }
   }
@@ -244,10 +248,43 @@ function buildFallbackTroubleshooter(
   )
   const hasMissingPe = sim.violations.some((v) => v.code === 'MISSING_EARTH_PE')
   const hasMcbBypass = sim.violations.some((v) => v.code === 'MCB_BYPASS')
+  const overloadViolation = sim.violations.find(
+    (v) => v.code === 'MCB_OVERLOAD_TRIP',
+  )
+  const elcbViolation = sim.violations.find((v) => v.code === 'ELCB_TRIPPED')
+  const seriesViolation = sim.violations.find(
+    (v) => v.code === 'SERIES_LOAD_WARNING',
+  )
   const hasMissingSelfHolding = sim.violations.some(
     (v) => v.code === 'MISSING_SELF_HOLDING',
   )
   const hasTorTripped = sim.violations.some((v) => v.code === 'TOR_TRIPPED')
+
+  if (overloadViolation) {
+    steps.push({
+      id: 'fix-mcb-overload',
+      actionEn:
+        'Reduce lamp wattage on the tripped breaker branch or split heavy loads onto a second MCB group so I = P / V stays within breaker rating.',
+      actionId:
+        'Kurangi watt lampu pada grup MCB yang trip atau pisahkan beban besar ke MCB grup kedua agar arus I = P / V di bawah kapasitas MCB.',
+      focusPins: overloadViolation.affectedPins,
+    })
+  }
+
+  if (elcbViolation) {
+    steps.push({
+      id: 'fix-elcb-balance',
+      actionEn:
+        elcbViolation.severity === 'error'
+          ? 'Route every protected load Neutral return strictly through ELCB N·OUT (never directly to PLN N or PE) so ΣI = 0.'
+          : 'Click RESET on the 30mA ELCB body after confirming no earth leakage fault remains.',
+      actionId:
+        elcbViolation.severity === 'error'
+          ? 'Pastikan semua kabel Netral beban kembali melalui ELCB N·OUT (jangan langsung ke PLN N atau PE) agar arus seimbang ΣI = 0.'
+          : 'Klik RESET pada bodi ELCB 30mA setelah memastikan tidak ada kebocoran arus ke tanah.',
+      focusPins: elcbViolation.affectedPins,
+    })
+  }
 
   if (hasMcbBypass) {
     steps.push({
@@ -321,13 +358,24 @@ function buildFallbackTroubleshooter(
     )
   }
 
+  if (seriesViolation) {
+    steps.push({
+      id: 'fix-series-load',
+      actionEn:
+        'Remove the wire chaining Lamp A N → Lamp B L. Wire both lamps in PARALLEL (both L pins to switched Phase, both N pins to Neutral).',
+      actionId:
+        'Lepas kabel yang men-seri Lampu A N → Lampu B L. Sambungkan kedua lampu secara PARALEL (keduanya dapat Fase saklar di L dan Netral di N).',
+      focusPins: seriesViolation.affectedPins,
+    })
+  }
+
   if (hasMissingPe) {
     steps.push({
       id: 'fix-pe',
       actionEn:
-        'Select Green-Yellow (PE) conductor and connect PLN PE → Wall Socket X1 PE.',
+        'Select Green-Yellow (PE) conductor and connect PLN PE → Wall Socket / Panel PE lug.',
       actionId:
-        'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE → Stop Kontak X1 PE.',
+        'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE → terminal PE Stop Kontak / Rel DIN.',
       focusPins: ['pln:PE', 'sock1:PE'],
     })
   }
@@ -335,20 +383,32 @@ function buildFallbackTroubleshooter(
   if (steps.length > 0) {
     return {
       provider: 'adaption-deterministic-fallback',
-      rootCauseEn: hasTorTripped
-        ? 'Thermal Overload Relay F2 (95–96 NC) opened due to overload trip, cutting control power to KM1 coil A1–A2.'
-        : hasMissingSelfHolding
-          ? 'Contactor KM1 auxiliary NO contact (13–14) is not wired in parallel with Start PB, so the motor drops out when Start is released.'
-          : hasNeutralSwitch
-            ? 'The switch interrupts Neutral instead of Phase, leaving 230V live at the lamp socket even when switched OFF.'
-            : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
-      rootCauseId: hasTorTripped
-        ? 'Thermal Overload Relay F2 (95–96 NC) terbuka akibat beban lebih, memutus arus kontrol ke koil KM1 A1–A2.'
-        : hasMissingSelfHolding
-          ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
-          : hasNeutralSwitch
-            ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan 230V meski saklar dimatikan.'
-            : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
+      rootCauseEn: overloadViolation
+        ? overloadViolation.detailEn
+        : elcbViolation
+          ? elcbViolation.detailEn
+          : hasTorTripped
+            ? 'Thermal Overload Relay F2 (95–96 NC) opened due to overload trip, cutting control power to KM1 coil A1–A2.'
+            : hasMissingSelfHolding
+              ? 'Contactor KM1 auxiliary NO contact (13–14) is not wired in parallel with Start PB, so the motor drops out when Start is released.'
+              : hasNeutralSwitch
+                ? 'The switch interrupts Neutral instead of Phase, leaving live voltage at the lamp socket even when switched OFF.'
+                : seriesViolation
+                  ? seriesViolation.detailEn
+                  : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
+      rootCauseId: overloadViolation
+        ? overloadViolation.detailId
+        : elcbViolation
+          ? elcbViolation.detailId
+          : hasTorTripped
+            ? 'Thermal Overload Relay F2 (95–96 NC) terbuka akibat beban lebih, memutus arus kontrol ke koil KM1 A1–A2.'
+            : hasMissingSelfHolding
+              ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
+              : hasNeutralSwitch
+                ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan meski saklar dimatikan.'
+                : seriesViolation
+                  ? seriesViolation.detailId
+                  : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
       steps,
     }
   }

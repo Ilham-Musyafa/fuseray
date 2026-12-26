@@ -21,12 +21,16 @@ interface Component25DProps {
   elcbTripped?: boolean
   ldrNightMode?: boolean
   contactorLatched?: boolean
+  isThisContactorLatched?: boolean
   motorRunning?: boolean
   motorDirection?: 'off' | 'cw' | 'ccw'
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
   isEnergized?: boolean
+  brightnessFactor?: number
+  dimmerLevel?: number
+  hasWires?: boolean
   isSocketLive?: boolean
   isSocketGrounded?: boolean
   faultPins?: string[]
@@ -40,6 +44,8 @@ interface Component25DProps {
   onToggleElcbTrip?: () => void
   onToggleLdrNightMode?: () => void
   onToggleSwitch: (switchKey: string) => void
+  onMomentarySwitch?: (switchKey: string, pressed: boolean) => void
+  onCycleDimmer?: (componentId: string) => void
   onSelectComponent: (componentId: string) => void
   onStartDrag?: (componentId: string, e: React.PointerEvent<SVGGElement>) => void
   onRemoveCustom?: (componentId: string) => void
@@ -66,12 +72,16 @@ export function Component25D({
   elcbTripped = false,
   ldrNightMode = true,
   contactorLatched = false,
+  isThisContactorLatched,
   motorRunning = false,
   motorDirection = 'off',
   switchStates,
   pendingPin,
   isSelected,
   isEnergized = false,
+  brightnessFactor = 1,
+  dimmerLevel,
+  hasWires = true,
   isSocketLive = false,
   isSocketGrounded = false,
   faultPins = [],
@@ -85,6 +95,8 @@ export function Component25D({
   onToggleElcbTrip,
   onToggleLdrNightMode,
   onToggleSwitch,
+  onMomentarySwitch,
+  onCycleDimmer,
   onSelectComponent,
   onStartDrag,
   onRemoveCustom,
@@ -1286,6 +1298,7 @@ export function Component25D({
                   Z
                 `}
                 fill={isEnergized ? 'url(#bulbOn)' : '#F1F5F9'}
+                fillOpacity={isEnergized ? Math.max(0.32, Math.min(1, brightnessFactor)) : 1}
                 stroke={isEnergized ? '#F59E0B' : '#94A3B8'}
                 strokeWidth={1.4}
               />
@@ -1295,10 +1308,16 @@ export function Component25D({
                 cy={49}
                 r={isEnergized ? 15 : 14}
                 fill={isEnergized ? '#FEF9C3' : '#E2E8F0'}
-                opacity={isEnergized ? 0.72 : 0.65}
+                opacity={isEnergized ? 0.72 * Math.max(0.28, brightnessFactor) : 0.65}
               />
               {isEnergized ? (
-                <circle cx={width / 2} cy={49} r={7.5} fill="#FFFFFF" opacity={0.92} />
+                <circle
+                  cx={width / 2}
+                  cy={49}
+                  r={7.5}
+                  fill="#FFFFFF"
+                  opacity={0.92 * Math.max(0.25, brightnessFactor)}
+                />
               ) : (
                 <circle
                   cx={width / 2}
@@ -1548,12 +1567,14 @@ export function Component25D({
 
         {kind === 'contactor' && (() => {
           const isThisLatched =
-            contactorLatched &&
-            (id === 'km2'
-              ? motorDirection === 'ccw'
-              : id === 'km1'
-                ? motorDirection !== 'ccw'
-                : true)
+            typeof isThisContactorLatched === 'boolean'
+              ? isThisContactorLatched
+              : contactorLatched &&
+                (id === 'km2'
+                  ? motorDirection === 'ccw'
+                  : id === 'km1'
+                    ? motorDirection !== 'ccw'
+                    : true)
           const latchColor = id === 'km2' ? '#7C3AED' : '#16A34A'
           const latchBg = id === 'km2' ? '#F3E8FF' : '#DCFCE7'
           return (
@@ -1635,24 +1656,41 @@ export function Component25D({
             />
             <g
               id="btn-pb-stop"
-              onClick={(e) => {
+              onPointerDown={(e) => {
                 e.stopPropagation()
-                onToggleSwitch(id)
+                if (onMomentarySwitch) {
+                  onMomentarySwitch(id, true)
+                } else {
+                  onToggleSwitch(id)
+                }
               }}
+              onPointerUp={(e) => {
+                e.stopPropagation()
+                onMomentarySwitch?.(id, false)
+              }}
+              onPointerLeave={(e) => {
+                e.stopPropagation()
+                onMomentarySwitch?.(id, false)
+              }}
+              onPointerCancel={(e) => {
+                e.stopPropagation()
+                onMomentarySwitch?.(id, false)
+              }}
+              onClick={(e) => e.stopPropagation()}
               style={{ cursor: 'pointer' }}
             >
               <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
               <circle
                 cx={width / 2}
-                cy={78}
-                r={22}
+                cy={switchStates[id] ? 80 : 78}
+                r={switchStates[id] ? 20.5 : 22}
                 fill={switchStates[id] ? '#991B1B' : '#DC2626'}
                 stroke="#FCA5A5"
                 strokeWidth={1.6}
               />
               <text
                 x={width / 2}
-                y={82}
+                y={switchStates[id] ? 84 : 82}
                 textAnchor="middle"
                 fill="#FFFFFF"
                 fontFamily="JetBrains Mono, monospace"
@@ -1670,7 +1708,7 @@ export function Component25D({
                 fontSize={9}
                 fontWeight={700}
               >
-                {switchStates[id] ? 'NC · PRESSED' : 'S0 · NC'}
+                {switchStates[id] ? 'NC · OPEN' : 'S0 · NC'}
               </text>
             </g>
           </>
@@ -1690,17 +1728,34 @@ export function Component25D({
               />
               <g
                 id={`btn-${id}`}
-                onClick={(e) => {
+                onPointerDown={(e) => {
                   e.stopPropagation()
-                  onToggleSwitch(id)
+                  if (onMomentarySwitch) {
+                    onMomentarySwitch(id, true)
+                  } else {
+                    onToggleSwitch(id)
+                  }
                 }}
+                onPointerUp={(e) => {
+                  e.stopPropagation()
+                  onMomentarySwitch?.(id, false)
+                }}
+                onPointerLeave={(e) => {
+                  e.stopPropagation()
+                  onMomentarySwitch?.(id, false)
+                }}
+                onPointerCancel={(e) => {
+                  e.stopPropagation()
+                  onMomentarySwitch?.(id, false)
+                }}
+                onClick={(e) => e.stopPropagation()}
                 style={{ cursor: 'pointer' }}
               >
                 <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
                 <circle
                   cx={width / 2}
-                  cy={78}
-                  r={22}
+                  cy={switchStates[id] ? 80 : 78}
+                  r={switchStates[id] ? 20.5 : 22}
                   fill={
                     isRev
                       ? switchStates[id]
@@ -1715,7 +1770,7 @@ export function Component25D({
                 />
                 <text
                   x={width / 2}
-                  y={82}
+                  y={switchStates[id] ? 84 : 82}
                   textAnchor="middle"
                   fill="#FFFFFF"
                   fontFamily="JetBrains Mono, monospace"
@@ -1733,7 +1788,7 @@ export function Component25D({
                   fontSize={9}
                   fontWeight={700}
                 >
-                  {switchStates[id] ? 'NO · CLOSED' : `${tag}`}
+                  {switchStates[id] ? 'NO · HELD' : `${tag}`}
                 </text>
               </g>
             </>
@@ -1981,7 +2036,12 @@ export function Component25D({
           isSocketLive={isSocketLive}
           isSocketGrounded={isSocketGrounded}
           mcbClosed={mcbClosed}
+          hasWires={hasWires}
+          dimmerLevel={dimmerLevel}
+          brightnessFactor={brightnessFactor}
           onToggleSwitch={onToggleSwitch}
+          onMomentarySwitch={onMomentarySwitch}
+          onCycleDimmer={onCycleDimmer}
         />
       </g>
 

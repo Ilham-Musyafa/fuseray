@@ -31,6 +31,7 @@ const MCB_1P: BoardComponentDef = {
   y: 72,
   width: 84,
   height: 166,
+  ratingAmps: 10,
   pins: [
     { id: 'IN', label: '1 · IN', dx: 42, dy: 18, role: 'phase' },
     { id: 'OUT', label: '2 · OUT', dx: 42, dy: 146, role: 'phase' },
@@ -445,6 +446,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         labelEn: 'MCB Group 1 (6A Lamp)',
         labelId: 'MCB Grup 1 (6A Lampu)',
         x: 274,
+        ratingAmps: 6,
       },
       {
         ...MCB_1P,
@@ -453,6 +455,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         labelEn: 'MCB Group 2 (10A Socket)',
         labelId: 'MCB Grup 2 (10A Stop Kontak)',
         x: 454,
+        ratingAmps: 10,
         coachEn:
           'Dedicated 10A MCB for Wall Socket Group 2. Per PUIL §314, separating lighting and socket groups keeps lights ON if an appliance trips the socket breaker.',
         coachId:

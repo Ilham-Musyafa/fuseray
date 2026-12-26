@@ -3,8 +3,54 @@ import type {
   BoardComponentDef,
   CircuitViolation,
   SimulationResult,
+  SolveCircuitOptions,
   WireConnection,
 } from '../types/circuit'
+
+const LIGHTING_LOAD_KINDS = new Set([
+  'lamp',
+  'lamp-tl',
+  'lamp-downlight',
+  'lamp-panel',
+  'lamp-spotlight',
+  'lamp-sconce',
+  'lamp-pendant',
+  'lamp-strip',
+  'lamp-floodlight',
+  'lamp-bollard',
+  'lamp-pju',
+  'lamp-emergency',
+  'bell',
+  'exhaust-fan',
+])
+
+const METAL_OUTDOOR_LAMPS = new Set([
+  'lamp-floodlight',
+  'lamp-bollard',
+  'lamp-pju',
+])
+
+const SINGLE_POLE_SWITCH_KINDS = new Set([
+  'switch-single',
+  'switch-series',
+  'switch-triple',
+  'switch-hotel',
+  'switch-cross',
+  'switch-pullcord',
+  'switch-bell',
+  'switch-dimmer',
+  'switch-touch',
+  'switch-combo',
+])
+
+const SMART_NEUTRAL_RELAY_KINDS = new Set([
+  'ldr',
+  'switch-pir',
+  'switch-timer',
+  'switch-remote',
+  'switch-smart',
+  'switch-keycard',
+])
 
 function pinKey(componentId: string, pinId: string): string {
   return `${componentId}:${pinId}`
@@ -17,6 +63,48 @@ function addEdge(adj: Map<string, Set<string>>, a: string, b: string): void {
   adj.get(b)!.add(a)
 }
 
+export function getMcbRatingAmps(comp: BoardComponentDef): number {
+  if (typeof comp.ratingAmps === 'number' && comp.ratingAmps > 0) {
+    return comp.ratingAmps
+  }
+  const text = `${comp.tag} ${comp.labelEn}`
+  const ampMatch = text.match(/\b(\d+)\s*A\b/i)
+  if (ampMatch) {
+    const parsed = Number.parseInt(ampMatch[1], 10)
+    if (parsed > 0) return parsed
+  }
+  const curveMatch = text.match(/\b[BCD](\d+)\b/i)
+  if (curveMatch) {
+    const parsed = Number.parseInt(curveMatch[1], 10)
+    if (parsed > 0) return parsed
+  }
+  return 10
+}
+
+function isMcbBreakerClosed(
+  compId: string,
+  mcbClosed: boolean,
+  mcbStates?: Record<string, boolean>,
+  excludedMcbIds?: Set<string>,
+): boolean {
+  if (excludedMcbIds?.has(compId)) return false
+  if (mcbStates && typeof mcbStates[compId] === 'boolean') {
+    return mcbStates[compId]
+  }
+  return mcbClosed
+}
+
+function getDimmerPercent(
+  compId: string,
+  switchStates: Record<string, boolean>,
+  dimmerLevels?: Record<string, number>,
+): number {
+  if (dimmerLevels && typeof dimmerLevels[compId] === 'number') {
+    return Math.max(0, Math.min(100, dimmerLevels[compId]))
+  }
+  return switchStates[compId] ? 100 : 0
+}
+
 function buildConductiveGraph(
   components: BoardComponentDef[],
   wires: WireConnection[],
@@ -27,6 +115,10 @@ function buildConductiveGraph(
   elcbTripped = false,
   ldrNightMode = true,
   poweredSmartIds: Set<string> = new Set(),
+  mcbStates?: Record<string, boolean>,
+  excludedMcbIds?: Set<string>,
+  dimmerLevels?: Record<string, number>,
+  excludedDimmerId?: string,
 ): Map<string, Set<string>> {
   const adj = new Map<string, Set<string>>()
 
@@ -41,20 +133,31 @@ function buildConductiveGraph(
 
   // Internal closed switch / breaker / relay contacts
   for (const comp of components) {
-    if (comp.kind === 'mcb' && mcbClosed) {
+    if (
+      comp.kind === 'mcb' &&
+      isMcbBreakerClosed(comp.id, mcbClosed, mcbStates, excludedMcbIds)
+    ) {
       addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
     } else if (comp.kind === 'elcb' && !elcbTripped) {
       // 2-pole ELCB/RCCB 30mA switches both Phase and Neutral simultaneously
       addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
       addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
-    } else if (comp.kind === 'ldr' && ldrNightMode) {
-      // Dusk-to-dawn LDR Photoswitch closes L -> LOAD at Night
+    } else if (
+      comp.kind === 'ldr' &&
+      ldrNightMode &&
+      poweredSmartIds.has(comp.id)
+    ) {
+      // Dusk-to-dawn LDR Photoswitch requires Neutral (N) + Night mode to close L -> LOAD
       addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
+    } else if (comp.kind === 'switch-dimmer') {
+      const pct = getDimmerPercent(comp.id, switchStates, dimmerLevels)
+      if (pct > 0 && comp.id !== excludedDimmerId) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
+      }
     } else if (
       (comp.kind === 'switch-single' ||
         comp.kind === 'switch-pullcord' ||
         comp.kind === 'switch-bell' ||
-        comp.kind === 'switch-dimmer' ||
         comp.kind === 'switch-touch' ||
         comp.kind === 'switch-combo') &&
       switchStates[comp.id]
@@ -149,6 +252,49 @@ function bfsReachable(adj: Map<string, Set<string>>, start: string): Set<string>
   return visited
 }
 
+/**
+ * Universal Ohm / Continuity tester reusing the exact same conductive graph as solveCircuit,
+ * supporting all 36 catalog components (ELCB, T-Dos, PE-Bus, triple switch, DPST, dimmers, etc.).
+ */
+export function checkBoardContinuity(
+  components: BoardComponentDef[],
+  wires: WireConnection[],
+  mcbClosed: boolean,
+  switchStates: Record<string, boolean>,
+  torTripped = false,
+  elcbTripped = false,
+  ldrNightMode = true,
+  startKey = '',
+  targetKey = '',
+  options?: SolveCircuitOptions,
+): boolean {
+  if (!startKey || !targetKey) return false
+  if (startKey === targetKey) return true
+  const adj = buildConductiveGraph(
+    components,
+    wires,
+    mcbClosed,
+    switchStates,
+    torTripped,
+    new Set(options?.prevLatchedContactorIds ?? []),
+    elcbTripped,
+    ldrNightMode,
+    new Set(),
+    options?.mcbStates,
+    undefined,
+    options?.dimmerLevels,
+  )
+  return bfsReachable(adj, startKey).has(targetKey)
+}
+
+function setsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false
+  for (const item of a) {
+    if (!b.has(item)) return false
+  }
+  return true
+}
+
 export function solveCircuit(
   components: BoardComponentDef[],
   wires: WireConnection[],
@@ -157,93 +303,174 @@ export function solveCircuit(
   torTripped = false,
   elcbTripped = false,
   ldrNightMode = true,
+  options?: SolveCircuitOptions,
 ): SimulationResult {
   const violations: CircuitViolation[] = []
+  const mcbStates = options?.mcbStates
+  const dimmerLevels = options?.dimmerLevels
+  const supplyVoltage =
+    typeof options?.supplyVoltage === 'number' && options.supplyVoltage > 0
+      ? options.supplyVoltage
+      : 230
 
-  // Pass 1: Evaluate base graph before contactor latching
-  const adjBase = buildConductiveGraph(
-    components,
-    wires,
-    mcbClosed,
-    switchStates,
-    torTripped,
-    new Set(),
-    elcbTripped,
-    ldrNightMode,
-  )
-  let phaseNodes = bfsReachable(adjBase, pinKey('pln', 'L'))
-  let neutralNodes = bfsReachable(adjBase, pinKey('pln', 'N'))
-  const earthNodes = bfsReachable(adjBase, pinKey('pln', 'PE'))
+  const mcbs = components.filter((c) => c.kind === 'mcb')
+  const contactors = components.filter((c) => c.kind === 'contactor')
+  const elcbs = components.filter((c) => c.kind === 'elcb')
+  const hasElcb = elcbs.length > 0
+  const contactorIdSet = new Set(contactors.map((c) => c.id))
 
-  // Powered smart/sensor relays (PIR, Timer, RF, Wi-Fi, Keycard) require Neutral (N) wired
-  const poweredSmartIds = new Set<string>()
-  for (const c of components) {
-    if (
-      c.kind === 'switch-pir' ||
-      c.kind === 'switch-timer' ||
-      c.kind === 'switch-remote' ||
-      c.kind === 'switch-smart' ||
-      c.kind === 'switch-keycard'
-    ) {
-      if (neutralNodes.has(pinKey(c.id, 'N'))) {
-        poweredSmartIds.add(c.id)
-      }
-    }
-  }
-  if (poweredSmartIds.size > 0) {
-    const adjSmart = buildConductiveGraph(
+  const hasAnyClosedMcb = (excluded?: Set<string>) =>
+    mcbs.length > 0
+      ? mcbs.some((m) => isMcbBreakerClosed(m.id, mcbClosed, mcbStates, excluded))
+      : mcbClosed
+
+  const evaluateGraphState = (
+    excludedMcbIds: Set<string>,
+    effectiveElcbTripped: boolean,
+    activeLatches: Set<string>,
+  ) => {
+    let adj = buildConductiveGraph(
       components,
       wires,
       mcbClosed,
       switchStates,
       torTripped,
-      new Set(),
-      elcbTripped,
+      activeLatches,
+      effectiveElcbTripped,
       ldrNightMode,
-      poweredSmartIds,
+      new Set(),
+      mcbStates,
+      excludedMcbIds,
+      dimmerLevels,
     )
-    phaseNodes = bfsReachable(adjSmart, pinKey('pln', 'L'))
-    neutralNodes = bfsReachable(adjSmart, pinKey('pln', 'N'))
-  }
+    let phaseNodes = bfsReachable(adj, pinKey('pln', 'L'))
+    let neutralNodes = bfsReachable(adj, pinKey('pln', 'N'))
+    const earthNodes = bfsReachable(adj, pinKey('pln', 'PE'))
 
-  // Check which magnetic contactors (KM1 FWD, KM2 REV) have coil A1-A2 energized
-  const contactors = components.filter((c) => c.kind === 'contactor')
-  const hasElcb = components.some((c) => c.kind === 'elcb')
-  const latchedContactorIds = new Set<string>()
-  if (contactors.length > 0 && mcbClosed && !torTripped && !(hasElcb && elcbTripped)) {
-    for (const c of contactors) {
-      const coilLive =
-        (phaseNodes.has(pinKey(c.id, 'A1')) &&
-          neutralNodes.has(pinKey(c.id, 'A2'))) ||
-        (phaseNodes.has(pinKey(c.id, 'A2')) &&
-          neutralNodes.has(pinKey(c.id, 'A1')))
-      if (coilLive) latchedContactorIds.add(c.id)
+    // Powered smart/sensor relays (LDR, PIR, Timer, RF, Wi-Fi, Keycard) require Neutral (N) wired
+    const poweredSmartIds = new Set<string>()
+    for (const c of components) {
+      if (SMART_NEUTRAL_RELAY_KINDS.has(c.kind)) {
+        if (neutralNodes.has(pinKey(c.id, 'N'))) {
+          poweredSmartIds.add(c.id)
+        }
+      }
     }
-    if (latchedContactorIds.size > 0) {
-      const adjLatched = buildConductiveGraph(
+    if (poweredSmartIds.size > 0) {
+      adj = buildConductiveGraph(
         components,
         wires,
         mcbClosed,
         switchStates,
         torTripped,
-        latchedContactorIds,
-        elcbTripped,
+        activeLatches,
+        effectiveElcbTripped,
         ldrNightMode,
+        poweredSmartIds,
+        mcbStates,
+        excludedMcbIds,
+        dimmerLevels,
       )
-      phaseNodes = bfsReachable(adjLatched, pinKey('pln', 'L'))
-      neutralNodes = bfsReachable(adjLatched, pinKey('pln', 'N'))
+      phaseNodes = bfsReachable(adj, pinKey('pln', 'L'))
+      neutralNodes = bfsReachable(adj, pinKey('pln', 'N'))
     }
+
+    return { adj, phaseNodes, neutralNodes, earthNodes, poweredSmartIds }
   }
+
+  const solveLatchedState = (
+    excludedMcbIds: Set<string>,
+    effectiveElcbTripped: boolean,
+    seedLatches: Set<string>,
+  ) => {
+    const anyClosed = hasAnyClosedMcb(excludedMcbIds)
+    let currentLatches = new Set<string>(
+      Array.from(seedLatches).filter((id) => contactorIdSet.has(id)),
+    )
+    let graphState = evaluateGraphState(
+      excludedMcbIds,
+      effectiveElcbTripped,
+      currentLatches,
+    )
+
+    if (contactors.length > 0) {
+      for (let iter = 0; iter < 4; iter++) {
+        const nextLatches = new Set<string>()
+        if (anyClosed && !torTripped && !(hasElcb && effectiveElcbTripped)) {
+          for (const c of contactors) {
+            const coilLive =
+              (graphState.phaseNodes.has(pinKey(c.id, 'A1')) &&
+                graphState.neutralNodes.has(pinKey(c.id, 'A2'))) ||
+              (graphState.phaseNodes.has(pinKey(c.id, 'A2')) &&
+                graphState.neutralNodes.has(pinKey(c.id, 'A1')))
+            if (coilLive) nextLatches.add(c.id)
+          }
+        }
+        if (setsEqual(nextLatches, currentLatches)) break
+        currentLatches = nextLatches
+        graphState = evaluateGraphState(
+          excludedMcbIds,
+          effectiveElcbTripped,
+          currentLatches,
+        )
+      }
+    } else {
+      currentLatches = new Set()
+    }
+
+    return { ...graphState, latchedContactorIds: currentLatches }
+  }
+
+  const initialSeedLatches = new Set<string>(options?.prevLatchedContactorIds ?? [])
+  const trippedMcbSet = new Set<string>()
+  let effectiveElcbTripped = elcbTripped
+  let elcbAutoTripReason: 'neutral-bypass' | 'earth-leakage' | null = null
+  let elcbImbalancePins: string[] = ['elcb1:LOUT', 'elcb1:NOUT']
+
+  // Pass 1: Solve conductive graph + real electromagnetic contactor latch fixed-point
+  let solved = solveLatchedState(
+    trippedMcbSet,
+    effectiveElcbTripped,
+    initialSeedLatches,
+  )
+  let { adj, phaseNodes, neutralNodes, earthNodes, poweredSmartIds, latchedContactorIds } = solved
   let contactorLatched = latchedContactorIds.size > 0
+  const anyMcbClosedInitial = hasAnyClosedMcb()
 
   // 1. Short-circuit detection (Phase directly reaches Neutral or Earth)
   const shortToNeutral = phaseNodes.has(pinKey('pln', 'N'))
   const shortToEarth = phaseNodes.has(pinKey('pln', 'PE'))
   const shortCircuit = shortToNeutral || shortToEarth
-  const mcbTripped = shortCircuit && mcbClosed
+
   if (shortCircuit) {
+    if (anyMcbClosedInitial) {
+      // Identify which closed MCB(s) carry the short-circuit fault
+      for (const m of mcbs) {
+        if (!isMcbBreakerClosed(m.id, mcbClosed, mcbStates)) continue
+        const withoutM = evaluateGraphState(
+          new Set([m.id]),
+          effectiveElcbTripped,
+          new Set(),
+        )
+        const stillShort =
+          withoutM.phaseNodes.has(pinKey('pln', 'N')) ||
+          withoutM.phaseNodes.has(pinKey('pln', 'PE'))
+        if (!stillShort) {
+          trippedMcbSet.add(m.id)
+        }
+      }
+      // If parallel or upstream short couldn't isolate a single breaker, trip all closed MCBs
+      if (trippedMcbSet.size === 0) {
+        for (const m of mcbs) {
+          if (isMcbBreakerClosed(m.id, mcbClosed, mcbStates)) {
+            trippedMcbSet.add(m.id)
+          }
+        }
+      }
+    }
     contactorLatched = false
     latchedContactorIds.clear()
+    const trippedNow = trippedMcbSet.size > 0 || anyMcbClosedInitial
     violations.push({
       code: 'SHORT_CIRCUIT',
       severity: 'error',
@@ -254,18 +481,18 @@ export function solveCircuit(
         ? 'Gangguan Hubung Tanah (Fase → Ground PE) — MCB Trip!'
         : 'Korsleting Langsung (Fase L1 ↔ Netral N)',
       detailEn: shortToEarth
-        ? mcbTripped
+        ? trippedNow
           ? 'MCB tripped immediately due to a Phase-to-Earth Ground Fault! Remove the direct connection between live Phase (L) and Protective Earth (PE).'
           : 'Dangerous Ground Fault path (Phase → PE Earth) detected before closing MCB. Remove the direct Phase-to-PE bridge before energizing.'
-        : mcbTripped
-          ? 'MCB C10 tripped immediately to prevent fire! Remove the direct low-resistance path between Phase and Neutral.'
+        : trippedNow
+          ? 'MCB tripped immediately to prevent fire! Remove the direct low-resistance path between Phase and Neutral.'
           : 'Dangerous short-circuit path detected before closing MCB. Do not energize until the direct Phase-to-Neutral bridge is removed.',
       detailId: shortToEarth
-        ? mcbTripped
+        ? trippedNow
           ? 'MCB langsung TRIP akibat gangguan hubung tanah (Fase → PE)! Lepas sambungan langsung antara kabel Fase dan Ground (PE).'
           : 'Jalur gangguan hubung tanah (Fase → PE) terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Ground terlebih dahulu.'
-        : mcbTripped
-          ? 'MCB C10 langsung TRIP untuk mencegah kebakaran! Lepas kabel yang menghubungkan Fase langsung ke Netral tanpa beban.'
+        : trippedNow
+          ? 'MCB langsung TRIP untuk mencegah kebakaran! Lepas kabel yang menghubungkan Fase langsung ke Netral tanpa beban.'
           : 'Jalur korsleting terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Netral terlebih dahulu.',
       affectedPins: [
         pinKey('pln', 'L'),
@@ -274,7 +501,259 @@ export function solveCircuit(
     })
   }
 
-  // 1b. Downstream Neutral–Earth Bridge (N ↔ PE) warning
+  // 1b. ELCB / RCCB 30mA Current-Balance Physics (ΣI ≠ 0 Auto-Trip!)
+  if (!shortCircuit && !effectiveElcbTripped && hasElcb && anyMcbClosedInitial) {
+    const adjWithoutElcb = buildConductiveGraph(
+      components,
+      wires,
+      mcbClosed,
+      switchStates,
+      torTripped,
+      latchedContactorIds,
+      true,
+      ldrNightMode,
+      poweredSmartIds,
+      mcbStates,
+      trippedMcbSet,
+      dimmerLevels,
+    )
+    const phaseUpstream = bfsReachable(adjWithoutElcb, pinKey('pln', 'L'))
+    const neutralUpstream = bfsReachable(adjWithoutElcb, pinKey('pln', 'N'))
+
+    for (const elcb of elcbs) {
+      const linHasPhase = phaseUpstream.has(pinKey(elcb.id, 'LIN'))
+      const ninHasNeutral = neutralUpstream.has(pinKey(elcb.id, 'NIN'))
+      if (!linHasPhase && !ninHasNeutral) continue
+
+      const phaseDownstream = linHasPhase
+        ? bfsReachable(adjWithoutElcb, pinKey(elcb.id, 'LOUT'))
+        : new Set<string>()
+      const neutralDownstream = ninHasNeutral
+        ? bfsReachable(adjWithoutElcb, pinKey(elcb.id, 'NOUT'))
+        : new Set<string>()
+
+      let anyLoadThroughElcb = false
+      for (const comp of components) {
+        let pPin: string | null = null
+        let nPin: string | null = null
+
+        if (LIGHTING_LOAD_KINDS.has(comp.kind)) {
+          const l1 = pinKey(comp.id, 'L')
+          const n1 = pinKey(comp.id, 'N')
+          if (phaseNodes.has(l1) && neutralNodes.has(n1)) {
+            pPin = l1
+            nPin = n1
+          } else if (phaseNodes.has(n1) && neutralNodes.has(l1)) {
+            pPin = n1
+            nPin = l1
+          }
+        } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+          const l1 = pinKey(comp.id, comp.kind === 'switch-combo' ? 'COM' : 'L')
+          const n1 = pinKey(comp.id, 'N')
+          if (phaseNodes.has(l1) && neutralNodes.has(n1)) {
+            pPin = l1
+            nPin = n1
+          } else if (phaseNodes.has(n1) && neutralNodes.has(l1)) {
+            pPin = n1
+            nPin = l1
+          }
+        } else if (comp.kind === 'contactor' && latchedContactorIds.has(comp.id)) {
+          const a1 = pinKey(comp.id, 'A1')
+          const a2 = pinKey(comp.id, 'A2')
+          if (phaseNodes.has(a1) && neutralNodes.has(a2)) {
+            pPin = a1
+            nPin = a2
+          } else if (phaseNodes.has(a2) && neutralNodes.has(a1)) {
+            pPin = a2
+            nPin = a1
+          }
+        }
+
+        if (!pPin || !nPin) continue
+
+        const phaseViaElcb = phaseDownstream.has(pPin) && !phaseUpstream.has(pPin)
+        const phaseDirect = phaseUpstream.has(pPin)
+        const neutralViaElcb = neutralDownstream.has(nPin) && !neutralUpstream.has(nPin)
+        const neutralDirect = neutralUpstream.has(nPin)
+
+        if (phaseViaElcb || neutralViaElcb) {
+          anyLoadThroughElcb = true
+        }
+
+        // Imbalance: Phase goes through ELCB but Neutral returns upstream directly to PLN N (or vice versa)
+        if ((phaseViaElcb && neutralDirect) || (neutralViaElcb && phaseDirect)) {
+          effectiveElcbTripped = true
+          elcbAutoTripReason = 'neutral-bypass'
+          elcbImbalancePins = [pinKey(elcb.id, 'NOUT'), nPin]
+          break
+        }
+      }
+
+      // Downstream Neutral–Earth bridge (NOUT ↔ PE) leaks return current to Earth while load runs
+      if (
+        !effectiveElcbTripped &&
+        anyLoadThroughElcb &&
+        neutralDownstream.has(pinKey('pln', 'PE'))
+      ) {
+        effectiveElcbTripped = true
+        elcbAutoTripReason = 'earth-leakage'
+        elcbImbalancePins = [pinKey(elcb.id, 'NOUT'), pinKey('pln', 'PE')]
+      }
+
+      if (effectiveElcbTripped) break
+    }
+
+    // Re-evaluate conductive graph with ELCB opened so downstream power cuts off cleanly
+    if (effectiveElcbTripped) {
+      solved = solveLatchedState(trippedMcbSet, true, new Set())
+      adj = solved.adj
+      phaseNodes = solved.phaseNodes
+      neutralNodes = solved.neutralNodes
+      earthNodes = solved.earthNodes
+      poweredSmartIds = solved.poweredSmartIds
+      latchedContactorIds = solved.latchedContactorIds
+      contactorLatched = latchedContactorIds.size > 0
+    }
+  }
+
+  // Compute dimmer brightness multiplier for lamps fed through a partially dimmed switch-dimmer
+  const computeDimmerBrightnessMap = (
+    currentPhaseNodes: Set<string>,
+    excludedMcbs: Set<string>,
+  ): Record<string, number> => {
+    const map: Record<string, number> = {}
+    const partialDimmers = components.filter((c) => {
+      if (c.kind !== 'switch-dimmer') return false
+      const pct = getDimmerPercent(c.id, switchStates, dimmerLevels)
+      return pct > 0 && pct < 100
+    })
+    if (partialDimmers.length === 0) return map
+
+    for (const dim of partialDimmers) {
+      const pct = getDimmerPercent(dim.id, switchStates, dimmerLevels)
+      const factor = Number((pct / 100).toFixed(2))
+      const adjNoDim = buildConductiveGraph(
+        components,
+        wires,
+        mcbClosed,
+        switchStates,
+        torTripped,
+        latchedContactorIds,
+        effectiveElcbTripped,
+        ldrNightMode,
+        poweredSmartIds,
+        mcbStates,
+        excludedMcbs,
+        dimmerLevels,
+        dim.id,
+      )
+      const phaseNoDim = bfsReachable(adjNoDim, pinKey('pln', 'L'))
+      for (const comp of components) {
+        if (!LIGHTING_LOAD_KINDS.has(comp.kind)) continue
+        const lPin = pinKey(comp.id, 'L')
+        const nPin = pinKey(comp.id, 'N')
+        const fedByDim =
+          (currentPhaseNodes.has(lPin) && !phaseNoDim.has(lPin)) ||
+          (currentPhaseNodes.has(nPin) && !phaseNoDim.has(nPin))
+        if (fedByDim) {
+          map[comp.id] = Math.min(map[comp.id] ?? 1, factor)
+        }
+      }
+    }
+    return map
+  }
+
+  // 1c. Per-MCB Branch Overload Protection (I = P / V > Breaker Rating -> MCB_OVERLOAD_TRIP!)
+  if (!shortCircuit && anyMcbClosedInitial && mcbs.length > 0) {
+    const preBrightnessMap = computeDimmerBrightnessMap(phaseNodes, trippedMcbSet)
+    const newlyOverloaded = new Set<string>()
+
+    for (const m of mcbs) {
+      if (!isMcbBreakerClosed(m.id, mcbClosed, mcbStates, trippedMcbSet)) continue
+      const rating = getMcbRatingAmps(m)
+      const adjWithoutM = buildConductiveGraph(
+        components,
+        wires,
+        mcbClosed,
+        switchStates,
+        torTripped,
+        latchedContactorIds,
+        effectiveElcbTripped,
+        ldrNightMode,
+        poweredSmartIds,
+        mcbStates,
+        new Set([...trippedMcbSet, m.id]),
+        dimmerLevels,
+      )
+      const phaseWithoutM = bfsReachable(adjWithoutM, pinKey('pln', 'L'))
+
+      let branchWatts = 0
+      let branchHasMotor = false
+
+      for (const comp of components) {
+        if (LIGHTING_LOAD_KINDS.has(comp.kind)) {
+          const lKey = pinKey(comp.id, 'L')
+          const nKey = pinKey(comp.id, 'N')
+          const energized =
+            (phaseNodes.has(lKey) && neutralNodes.has(nKey)) ||
+            (phaseNodes.has(nKey) && neutralNodes.has(lKey))
+          if (!energized) continue
+          const hotKey = phaseNodes.has(lKey) ? lKey : nKey
+          if (mcbs.length === 1 || !phaseWithoutM.has(hotKey)) {
+            const baseW = comp.watts ?? getDefaultWattsForKind(comp.kind)
+            const factor = preBrightnessMap[comp.id] ?? 1
+            branchWatts += baseW * factor
+          }
+        } else if (comp.kind === 'motor3p') {
+          const u1 = pinKey(comp.id, 'U1')
+          const v1 = pinKey(comp.id, 'V1')
+          const nKey = pinKey(comp.id, 'N')
+          const uLive = phaseNodes.has(u1) || phaseNodes.has(v1)
+          if (contactorLatched && !torTripped && uLive && neutralNodes.has(nKey)) {
+            const hotMotor = phaseNodes.has(u1) ? u1 : v1
+            if (mcbs.length === 1 || !phaseWithoutM.has(hotMotor)) {
+              branchHasMotor = true
+            }
+          }
+        }
+      }
+
+      const branchAmps = Number(
+        (branchWatts / supplyVoltage + (branchHasMotor ? 3.8 : 0)).toFixed(2),
+      )
+
+      if (branchAmps > rating) {
+        newlyOverloaded.add(m.id)
+        trippedMcbSet.add(m.id)
+        violations.push({
+          code: 'MCB_OVERLOAD_TRIP',
+          severity: 'error',
+          titleEn: `${m.tag} (${rating}A) Overload Trip — ${branchAmps}A > ${rating}A`,
+          titleId: `${m.tag} (${rating}A) TRIP Beban Lebih — ${branchAmps}A > ${rating}A`,
+          detailEn: `Downstream load on ${m.tag} draws ${branchAmps}A (${Math.round(branchWatts)}W ÷ ${supplyVoltage}V${branchHasMotor ? ' + 3.8A motor' : ''}), exceeding its ${rating}A thermal-magnetic limit. Lower lamp wattage or split loads onto a second MCB group.`,
+          detailId: `Beban di hilir ${m.tag} menarik arus ${branchAmps}A (${Math.round(branchWatts)}W ÷ ${supplyVoltage}V${branchHasMotor ? ' + 3.8A motor' : ''}), melampaui batas ${rating}A. Turunkan daya lampu atau bagi beban ke grup MCB terpisah.`,
+          affectedPins: [pinKey(m.id, 'IN'), pinKey(m.id, 'OUT')],
+        })
+      }
+    }
+
+    // Re-solve with ONLY overloaded MCB(s) tripped so healthy parallel MCB groups remain energized!
+    if (newlyOverloaded.size > 0) {
+      solved = solveLatchedState(trippedMcbSet, effectiveElcbTripped, latchedContactorIds)
+      adj = solved.adj
+      phaseNodes = solved.phaseNodes
+      neutralNodes = solved.neutralNodes
+      earthNodes = solved.earthNodes
+      poweredSmartIds = solved.poweredSmartIds
+      latchedContactorIds = solved.latchedContactorIds
+      contactorLatched = latchedContactorIds.size > 0
+    }
+  }
+
+  const mcbTripped = trippedMcbSet.size > 0 || (shortCircuit && anyMcbClosedInitial)
+  const anyMcbStillClosed = hasAnyClosedMcb(trippedMcbSet)
+
+  // 1d. Downstream Neutral–Earth Bridge (N ↔ PE) warning
   if (!shortCircuit && neutralNodes.has(pinKey('pln', 'PE'))) {
     violations.push({
       code: 'NEUTRAL_EARTH_BRIDGE',
@@ -304,22 +783,40 @@ export function solveCircuit(
     })
   }
 
-  // ELCB / RCCB 30mA Earth Leakage Trip notice
-  if (elcbTripped && components.some((c) => c.kind === 'elcb')) {
+  // ELCB / RCCB 30mA Earth Leakage Trip notice (manual test OR automatic ΣI ≠ 0 imbalance!)
+  if (effectiveElcbTripped && hasElcb) {
     violations.push({
       code: 'ELCB_TRIPPED',
-      severity: 'warning',
-      titleEn: 'ELCB / RCCB 30mA Tripped (Earth Leakage Test)',
-      titleId: 'ELCB / RCCB 30mA TRIP (Proteksi Arus Bocor)',
+      severity: elcbAutoTripReason ? 'error' : 'warning',
+      titleEn:
+        elcbAutoTripReason === 'neutral-bypass'
+          ? 'ELCB 30mA Auto-Tripped: Neutral Return Bypassed (ΣI ≠ 0)'
+          : elcbAutoTripReason === 'earth-leakage'
+            ? 'ELCB 30mA Auto-Tripped: Downstream N–PE Leakage (IΔ > 30mA)'
+            : 'ELCB / RCCB 30mA Tripped (Earth Leakage Test)',
+      titleId:
+        elcbAutoTripReason === 'neutral-bypass'
+          ? 'ELCB 30mA TRIP Otomatis: Netral Beban Bypass (ΣI ≠ 0)'
+          : elcbAutoTripReason === 'earth-leakage'
+            ? 'ELCB 30mA TRIP Otomatis: Kebocoran Netral–PE (IΔ > 30mA)'
+            : 'ELCB / RCCB 30mA TRIP (Proteksi Arus Bocor)',
       detailEn:
-        'ELCB disconnected both Phase and Neutral within 30ms to protect against electric shock. Click RESET on ELCB to re-energize.',
+        elcbAutoTripReason === 'neutral-bypass'
+          ? 'Current leaves through ELCB L·OUT but returns directly to PLN N without passing through ELCB N·OUT (ΣI ≠ 0). Re-route the load Neutral return to ELCB N·OUT!'
+          : elcbAutoTripReason === 'earth-leakage'
+            ? 'Downstream Neutral is bridged to Protective Earth (PE), splitting return current away from ELCB N·OUT and triggering a 30mA trip. Isolate Neutral from PE!'
+            : 'ELCB disconnected both Phase and Neutral within 30ms to protect against electric shock. Click RESET on ELCB to re-energize.',
       detailId:
-        'ELCB memutus Fase dan Netral sekaligus dalam 30ms untuk mencegah kesetrum. Klik RESET pada ELCB untuk menyalakan kembali.',
-      affectedPins: ['elcb1:LOUT', 'elcb1:NOUT'],
+        elcbAutoTripReason === 'neutral-bypass'
+          ? 'Arus Fase keluar dari ELCB L·OUT namun arus kembali langsung ke PLN N tanpa melewati ELCB N·OUT (ΣI ≠ 0). Pindahkan kabel Netral beban agar masuk ke ELCB N·OUT!'
+          : elcbAutoTripReason === 'earth-leakage'
+            ? 'Kabel Netral hilir terhubung dengan Ground (PE) sehingga arus kembali bocor ke tanah (>30mA) dan memicu trip ELCB. Pisahkan Netral dari PE!'
+            : 'ELCB memutus Fase dan Netral sekaligus dalam 30ms untuk mencegah kesetrum. Klik RESET pada ELCB untuk menyalakan kembali.',
+      affectedPins: elcbImbalancePins,
     })
   }
 
-  // 2. MCB Bypass check
+  // 2. MCB Bypass check (evaluate with ALL MCBs forced open)
   const adjMcbOff = buildConductiveGraph(
     components,
     wires,
@@ -327,8 +824,12 @@ export function solveCircuit(
     switchStates,
     torTripped,
     new Set(),
-    elcbTripped,
+    effectiveElcbTripped,
     ldrNightMode,
+    new Set(),
+    {},
+    new Set(mcbs.map((m) => m.id)),
+    dimmerLevels,
   )
   const phaseMcbOff = bfsReachable(adjMcbOff, pinKey('pln', 'L'))
   const bypassedPins: string[] = []
@@ -346,15 +847,16 @@ export function solveCircuit(
       titleEn: 'Unprotected Circuit (MCB Bypassed)',
       titleId: 'Rangkaian Tanpa Pengaman (Bypass MCB)',
       detailEn:
-        'Phase (L1) reaches downstream components without passing through MCB C10 (1·IN → 2·OUT). Always route supply Phase through the breaker first.',
+        'Phase (L1) reaches downstream components without passing through MCB (1·IN → 2·OUT). Always route supply Phase through the breaker first.',
       detailId:
-        'Kabel Fase (L1) langsung menuju saklar/beban tanpa melewati MCB C10 (1·IN → 2·OUT). Fase wajib masuk MCB terlebih dahulu.',
+        'Kabel Fase (L1) langsung menuju saklar/beban tanpa melewati MCB (1·IN → 2·OUT). Fase wajib masuk MCB terlebih dahulu.',
       affectedPins: bypassedPins,
     })
   }
 
-  // 3. PUIL / IEC Neutral-Switch violation check (for lighting modules)
+  // 3. Expanded PUIL / IEC Neutral-Switch violation check (covers ALL 14 lamps & ALL single-pole switches)
   const allSwitchesOff: Record<string, boolean> = {}
+  const zeroDimmers: Record<string, number> = {}
   const adjMcbOnSwitchesOff = buildConductiveGraph(
     components,
     wires,
@@ -364,46 +866,60 @@ export function solveCircuit(
     new Set(),
     false,
     false,
+    new Set(),
+    undefined,
+    undefined,
+    zeroDimmers,
   )
   const phaseAllSwOff = bfsReachable(adjMcbOnSwitchesOff, pinKey('pln', 'L'))
   const neutralAllSwOff = bfsReachable(adjMcbOnSwitchesOff, pinKey('pln', 'N'))
 
   const switchesOnNeutral = components.filter(
     (c) =>
-      (c.kind === 'switch-single' ||
-        c.kind === 'switch-series' ||
-        c.kind === 'switch-hotel' ||
-        c.kind === 'switch-cross') &&
-      c.pins.some((p) => neutralAllSwOff.has(pinKey(c.id, p.id))),
+      SINGLE_POLE_SWITCH_KINDS.has(c.kind) &&
+      c.pins.some((p) => {
+        if (c.kind === 'switch-combo' && p.id === 'N') return false
+        return neutralAllSwOff.has(pinKey(c.id, p.id))
+      }),
   )
   const lampsAlwaysLive = components.filter(
     (c) =>
-      c.kind === 'lamp' &&
+      LIGHTING_LOAD_KINDS.has(c.kind) &&
       (phaseAllSwOff.has(pinKey(c.id, 'L')) ||
         phaseAllSwOff.has(pinKey(c.id, 'N'))),
   )
 
   if (switchesOnNeutral.length > 0 && lampsAlwaysLive.length > 0 && !shortCircuit) {
+    const firstSw = switchesOnNeutral[0]
+    const swPin = firstSw.pins[0]?.id ?? 'COM'
     violations.push({
       code: 'NEUTRAL_SWITCH_VIOLATION',
       severity: 'error',
       titleEn: 'IEC / PUIL Violation: Switch Interrupts Neutral',
       titleId: 'Pelanggaran PUIL: Saklar Memutus Kabel Netral',
-      detailEn:
-        'The switch is wired on the Neutral return while live 230V Phase stays permanently connected to the lamp fitting. This creates an electric shock hazard when replacing the bulb!',
-      detailId:
-        'Saklar terpasang di jalur Netral sedangkan Fase 230V tetap terhubung langsung ke fiting lampu. Sangat berbahaya karena fiting tetap menyetrum walau saklar OFF!',
+      detailEn: `The switch (${firstSw.tag}) is wired on the Neutral return while live ${supplyVoltage}V Phase stays permanently connected to ${lampsAlwaysLive[0].tag}. This creates an electric shock hazard when replacing the bulb!`,
+      detailId: `Saklar (${firstSw.tag}) terpasang di jalur Netral sedangkan Fase ${supplyVoltage}V tetap terhubung langsung ke fiting ${lampsAlwaysLive[0].tag}. Sangat berbahaya karena fiting tetap menyetrum walau saklar OFF!`,
       affectedPins: [
-        pinKey(switchesOnNeutral[0].id, 'COM'),
+        pinKey(firstSw.id, swPin),
         pinKey(lampsAlwaysLive[0].id, 'L'),
       ],
     })
   }
 
   // 4. Module 2 DOL / Forward-Reverse Self-Holding (13-14) check
-  if (contactorLatched && !shortCircuit) {
+  if (anyMcbStillClosed && !shortCircuit) {
     for (const contactor of contactors) {
-      if (!latchedContactorIds.has(contactor.id)) continue
+      const hasA1Wire = wires.some(
+        (w) =>
+          (w.fromComponentId === contactor.id && w.fromPinId === 'A1') ||
+          (w.toComponentId === contactor.id && w.toPinId === 'A1'),
+      )
+      const hasA2Neutral =
+        neutralNodes.has(pinKey(contactor.id, 'A2')) ||
+        neutralNodes.has(pinKey(contactor.id, 'A1'))
+      const isCoilWiredOrLatched =
+        latchedContactorIds.has(contactor.id) || (hasA1Wire && hasA2Neutral)
+      if (!isCoilWiredOrLatched) continue
       const has13 = wires.some(
         (w) =>
           (w.fromComponentId === contactor.id && w.fromPinId === '13') ||
@@ -430,37 +946,18 @@ export function solveCircuit(
     }
   }
 
-  // 5. Evaluate energized lamps, sockets, and 3-phase motor
+  // 5. Evaluate final energized lamps, sockets, dimmer scaling, series lamps, open-neutral live, & motor
   const energizedLampIds: string[] = []
+  const dimLampIds: string[] = []
+  const dimmerBrightnessMap = computeDimmerBrightnessMap(phaseNodes, trippedMcbSet)
   const energizedSocketIds: string[] = []
   const groundedSocketIds: string[] = []
+  const seriesMidNodes = new Set<string>()
+  const openNeutralLiveSet = new Set<string>()
   let motorRunning = false
-
-  const LIGHTING_LOAD_KINDS = new Set([
-    'lamp',
-    'lamp-tl',
-    'lamp-downlight',
-    'lamp-panel',
-    'lamp-spotlight',
-    'lamp-sconce',
-    'lamp-pendant',
-    'lamp-strip',
-    'lamp-floodlight',
-    'lamp-bollard',
-    'lamp-pju',
-    'lamp-emergency',
-    'bell',
-    'exhaust-fan',
-  ])
-  const METAL_OUTDOOR_LAMPS = new Set([
-    'lamp-floodlight',
-    'lamp-bollard',
-    'lamp-pju',
-  ])
-
   let lightingWatts = 0
 
-  if (mcbClosed && !shortCircuit) {
+  if (anyMcbStillClosed && !shortCircuit) {
     for (const comp of components) {
       if (LIGHTING_LOAD_KINDS.has(comp.kind)) {
         const lLive = phaseNodes.has(pinKey(comp.id, 'L'))
@@ -469,7 +966,9 @@ export function solveCircuit(
         const nRev = neutralNodes.has(pinKey(comp.id, 'L'))
         if ((lLive && nRet) || (lRev && nRev)) {
           energizedLampIds.push(comp.id)
-          lightingWatts += comp.watts ?? getDefaultWattsForKind(comp.kind)
+          const factor = dimmerBrightnessMap[comp.id] ?? 1
+          dimmerBrightnessMap[comp.id] = factor
+          lightingWatts += (comp.watts ?? getDefaultWattsForKind(comp.kind)) * factor
           if (METAL_OUTDOOR_LAMPS.has(comp.kind)) {
             const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
             if (!hasPe) {
@@ -503,10 +1002,8 @@ export function solveCircuit(
               severity: 'warning',
               titleEn: 'Wall Socket Missing Protective Earth (PE)',
               titleId: 'Stop Kontak Belum Terhubung Ground (PE)',
-              detailEn:
-                'Socket X1 is live (230V) without Protective Earth (PE). Connect PLN PE to X1 PE using a Green-Yellow conductor.',
-              detailId:
-                'Stop kontak X1 sudah bertegangan 230V tetapi belum terhubung ke pembumian (PE). Sambungkan PLN PE ke X1 PE dengan kabel Hijau-Kuning.',
+              detailEn: `Socket ${comp.tag} is live (${supplyVoltage}V) without Protective Earth (PE). Connect PLN PE to ${comp.tag} PE using a Green-Yellow conductor.`,
+              detailId: `Stop kontak ${comp.tag} sudah bertegangan ${supplyVoltage}V tetapi belum terhubung ke pembumian (PE). Sambungkan PLN PE ke ${comp.tag} PE dengan kabel Hijau-Kuning.`,
               affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
             })
           }
@@ -550,28 +1047,126 @@ export function solveCircuit(
         }
       }
     }
+
+    // 5b. 2-Lamp Series Load Detection (divides supply voltage -> ~25% dim output + SERIES_LOAD_WARNING)
+    const unenergizedLamps = components.filter(
+      (c) => LIGHTING_LOAD_KINDS.has(c.kind) && !energizedLampIds.includes(c.id),
+    )
+    const seriesSeen = new Set<string>()
+    for (const lampA of unenergizedLamps) {
+      if (seriesSeen.has(lampA.id)) continue
+      const aL = pinKey(lampA.id, 'L')
+      const aN = pinKey(lampA.id, 'N')
+      const aHot = phaseNodes.has(aL) ? aL : phaseNodes.has(aN) ? aN : null
+      if (!aHot) continue
+      const aMid = aHot === aL ? aN : aL
+      if (phaseNodes.has(aMid) || neutralNodes.has(aMid)) continue
+
+      const midCluster = bfsReachable(adj, aMid)
+      for (const lampB of unenergizedLamps) {
+        if (lampB.id === lampA.id || seriesSeen.has(lampB.id)) continue
+        const bL = pinKey(lampB.id, 'L')
+        const bN = pinKey(lampB.id, 'N')
+        const bPair =
+          midCluster.has(bL) && neutralNodes.has(bN)
+            ? { mid: bL, ret: bN }
+            : midCluster.has(bN) && neutralNodes.has(bL)
+              ? { mid: bN, ret: bL }
+              : null
+        if (!bPair) continue
+
+        seriesSeen.add(lampA.id)
+        seriesSeen.add(lampB.id)
+        dimLampIds.push(lampA.id, lampB.id)
+        energizedLampIds.push(lampA.id, lampB.id)
+        dimmerBrightnessMap[lampA.id] = 0.28
+        dimmerBrightnessMap[lampB.id] = 0.28
+        const wA = lampA.watts ?? getDefaultWattsForKind(lampA.kind)
+        const wB = lampB.watts ?? getDefaultWattsForKind(lampB.kind)
+        lightingWatts += (wA + wB) * 0.25
+        for (const node of midCluster) seriesMidNodes.add(node)
+
+        const halfV = Math.round(supplyVoltage / 2)
+        violations.push({
+          code: 'SERIES_LOAD_WARNING',
+          severity: 'warning',
+          titleEn: `Series Load Detected (${lampA.tag} + ${lampB.tag}) — Dim Output`,
+          titleId: `Beban Terpasang Seri (${lampA.tag} + ${lampB.tag}) — Lampu Redup`,
+          detailEn: `${lampA.tag} and ${lampB.tag} are wired in series, splitting ${supplyVoltage}V into ~${halfV}V per lamp and producing dim ~25% light. Wire each lamp in PARALLEL between switched Phase and Neutral.`,
+          detailId: `${lampA.tag} dan ${lampB.tag} tersambung seri sehingga tegangan ${supplyVoltage}V terbagi menjadi ~${halfV}V per lampu (nyala redup). Sambungkan setiap lampu secara PARALEL ke Fase saklar dan Netral.`,
+          affectedPins: [aMid, bPair.mid],
+        })
+        break
+      }
+    }
+
+    // 5c. Open-Neutral Live Detection (Phase back-feeds through filament to floating Neutral pin!)
+    for (const comp of components) {
+      if (!LIGHTING_LOAD_KINDS.has(comp.kind)) continue
+      if (energizedLampIds.includes(comp.id)) continue
+      const lKey = pinKey(comp.id, 'L')
+      const nKey = pinKey(comp.id, 'N')
+      const floatingPin =
+        phaseNodes.has(lKey) && !neutralNodes.has(nKey)
+          ? nKey
+          : phaseNodes.has(nKey) && !neutralNodes.has(lKey)
+            ? lKey
+            : null
+      if (!floatingPin) continue
+      const backfeedCluster = bfsReachable(adj, floatingPin)
+      for (const node of backfeedCluster) {
+        if (!phaseNodes.has(node)) {
+          openNeutralLiveSet.add(node)
+        }
+      }
+    }
   }
 
-  // 6. Wire color standard check
-  const badColorWire = wires.find((w) => {
-    const isNeutralSource =
-      (w.fromComponentId === 'pln' && w.fromPinId === 'N') ||
-      (w.toComponentId === 'pln' && w.toPinId === 'N')
-    const isPeSource =
-      (w.fromComponentId === 'pln' && w.fromPinId === 'PE') ||
-      (w.toComponentId === 'pln' && w.toPinId === 'PE')
-    return (isNeutralSource && w.wireType !== 'N') || (isPeSource && w.wireType !== 'PE')
+  // 6. Wire color standard check (Neutral / PE source mismatch + STRICT prohibition on PE wire carrying live L/N!)
+  const peOnLiveWire = wires.find((w) => {
+    if (w.wireType !== 'PE') return false
+    const a = pinKey(w.fromComponentId, w.fromPinId)
+    const b = pinKey(w.toComponentId, w.toPinId)
+    const touchesSupplyLN =
+      a === pinKey('pln', 'L') ||
+      b === pinKey('pln', 'L') ||
+      a === pinKey('pln', 'N') ||
+      b === pinKey('pln', 'N')
+    if (touchesSupplyLN) return true
+    if (earthNodes.has(a) || earthNodes.has(b)) return false
+    const onLivePhase = phaseNodes.has(a) && phaseNodes.has(b)
+    const onLiveNeutral = neutralNodes.has(a) && neutralNodes.has(b)
+    return onLivePhase || onLiveNeutral
   })
+
+  const badColorWire =
+    peOnLiveWire ??
+    wires.find((w) => {
+      const isNeutralSource =
+        (w.fromComponentId === 'pln' && w.fromPinId === 'N') ||
+        (w.toComponentId === 'pln' && w.toPinId === 'N')
+      const isPeSource =
+        (w.fromComponentId === 'pln' && w.fromPinId === 'PE') ||
+        (w.toComponentId === 'pln' && w.toPinId === 'PE')
+      return (isNeutralSource && w.wireType !== 'N') || (isPeSource && w.wireType !== 'PE')
+    })
+
   if (badColorWire && !shortCircuit) {
     violations.push({
       code: 'WIRE_COLOR_MISMATCH',
       severity: 'warning',
-      titleEn: 'IEC / PUIL Conductor Color Mismatch',
-      titleId: 'Warna Kabel Tidak Sesuai Standar PUIL',
-      detailEn:
-        'Use Blue for Neutral (N), Green-Yellow for Protective Earth (PE), and Brown for Phase (L1) so technicians can safely identify conductors.',
-      detailId:
-        'Gunakan Biru untuk Netral (N), Hijau-Kuning untuk Ground (PE), dan Cokelat untuk Fase (L1) sesuai standar PUIL/IEC.',
+      titleEn: peOnLiveWire
+        ? 'IEC / PUIL Violation: Green-Yellow PE Conductor Used on Live/Neutral'
+        : 'IEC / PUIL Conductor Color Mismatch',
+      titleId: peOnLiveWire
+        ? 'Pelanggaran PUIL: Kabel Hijau-Kuning (PE) Dipakai di Jalur Fase/Netral'
+        : 'Warna Kabel Tidak Sesuai Standar PUIL',
+      detailEn: peOnLiveWire
+        ? 'Green-Yellow (PE) insulation is strictly reserved for Protective Earth only per IEC 60446 / PUIL! Never use PE wire for Phase or Neutral paths.'
+        : 'Use Blue for Neutral (N), Green-Yellow for Protective Earth (PE), and Brown/Red for Phase (L1) so technicians can safely identify conductors.',
+      detailId: peOnLiveWire
+        ? 'Kabel Hijau-Kuning (PE) dilarang keras dipakai untuk jalur Fase atau Netral menurut PUIL / IEC 60446! Khusus pembumian (Ground) saja.'
+        : 'Gunakan Biru untuk Netral (N), Hijau-Kuning untuk Ground (PE), dan Cokelat/Merah untuk Fase (L1) sesuai standar PUIL/IEC.',
       affectedPins: [
         pinKey(badColorWire.fromComponentId, badColorWire.fromPinId),
         pinKey(badColorWire.toComponentId, badColorWire.toPinId),
@@ -583,21 +1178,23 @@ export function solveCircuit(
   const hasActiveLoad =
     energizedLampIds.length > 0 || energizedSocketIds.length > 0 || motorRunning
   const activeWireIds: string[] = []
-  if (mcbClosed && !shortCircuit && hasActiveLoad) {
+  if (anyMcbStillClosed && !shortCircuit && hasActiveLoad) {
     for (const w of wires) {
       const a = pinKey(w.fromComponentId, w.fromPinId)
       const b = pinKey(w.toComponentId, w.toPinId)
       const onPhase = phaseNodes.has(a) && phaseNodes.has(b)
       const onNeutral = neutralNodes.has(a) && neutralNodes.has(b)
-      if (onPhase || onNeutral) {
+      const onSeriesMid = seriesMidNodes.has(a) && seriesMidNodes.has(b)
+      if (onPhase || onNeutral || onSeriesMid) {
         activeWireIds.push(w.id)
       }
     }
   }
 
-  const loadWatts = lightingWatts + (motorRunning ? 1500 : 0)
+  const roundedLightingWatts = Math.round(lightingWatts)
+  const loadWatts = roundedLightingWatts + (motorRunning ? 1500 : 0)
   const loadAmps = Number(
-    (lightingWatts / 230 + (motorRunning ? 3.8 : 0)).toFixed(2),
+    (lightingWatts / supplyVoltage + (motorRunning ? 3.8 : 0)).toFixed(2),
   )
 
   const motorDirection: 'off' | 'cw' | 'ccw' = !motorRunning
@@ -608,10 +1205,11 @@ export function solveCircuit(
 
   const hasErrors = violations.some((v) => v.severity === 'error')
   const isSafePass =
-    mcbClosed &&
+    anyMcbStillClosed &&
     !shortCircuit &&
+    !mcbTripped &&
     !torTripped &&
-    !elcbTripped &&
+    !effectiveElcbTripped &&
     !hasErrors &&
     violations.length === 0 &&
     (energizedLampIds.length > 0 || motorRunning)
@@ -619,16 +1217,23 @@ export function solveCircuit(
   return {
     shortCircuit,
     mcbTripped,
+    trippedMcbIds: Array.from(trippedMcbSet),
     torTripped,
-    elcbTripped,
+    elcbTripped: effectiveElcbTripped,
     contactorLatched,
+    latchedContactorIds: Array.from(latchedContactorIds),
     motorRunning,
     motorDirection,
     energizedLampIds,
+    dimLampIds,
+    dimmerBrightnessMap,
     energizedSocketIds,
     groundedSocketIds,
     activeWireIds,
     livePhaseNodes: Array.from(phaseNodes),
+    liveNeutralNodes: Array.from(neutralNodes),
+    liveEarthNodes: Array.from(earthNodes),
+    openNeutralLiveNodes: Array.from(openNeutralLiveSet),
     loadWatts,
     loadAmps,
     violations,

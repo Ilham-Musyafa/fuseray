@@ -8,7 +8,12 @@ interface ExtraHardware25DProps {
   isSocketLive: boolean
   isSocketGrounded: boolean
   mcbClosed: boolean
+  hasWires?: boolean
+  dimmerLevel?: number
+  brightnessFactor?: number
   onToggleSwitch: (switchKey: string) => void
+  onMomentarySwitch?: (switchKey: string, pressed: boolean) => void
+  onCycleDimmer?: (componentId: string) => void
 }
 
 export function ExtraHardware25D({
@@ -19,10 +24,18 @@ export function ExtraHardware25D({
   isSocketLive,
   isSocketGrounded,
   mcbClosed,
+  hasWires = true,
+  dimmerLevel,
+  brightnessFactor = 1,
   onToggleSwitch,
+  onMomentarySwitch,
+  onCycleDimmer,
 }: ExtraHardware25DProps) {
   const { id, kind, tag, width, height } = component
   const active = Boolean(switchStates[id])
+  const effectiveDimmerPct =
+    typeof dimmerLevel === 'number' ? dimmerLevel : active ? 100 : 0
+  const dimGlowOpacity = isEnergized ? Math.max(0.28, Math.min(1, brightnessFactor)) : 1
 
   if (kind === 'switch-triple') {
     const s1 = Boolean(switchStates[`${id}:1`])
@@ -161,6 +174,20 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'switch-bell') {
+    const pressBell = (e: React.PointerEvent<SVGGElement>) => {
+      e.stopPropagation()
+      if (onMomentarySwitch) {
+        onMomentarySwitch(id, true)
+      } else {
+        onToggleSwitch(id)
+      }
+    }
+    const releaseBell = (e: React.PointerEvent<SVGGElement>) => {
+      e.stopPropagation()
+      if (onMomentarySwitch) {
+        onMomentarySwitch(id, false)
+      }
+    }
     return (
       <>
         <rect
@@ -172,18 +199,28 @@ export function ExtraHardware25D({
           strokeWidth={isSelected ? 2.2 : 1.3}
         />
         <g
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleSwitch(id)
-          }}
+          onPointerDown={pressBell}
+          onPointerUp={releaseBell}
+          onPointerLeave={releaseBell}
+          onPointerCancel={releaseBell}
+          onClick={(e) => e.stopPropagation()}
           style={{ cursor: 'pointer' }}
         >
-          <rect x={28} y={48} width={width - 56} height={58} rx={9} fill={active ? '#FEF08A' : '#E2E8F0'} stroke={active ? '#D97706' : '#64748B'} strokeWidth={1.6} />
-          <text x={width / 2} y={79} textAnchor="middle" fontSize={20}>
+          <rect
+            x={28}
+            y={active ? 50 : 48}
+            width={width - 56}
+            height={58}
+            rx={9}
+            fill={active ? '#FEF08A' : '#E2E8F0'}
+            stroke={active ? '#D97706' : '#64748B'}
+            strokeWidth={1.6}
+          />
+          <text x={width / 2} y={active ? 81 : 79} textAnchor="middle" fontSize={20}>
             🔔
           </text>
           <text x={width / 2} y={100} textAnchor="middle" fill={active ? '#B45309' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
-            {active ? 'RINGING' : 'PUSH BELL'}
+            {active ? 'RINGING' : 'HOLD BELL'}
           </text>
         </g>
         <text x={width / 2} y={124} textAnchor="middle" fill="#334155" fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
@@ -233,6 +270,12 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'switch-dimmer') {
+    const dimOn = effectiveDimmerPct > 0
+    // Map 0..100% smoothly across a 240° rotary arc (-150° to +90°)
+    const angleDeg = -150 + (effectiveDimmerPct / 100) * 240
+    const rad = (angleDeg * Math.PI) / 180
+    const needleX = width / 2 + Math.cos(rad) * 14
+    const needleY = 78 + Math.sin(rad) * 14
     return (
       <>
         <rect
@@ -246,23 +289,27 @@ export function ExtraHardware25D({
         <g
           onClick={(e) => {
             e.stopPropagation()
-            onToggleSwitch(id)
+            if (onCycleDimmer) {
+              onCycleDimmer(id)
+            } else {
+              onToggleSwitch(id)
+            }
           }}
           style={{ cursor: 'pointer' }}
         >
-          <circle cx={width / 2} cy={78} r={28} fill="#E2E8F0" stroke={active ? '#D97706' : '#64748B'} strokeWidth={2} />
+          <circle cx={width / 2} cy={78} r={28} fill="#E2E8F0" stroke={dimOn ? '#D97706' : '#64748B'} strokeWidth={2} />
           <circle cx={width / 2} cy={78} r={19} fill="#1E293B" stroke="#94A3B8" strokeWidth={1.5} />
           <line
             x1={width / 2}
             y1={78}
-            x2={active ? width / 2 + 12 : width / 2 - 11}
-            y2={active ? 66 : 86}
-            stroke={active ? '#FACC15' : '#CBD5E1'}
+            x2={needleX}
+            y2={needleY}
+            stroke={dimOn ? '#FACC15' : '#CBD5E1'}
             strokeWidth={3}
             strokeLinecap="round"
           />
-          <text x={width / 2} y={124} textAnchor="middle" fill={active ? '#B45309' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
-            {active ? `${tag} · 100% DIM` : `${tag} · 0% OFF`}
+          <text x={width / 2} y={124} textAnchor="middle" fill={dimOn ? '#B45309' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+            {dimOn ? `${tag} · ${effectiveDimmerPct}% DIM` : `${tag} · 0% OFF`}
           </text>
         </g>
       </>
@@ -466,11 +513,12 @@ export function ExtraHardware25D({
           height={24}
           rx={12}
           fill={isEnergized ? '#F0F9FF' : '#475569'}
+          fillOpacity={isEnergized ? dimGlowOpacity : 1}
           stroke={isEnergized ? '#38BDF8' : '#64748B'}
           strokeWidth={2}
         />
         <text x={width / 2} y={70} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
-          {tag} · {w}W TL {isEnergized ? 'ON' : 'OFF'}
+          {tag} · {w}W TL {isEnergized ? (brightnessFactor < 0.85 ? 'DIM' : 'ON') : 'OFF'}
         </text>
       </>
     )
@@ -482,7 +530,7 @@ export function ExtraHardware25D({
       <>
         <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FDE047' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         <circle cx={width / 2} cy={48} r={30} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={2} />
-        <circle cx={width / 2} cy={48} r={22} fill={isEnergized ? '#FEF9C3' : '#334155'} stroke={isEnergized ? '#FACC15' : '#475569'} strokeWidth={1.6} />
+        <circle cx={width / 2} cy={48} r={22} fill={isEnergized ? '#FEF9C3' : '#334155'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#FACC15' : '#475569'} strokeWidth={1.6} />
         <text x={width / 2} y={90} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W DOWNLIGHT
         </text>
@@ -496,7 +544,7 @@ export function ExtraHardware25D({
       <>
         <rect width={width} height={height} rx={10} fill="url(#fixtureBody)" stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         <rect x={22} y={14} width={width - 44} height={60} rx={4} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.6} />
-        <rect x={28} y={20} width={width - 56} height={48} rx={2} fill={isEnergized ? '#F8FAFC' : '#475569'} stroke={isEnergized ? '#7DD3FC' : '#64748B'} strokeWidth={1.2} />
+        <rect x={28} y={20} width={width - 56} height={48} rx={2} fill={isEnergized ? '#F8FAFC' : '#475569'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#7DD3FC' : '#64748B'} strokeWidth={1.2} />
         <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W PANEL
         </text>
@@ -512,7 +560,7 @@ export function ExtraHardware25D({
         <rect x={26} y={16} width={width - 52} height={8} rx={3} fill="#64748B" />
         <rect x={width / 2 - 4} y={24} width={8} height={14} rx={2} fill="#94A3B8" />
         <rect x={width / 2 - 16} y={36} width={32} height={30} rx={6} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
-        <ellipse cx={width / 2} cy={66} rx={13} ry={5} fill={isEnergized ? '#FEF08A' : '#1E293B'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.3} />
+        <ellipse cx={width / 2} cy={66} rx={13} ry={5} fill={isEnergized ? '#FEF08A' : '#1E293B'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.3} />
         <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W SPOT
         </text>
@@ -527,8 +575,8 @@ export function ExtraHardware25D({
         <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#F59E0B' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         {isEnergized && (
           <>
-            <polygon points={`${width / 2 - 16},34 ${width / 2 + 16},34 ${width / 2 + 28},12 ${width / 2 - 28},12`} fill="rgba(253,224,71,0.38)" />
-            <polygon points={`${width / 2 - 16},64 ${width / 2 + 16},64 ${width / 2 + 28},84 ${width / 2 - 28},84`} fill="rgba(253,224,71,0.38)" />
+            <polygon points={`${width / 2 - 16},34 ${width / 2 + 16},34 ${width / 2 + 28},12 ${width / 2 - 28},12`} fill="rgba(253,224,71,0.38)" fillOpacity={dimGlowOpacity} />
+            <polygon points={`${width / 2 - 16},64 ${width / 2 + 16},64 ${width / 2 + 28},84 ${width / 2 - 28},84`} fill="rgba(253,224,71,0.38)" fillOpacity={dimGlowOpacity} />
           </>
         )}
         <rect x={width / 2 - 18} y={34} width={36} height={30} rx={5} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
@@ -546,7 +594,7 @@ export function ExtraHardware25D({
         <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         <line x1={width / 2} y1={12} x2={width / 2} y2={34} stroke="#94A3B8" strokeWidth={2.2} />
         <path d={`M ${width / 2 - 30} 66 Q ${width / 2} 22 ${width / 2 + 30} 66 Z`} fill="#334155" stroke="#94A3B8" strokeWidth={1.5} />
-        <ellipse cx={width / 2} cy={66} rx={26} ry={6} fill={isEnergized ? '#FEF08A' : '#1E293B'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.4} />
+        <ellipse cx={width / 2} cy={66} rx={26} ry={6} fill={isEnergized ? '#FEF08A' : '#1E293B'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.4} />
         <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W PENDANT
         </text>
@@ -565,9 +613,9 @@ export function ExtraHardware25D({
           12V DC
         </text>
         {/* Glowing SMD LED Strip */}
-        <rect x={68} y={32} width={width - 84} height={12} rx={6} fill={isEnergized ? '#FEF08A' : '#475569'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.5} />
+        <rect x={68} y={32} width={width - 84} height={12} rx={6} fill={isEnergized ? '#FEF08A' : '#475569'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={1.5} />
         {[78, 94, 110, 126, 142].map((cx) => (
-          <circle key={cx} cx={cx} cy={38} r={2.4} fill={isEnergized ? '#FFFFFF' : '#94A3B8'} />
+          <circle key={cx} cx={cx} cy={38} r={2.4} fill={isEnergized ? '#FFFFFF' : '#94A3B8'} fillOpacity={isEnergized ? dimGlowOpacity : 1} />
         ))}
         <text x={width / 2} y={76} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W LED STRIP
@@ -583,9 +631,9 @@ export function ExtraHardware25D({
         <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         {/* Aluminum IP65 housing + mounting yoke */}
         <rect x={24} y={16} width={width - 48} height={54} rx={6} fill="#1E293B" stroke="#94A3B8" strokeWidth={2} />
-        <rect x={32} y={23} width={width - 64} height={40} rx={3} fill={isEnergized ? '#F0F9FF' : '#334155'} stroke={isEnergized ? '#38BDF8' : '#64748B'} strokeWidth={1.4} />
+        <rect x={32} y={23} width={width - 64} height={40} rx={3} fill={isEnergized ? '#F0F9FF' : '#334155'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#38BDF8' : '#64748B'} strokeWidth={1.4} />
         {isEnergized && (
-          <circle cx={width / 2} cy={43} r={10} fill="#FEF08A" />
+          <circle cx={width / 2} cy={43} r={10} fill="#FEF08A" fillOpacity={dimGlowOpacity} />
         )}
         <text x={width / 2} y={88} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W IP65 PE
@@ -600,7 +648,7 @@ export function ExtraHardware25D({
       <>
         <rect width={width} height={height} rx={12} fill="url(#fixtureBody)" stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'} strokeWidth={isEnergized || isSelected ? 2 : 1.3} />
         {/* Garden Bollard Pillar */}
-        <rect x={width / 2 - 14} y={16} width={28} height={18} rx={4} fill={isEnergized ? '#FEF08A' : '#475569'} stroke={isEnergized ? '#F59E0B' : '#94A3B8'} strokeWidth={1.5} />
+        <rect x={width / 2 - 14} y={16} width={28} height={18} rx={4} fill={isEnergized ? '#FEF08A' : '#475569'} fillOpacity={isEnergized ? dimGlowOpacity : 1} stroke={isEnergized ? '#F59E0B' : '#94A3B8'} strokeWidth={1.5} />
         <rect x={width / 2 - 11} y={34} width={22} height={40} rx={2} fill="#334155" stroke="#94A3B8" strokeWidth={1.4} />
         <rect x={width / 2 - 20} y={72} width={40} height={6} rx={2} fill="#64748B" />
         <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
@@ -618,9 +666,9 @@ export function ExtraHardware25D({
         {/* Curved Cobra PJU Street Light arm + head */}
         <path d="M 28 74 L 28 34 Q 28 20 48 20 L 82 20" fill="none" stroke="#94A3B8" strokeWidth={5} strokeLinecap="round" />
         <rect x={76} y={14} width={58} height={18} rx={7} fill="#475569" stroke="#CBD5E1" strokeWidth={1.5} />
-        <rect x={84} y={28} width={42} height={7} rx={3} fill={isEnergized ? '#FEF08A' : '#1E293B'} />
+        <rect x={84} y={28} width={42} height={7} rx={3} fill={isEnergized ? '#FEF08A' : '#1E293B'} fillOpacity={isEnergized ? dimGlowOpacity : 1} />
         {isEnergized && (
-          <polygon points="86,35 124,35 142,74 68,74" fill="rgba(253,224,71,0.28)" />
+          <polygon points="86,35 124,35 142,74 68,74" fill="rgba(253,224,71,0.28)" fillOpacity={dimGlowOpacity} />
         )}
         <text x={width / 2} y={90} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · {w}W PJU PE
@@ -630,7 +678,7 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'lamp-emergency') {
-    const emergencyGlow = !mcbClosed || !isEnergized
+    const emergencyGlow = hasWires && (!mcbClosed || !isEnergized)
     return (
       <>
         <rect
@@ -651,8 +699,12 @@ export function ExtraHardware25D({
           stroke={emergencyGlow ? '#86EFAC' : '#475569'}
           strokeWidth={1.4}
         />
-        <text x={width / 2} y={41} textAnchor="middle" fill="#FFFFFF" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
-          {emergencyGlow ? 'EXIT · BATT ON' : '⚡ CHARGING'}
+        <text x={width / 2} y={41} textAnchor="middle" fill={hasWires ? '#FFFFFF' : '#94A3B8'} fontFamily="JetBrains Mono, monospace" fontSize={9.5} fontWeight={700}>
+          {!hasWires
+            ? 'STANDBY · UNWIRED'
+            : emergencyGlow
+              ? 'EXIT · BATT ON'
+              : '⚡ CHARGING'}
         </text>
         <text x={width / 2} y={72} textAnchor="middle" fill="#CBD5E1" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · EMERGENCY

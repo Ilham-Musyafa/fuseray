@@ -93,6 +93,9 @@ interface LabState {
   soundEnabled: boolean
   activeMentorTab: MentorTabId
   mcbClosed: boolean
+  mcbStates: Record<string, boolean>
+  latchedContactorIds: string[]
+  dimmerLevels: Record<string, number>
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
@@ -139,7 +142,11 @@ interface LabState {
   recolorWire: (wireId: string, hex: string) => void
   setActiveMentorTab: (tab: MentorTabId) => void
   toggleMcb: () => void
+  toggleMcbById: (componentId: string, allMcbIds: string[]) => void
   toggleSwitch: (switchKey: string) => void
+  setMomentarySwitch: (switchKey: string, pressed: boolean) => void
+  cycleDimmer: (componentId: string) => void
+  syncLatchedContactors: (ids: string[]) => void
   toggleTorTrip: () => void
   toggleElcbTrip: () => void
   toggleLdrNightMode: () => void
@@ -196,6 +203,9 @@ export const useLabStore = create<LabState>((set, get) => ({
   soundEnabled: true,
   activeMentorTab: 'inspector',
   mcbClosed: false,
+  mcbStates: {},
+  latchedContactorIds: [],
+  dimmerLevels: {},
   wires: [],
   positionOverrides: {},
   customComponents: [],
@@ -235,10 +245,13 @@ export const useLabStore = create<LabState>((set, get) => ({
     }),
 
   setActiveExercise: (activeExercise, activeModule) =>
-    set({
+    set((state) => ({
       activeExercise,
       activeModule,
       mcbClosed: false,
+      mcbStates: {},
+      latchedContactorIds: [],
+      dimmerLevels: {},
       torTripped: false,
       elcbTripped: false,
       ldrNightMode: true,
@@ -257,7 +270,13 @@ export const useLabStore = create<LabState>((set, get) => ({
       examMode: false,
       examStartedAt: null,
       examPassedSeconds: null,
-    }),
+      switchStates: {
+        ...state.switchStates,
+        'pb-start': false,
+        'pb-rev': false,
+        'pb-stop': false,
+      },
+    })),
 
   setSelectedWireType: (selectedWireType) => set({ selectedWireType }),
 
@@ -354,6 +373,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed: true,
+      mcbStates: {},
+      latchedContactorIds: [],
+      dimmerLevels: {},
       torTripped: false,
       elcbTripped: false,
       ldrNightMode: true,
@@ -363,7 +385,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         sw1: true,
         'sw-ser:1': true,
         'sw-ser:2': true,
-        'pb-start': true,
+        'pb-start': false,
         'pb-rev': false,
         'pb-stop': false,
       },
@@ -571,42 +593,36 @@ export const useLabStore = create<LabState>((set, get) => ({
     set((state) => {
       const next = !state.mcbClosed
       playMcbSnap(state.soundEnabled, next)
-      return { mcbClosed: next }
+      return {
+        mcbClosed: next,
+        mcbStates: {},
+        ...(!next ? { latchedContactorIds: [] } : {}),
+      }
+    }),
+
+  toggleMcbById: (componentId, allMcbIds) =>
+    set((state) => {
+      const nextStates: Record<string, boolean> = { ...state.mcbStates }
+      const idsToSync = allMcbIds.length > 0 ? allMcbIds : [componentId]
+      for (const id of idsToSync) {
+        if (typeof nextStates[id] !== 'boolean') {
+          nextStates[id] = state.mcbClosed
+        }
+      }
+      const nextVal = !nextStates[componentId]
+      nextStates[componentId] = nextVal
+      playMcbSnap(state.soundEnabled, nextVal)
+      const anyClosed = idsToSync.some((id) => nextStates[id])
+      return {
+        mcbStates: nextStates,
+        mcbClosed: anyClosed,
+        ...(!anyClosed ? { latchedContactorIds: [] } : {}),
+      }
     }),
 
   toggleSwitch: (switchKey) =>
     set((state) => {
       playSwitchClick(state.soundEnabled)
-      if (switchKey === 'pb-start') {
-        return {
-          switchStates: {
-            ...state.switchStates,
-            'pb-start': true,
-            'pb-rev': false,
-            'pb-stop': false,
-          },
-        }
-      }
-      if (switchKey === 'pb-rev') {
-        return {
-          switchStates: {
-            ...state.switchStates,
-            'pb-rev': true,
-            'pb-start': false,
-            'pb-stop': false,
-          },
-        }
-      }
-      if (switchKey === 'pb-stop') {
-        return {
-          switchStates: {
-            ...state.switchStates,
-            'pb-start': false,
-            'pb-rev': false,
-            'pb-stop': true,
-          },
-        }
-      }
       return {
         switchStates: {
           ...state.switchStates,
@@ -615,12 +631,58 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
+  setMomentarySwitch: (switchKey, pressed) =>
+    set((state) => {
+      if (Boolean(state.switchStates[switchKey]) === pressed) return state
+      playSwitchClick(state.soundEnabled)
+      return {
+        switchStates: {
+          ...state.switchStates,
+          [switchKey]: pressed,
+        },
+      }
+    }),
+
+  cycleDimmer: (componentId) =>
+    set((state) => {
+      playSwitchClick(state.soundEnabled)
+      const current =
+        typeof state.dimmerLevels[componentId] === 'number'
+          ? state.dimmerLevels[componentId]
+          : state.switchStates[componentId]
+            ? 100
+            : 0
+      const steps = [0, 35, 70, 100]
+      const nextIdx = (steps.findIndex((v) => v >= current) + 1) % steps.length
+      const nextVal = current === 100 ? 0 : steps[nextIdx]
+      return {
+        dimmerLevels: {
+          ...state.dimmerLevels,
+          [componentId]: nextVal,
+        },
+        switchStates: {
+          ...state.switchStates,
+          [componentId]: nextVal > 0,
+        },
+      }
+    }),
+
+  syncLatchedContactors: (ids) =>
+    set((state) => {
+      const prevKey = [...state.latchedContactorIds].sort().join(',')
+      const nextKey = [...ids].sort().join(',')
+      if (prevKey === nextKey) return state
+      return { latchedContactorIds: ids }
+    }),
+
   toggleTorTrip: () =>
     set((state) => {
       playMcbSnap(state.soundEnabled, state.torTripped)
+      const nextTripped = !state.torTripped
       return {
-        torTripped: !state.torTripped,
-        switchStates: !state.torTripped
+        torTripped: nextTripped,
+        ...(nextTripped ? { latchedContactorIds: [] } : {}),
+        switchStates: nextTripped
           ? { ...state.switchStates, 'pb-start': false, 'pb-rev': false }
           : state.switchStates,
       }
@@ -629,7 +691,11 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleElcbTrip: () =>
     set((state) => {
       playMcbSnap(state.soundEnabled, state.elcbTripped)
-      return { elcbTripped: !state.elcbTripped }
+      const nextTripped = !state.elcbTripped
+      return {
+        elcbTripped: nextTripped,
+        ...(nextTripped ? { latchedContactorIds: [] } : {}),
+      }
     }),
 
   toggleLdrNightMode: () =>
@@ -683,6 +749,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       return
     }
 
+    // Stamp the chosen brush color permanently on this new wire so changing Wire Color Studio
+    // later only affects future wires and never retroactively repaints existing wires.
     const activeColor = wireColorOverrides[selectedWireType]
     const nextWire: WireConnection = {
       id: `wire-${wireCounter++}`,
@@ -691,10 +759,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       toComponentId: componentId,
       toPinId: pinId,
       wireType: selectedWireType,
-      customColor:
-        activeColor !== DEFAULT_WIRE_COLORS[selectedWireType]
-          ? activeColor
-          : undefined,
+      customColor: activeColor,
       waypoints: pendingWaypoints.length > 0 ? pendingWaypoints : undefined,
     }
 
@@ -740,6 +805,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed: false,
+      mcbStates: {},
+      latchedContactorIds: [],
+      dimmerLevels: {},
       torTripped: false,
       elcbTripped: false,
       ldrNightMode: true,
@@ -754,6 +822,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       ...w,
       id: `wire-${wireCounter++}`,
     }))
+    const isMotorExercise =
+      activeExercise === 'motor-dol' || activeExercise === 'motor-fwd-rev'
     set((state) => ({
       historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
       historyFuture: [],
@@ -761,6 +831,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed: true,
+      mcbStates: {},
+      latchedContactorIds: isMotorExercise && kind === 'correct' ? ['km1'] : [],
+      dimmerLevels: {},
       torTripped: false,
       elcbTripped: false,
       ldrNightMode: true,
@@ -770,7 +843,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         sw1: true,
         'sw-ser:1': true,
         'sw-ser:2': true,
-        'pb-start': true,
+        'pb-start': false,
         'pb-rev': false,
         'pb-stop': false,
       },
@@ -789,6 +862,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       ...w,
       id: `wire-${wireCounter++}`,
     }))
+    const isMotorExercise =
+      exerciseId === 'motor-dol' || exerciseId === 'motor-fwd-rev'
     set((state) => ({
       activeExercise: exerciseId,
       activeModule: moduleId,
@@ -798,6 +873,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed,
+      mcbStates: {},
+      latchedContactorIds: isMotorExercise && mcbClosed ? ['km1'] : [],
+      dimmerLevels: {},
       torTripped: false,
       highlightedPins: [],
       selectedComponentId: null,
@@ -807,7 +885,8 @@ export const useLabStore = create<LabState>((set, get) => ({
         'sw-ser:1': true,
         'sw-ser:2': true,
         'sw-cross': false,
-        'pb-start': true,
+        'pb-start': false,
+        'pb-rev': false,
         'pb-stop': false,
       },
     }))
@@ -834,6 +913,9 @@ export const useLabStore = create<LabState>((set, get) => ({
       },
       wireRoutingStyle: project.wireRoutingStyle,
       mcbClosed: project.mcbClosed,
+      mcbStates: project.mcbStates ? { ...project.mcbStates } : {},
+      dimmerLevels: project.dimmerLevels ? { ...project.dimmerLevels } : {},
+      latchedContactorIds: [],
       ...(project.switchStates
         ? { switchStates: { ...state.switchStates, ...project.switchStates } }
         : {}),
