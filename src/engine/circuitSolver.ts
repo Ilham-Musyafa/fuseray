@@ -22,7 +22,9 @@ function buildConductiveGraph(
   mcbClosed: boolean,
   switchStates: Record<string, boolean>,
   torTripped = false,
-  contactorClosed = false,
+  latchedContactorIds: Set<string> = new Set(),
+  elcbTripped = false,
+  ldrNightMode = true,
 ): Map<string, Set<string>> {
   const adj = new Map<string, Set<string>>()
 
@@ -39,6 +41,13 @@ function buildConductiveGraph(
   for (const comp of components) {
     if (comp.kind === 'mcb' && mcbClosed) {
       addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
+    } else if (comp.kind === 'elcb' && !elcbTripped) {
+      // 2-pole ELCB/RCCB 30mA switches both Phase and Neutral simultaneously
+      addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
+      addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (comp.kind === 'ldr' && ldrNightMode) {
+      // Dusk-to-dawn LDR Photoswitch closes L -> LOAD at Night
+      addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
     } else if (comp.kind === 'switch-single' && switchStates[comp.id]) {
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
     } else if (comp.kind === 'switch-series') {
@@ -66,10 +75,10 @@ function buildConductiveGraph(
       // PB Stop 1-2 is Normally Closed (opens when STOP is pressed)
       addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
     } else if (comp.kind === 'pb-start' && switchStates[comp.id]) {
-      // PB Start 3-4 is Normally Open (closes when START is pressed)
+      // PB Start / PB Rev 3-4 is Normally Open (closes when pressed)
       addEdge(adj, pinKey(comp.id, '3'), pinKey(comp.id, '4'))
-    } else if (comp.kind === 'contactor' && contactorClosed) {
-      // Auxiliary NO 13-14 closes when KM1 coil is energized
+    } else if (comp.kind === 'contactor' && latchedContactorIds.has(comp.id)) {
+      // Auxiliary NO 13-14 closes when this contactor's coil is energized
       addEdge(adj, pinKey(comp.id, '13'), pinKey(comp.id, '14'))
     }
   }
@@ -102,6 +111,8 @@ export function solveCircuit(
   mcbClosed: boolean,
   switchStates: Record<string, boolean>,
   torTripped = false,
+  elcbTripped = false,
+  ldrNightMode = true,
 ): SimulationResult {
   const violations: CircuitViolation[] = []
 
@@ -112,36 +123,42 @@ export function solveCircuit(
     mcbClosed,
     switchStates,
     torTripped,
-    false,
+    new Set(),
+    elcbTripped,
+    ldrNightMode,
   )
   let phaseNodes = bfsReachable(adjBase, pinKey('pln', 'L'))
   let neutralNodes = bfsReachable(adjBase, pinKey('pln', 'N'))
   const earthNodes = bfsReachable(adjBase, pinKey('pln', 'PE'))
 
-  // Check if KM1 contactor coil A1-A2 is energized
-  const contactor = components.find((c) => c.kind === 'contactor')
-  let contactorLatched = false
-  if (contactor && mcbClosed && !torTripped) {
-    const coilLive =
-      (phaseNodes.has(pinKey(contactor.id, 'A1')) &&
-        neutralNodes.has(pinKey(contactor.id, 'A2'))) ||
-      (phaseNodes.has(pinKey(contactor.id, 'A2')) &&
-        neutralNodes.has(pinKey(contactor.id, 'A1')))
-    if (coilLive) {
-      // Pass 2: Close auxiliary NO 13-14 contact and re-evaluate
+  // Check which magnetic contactors (KM1 FWD, KM2 REV) have coil A1-A2 energized
+  const contactors = components.filter((c) => c.kind === 'contactor')
+  const latchedContactorIds = new Set<string>()
+  if (contactors.length > 0 && mcbClosed && !torTripped && !elcbTripped) {
+    for (const c of contactors) {
+      const coilLive =
+        (phaseNodes.has(pinKey(c.id, 'A1')) &&
+          neutralNodes.has(pinKey(c.id, 'A2'))) ||
+        (phaseNodes.has(pinKey(c.id, 'A2')) &&
+          neutralNodes.has(pinKey(c.id, 'A1')))
+      if (coilLive) latchedContactorIds.add(c.id)
+    }
+    if (latchedContactorIds.size > 0) {
       const adjLatched = buildConductiveGraph(
         components,
         wires,
         mcbClosed,
         switchStates,
         torTripped,
-        true,
+        latchedContactorIds,
+        elcbTripped,
+        ldrNightMode,
       )
       phaseNodes = bfsReachable(adjLatched, pinKey('pln', 'L'))
       neutralNodes = bfsReachable(adjLatched, pinKey('pln', 'N'))
-      contactorLatched = true
     }
   }
+  let contactorLatched = latchedContactorIds.size > 0
 
   // 1. Short-circuit detection (Phase directly reaches Neutral or Earth)
   const shortToNeutral = phaseNodes.has(pinKey('pln', 'N'))
@@ -150,6 +167,7 @@ export function solveCircuit(
   const mcbTripped = shortCircuit && mcbClosed
   if (shortCircuit) {
     contactorLatched = false
+    latchedContactorIds.clear()
     violations.push({
       code: 'SHORT_CIRCUIT',
       severity: 'error',
@@ -187,6 +205,21 @@ export function solveCircuit(
     })
   }
 
+  // ELCB / RCCB 30mA Earth Leakage Trip notice
+  if (elcbTripped && components.some((c) => c.kind === 'elcb')) {
+    violations.push({
+      code: 'ELCB_TRIPPED',
+      severity: 'warning',
+      titleEn: 'ELCB / RCCB 30mA Tripped (Earth Leakage Test)',
+      titleId: 'ELCB / RCCB 30mA TRIP (Proteksi Arus Bocor)',
+      detailEn:
+        'ELCB disconnected both Phase and Neutral within 30ms to protect against electric shock. Click RESET on ELCB to re-energize.',
+      detailId:
+        'ELCB memutus Fase dan Netral sekaligus dalam 30ms untuk mencegah kesetrum. Klik RESET pada ELCB untuk menyalakan kembali.',
+      affectedPins: ['elcb1:LOUT', 'elcb1:NOUT'],
+    })
+  }
+
   // 2. MCB Bypass check
   const adjMcbOff = buildConductiveGraph(
     components,
@@ -194,12 +227,14 @@ export function solveCircuit(
     false,
     switchStates,
     torTripped,
-    false,
+    new Set(),
+    elcbTripped,
+    ldrNightMode,
   )
   const phaseMcbOff = bfsReachable(adjMcbOff, pinKey('pln', 'L'))
   const bypassedPins: string[] = []
   for (const comp of components) {
-    if (comp.kind === 'supply' || comp.kind === 'mcb') continue
+    if (comp.kind === 'supply' || comp.kind === 'mcb' || comp.kind === 'elcb') continue
     for (const p of comp.pins) {
       const k = pinKey(comp.id, p.id)
       if (phaseMcbOff.has(k)) bypassedPins.push(k)
@@ -226,6 +261,8 @@ export function solveCircuit(
     wires,
     true,
     allSwitchesOff,
+    false,
+    new Set(),
     false,
     false,
   )
@@ -264,30 +301,33 @@ export function solveCircuit(
     })
   }
 
-  // 4. Module 2 DOL Self-Holding (13-14) check
-  if (contactor && contactorLatched && !shortCircuit) {
-    const has13 = wires.some(
-      (w) =>
-        (w.fromComponentId === contactor.id && w.fromPinId === '13') ||
-        (w.toComponentId === contactor.id && w.toPinId === '13'),
-    )
-    const has14 = wires.some(
-      (w) =>
-        (w.fromComponentId === contactor.id && w.fromPinId === '14') ||
-        (w.toComponentId === contactor.id && w.toPinId === '14'),
-    )
-    if (!has13 || !has14) {
-      violations.push({
-        code: 'MISSING_SELF_HOLDING',
-        severity: 'error',
-        titleEn: 'Missing Self-Holding Contact (KM1 13–14)',
-        titleId: 'Kontak Pengunci (KM1 13–14) Belum Terpasang',
-        detailEn:
-          'Without auxiliary NO 13–14 wired in parallel with Start PB (3–4), the motor stops immediately when you release the Start button!',
-        detailId:
-          'Tanpa kontak bantu NO 13–14 yang diparalel dengan tombol Start (3–4), kontaktor akan langsung lepas saat tombol Start dilepas!',
-        affectedPins: [`${contactor.id}:13`, `${contactor.id}:14`],
-      })
+  // 4. Module 2 DOL / Forward-Reverse Self-Holding (13-14) check
+  if (contactorLatched && !shortCircuit) {
+    for (const contactor of contactors) {
+      if (!latchedContactorIds.has(contactor.id)) continue
+      const has13 = wires.some(
+        (w) =>
+          (w.fromComponentId === contactor.id && w.fromPinId === '13') ||
+          (w.toComponentId === contactor.id && w.toPinId === '13'),
+      )
+      const has14 = wires.some(
+        (w) =>
+          (w.fromComponentId === contactor.id && w.fromPinId === '14') ||
+          (w.toComponentId === contactor.id && w.toPinId === '14'),
+      )
+      if (!has13 || !has14) {
+        violations.push({
+          code: 'MISSING_SELF_HOLDING',
+          severity: 'error',
+          titleEn: `Missing Self-Holding Contact (${contactor.tag} 13–14)`,
+          titleId: `Kontak Pengunci (${contactor.tag} 13–14) Belum Terpasang`,
+          detailEn:
+            'Without auxiliary NO 13–14 wired in parallel with Start PB (3–4), the motor stops immediately when you release the Start button!',
+          detailId:
+            'Tanpa kontak bantu NO 13–14 yang diparalel dengan tombol Start (3–4), kontaktor akan langsung lepas saat tombol Start dilepas!',
+          affectedPins: [`${contactor.id}:13`, `${contactor.id}:14`],
+        })
+      }
     }
   }
 
@@ -331,7 +371,9 @@ export function solveCircuit(
           }
         }
       } else if (comp.kind === 'motor3p') {
-        const uLive = phaseNodes.has(pinKey(comp.id, 'U1'))
+        const uLive =
+          phaseNodes.has(pinKey(comp.id, 'U1')) ||
+          phaseNodes.has(pinKey(comp.id, 'V1'))
         const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
         const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
         if (contactorLatched && !torTripped && uLive && nRet) {
@@ -402,11 +444,18 @@ export function solveCircuit(
     (energizedLampIds.length * 0.26 + (motorRunning ? 3.8 : 0)).toFixed(2),
   )
 
+  const motorDirection: 'off' | 'cw' | 'ccw' = !motorRunning
+    ? 'off'
+    : latchedContactorIds.has('km2') && !latchedContactorIds.has('km1')
+      ? 'ccw'
+      : 'cw'
+
   const hasErrors = violations.some((v) => v.severity === 'error')
   const isSafePass =
     mcbClosed &&
     !shortCircuit &&
     !torTripped &&
+    !elcbTripped &&
     !hasErrors &&
     violations.length === 0 &&
     (energizedLampIds.length > 0 || motorRunning)
@@ -415,8 +464,10 @@ export function solveCircuit(
     shortCircuit,
     mcbTripped,
     torTripped,
+    elcbTripped,
     contactorLatched,
     motorRunning,
+    motorDirection,
     energizedLampIds,
     energizedSocketIds,
     groundedSocketIds,

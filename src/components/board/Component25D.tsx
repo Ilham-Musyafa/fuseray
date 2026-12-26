@@ -9,8 +9,11 @@ interface Component25DProps {
   mcbClosed: boolean
   mcbTripped?: boolean
   torTripped?: boolean
+  elcbTripped?: boolean
+  ldrNightMode?: boolean
   contactorLatched?: boolean
   motorRunning?: boolean
+  motorDirection?: 'off' | 'cw' | 'ccw'
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
@@ -23,6 +26,8 @@ interface Component25DProps {
   onPinClick: (componentId: string, pinId: string) => void
   onToggleMcb: () => void
   onToggleTorTrip?: () => void
+  onToggleElcbTrip?: () => void
+  onToggleLdrNightMode?: () => void
   onToggleSwitch: (switchKey: string) => void
   onSelectComponent: (componentId: string) => void
   onStartDrag?: (componentId: string, e: React.PointerEvent<SVGGElement>) => void
@@ -46,8 +51,11 @@ export function Component25D({
   mcbClosed,
   mcbTripped = false,
   torTripped = false,
+  elcbTripped = false,
+  ldrNightMode = true,
   contactorLatched = false,
   motorRunning = false,
+  motorDirection = 'off',
   switchStates,
   pendingPin,
   isSelected,
@@ -60,6 +68,8 @@ export function Component25D({
   onPinClick,
   onToggleMcb,
   onToggleTorTrip,
+  onToggleElcbTrip,
+  onToggleLdrNightMode,
   onToggleSwitch,
   onSelectComponent,
   onStartDrag,
@@ -301,14 +311,17 @@ export function Component25D({
                 fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
                 opacity={0.75}
               />
-              {/* Neon locator bar */}
-              <rect
-                x={46}
-                y={75}
-                width={28}
-                height={5}
-                rx={2.5}
-                fill={switchStates[id] ? '#F59E0B' : '#64748B'}
+              {/* Live internal contact schematic (opens / closes with rocker) */}
+              <circle cx={42} cy={78} r={3} fill="#D97706" />
+              <circle cx={78} cy={78} r={3} fill="#D97706" />
+              <line
+                x1={45}
+                y1={78}
+                x2={75}
+                y2={switchStates[id] ? 78 : 66}
+                stroke={switchStates[id] ? '#16A34A' : '#64748B'}
+                strokeWidth={2.4}
+                strokeLinecap="round"
               />
               <text
                 x={60}
@@ -428,16 +441,29 @@ export function Component25D({
                 fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
                 opacity={0.75}
               />
+              {/* Live SPDT internal wiper schematic (pivots COM -> T1 or COM -> T2) */}
+              <circle cx={46} cy={76} r={3} fill="#D97706" />
+              <circle cx={100} cy={66} r={2.8} fill={switchStates[id] ? '#94A3B8' : '#16A34A'} />
+              <circle cx={100} cy={86} r={2.8} fill={switchStates[id] ? '#16A34A' : '#94A3B8'} />
+              <line
+                x1={49}
+                y1={76}
+                x2={97}
+                y2={switchStates[id] ? 86 : 66}
+                stroke="#D97706"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+              />
               <text
                 x={73}
-                y={83}
+                y={104}
                 textAnchor="middle"
                 fill={switchStates[id] ? '#D97706' : '#475569'}
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={13}
+                fontSize={10}
                 fontWeight={700}
               >
-                {switchStates[id] ? '⇄ T2' : '⇄ T1'}
+                {switchStates[id] ? 'COM→T2' : 'COM→T1'}
               </text>
               <text
                 x={73}
@@ -481,13 +507,36 @@ export function Component25D({
                 stroke={switchStates[id] ? '#D97706' : '#64748B'}
                 strokeWidth={1.4}
               />
+              {/* Live 4-pin internal schematic: parallel straight vs crossed */}
+              <line
+                x1={52}
+                y1={64}
+                x2={132}
+                y2={switchStates[id] ? 88 : 64}
+                stroke="#D97706"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+              <line
+                x1={52}
+                y1={88}
+                x2={132}
+                y2={switchStates[id] ? 64 : 88}
+                stroke="#EA580C"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+              <circle cx={52} cy={64} r={3} fill="#0F172A" />
+              <circle cx={52} cy={88} r={3} fill="#0F172A" />
+              <circle cx={132} cy={64} r={3} fill="#0F172A" />
+              <circle cx={132} cy={88} r={3} fill="#0F172A" />
               <text
                 x={width / 2}
-                y={83}
+                y={104}
                 textAnchor="middle"
                 fill={switchStates[id] ? '#B45309' : '#334155'}
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={12.5}
+                fontSize={9.5}
                 fontWeight={700}
               >
                 {switchStates[id] ? '✕ CROSS' : '═ STRAIGHT'}
@@ -932,9 +981,17 @@ export function Component25D({
               strokeWidth={2.2}
             />
             <g transform={`translate(${width / 2}, 84)`}>
-              <g className={motorRunning ? 'motor-rotor-spin' : undefined}>
-                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
-                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
+              <g
+                className={
+                  motorRunning
+                    ? motorDirection === 'ccw'
+                      ? 'motor-rotor-spin-ccw'
+                      : 'motor-rotor-spin'
+                    : undefined
+                }
+              >
+                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
+                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
                 <circle r={8} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
               </g>
             </g>
@@ -989,8 +1046,146 @@ export function Component25D({
               fontSize={9.5}
               fontWeight={700}
             >
-              {motorRunning ? 'M1 · 1500 RPM' : torTripped ? 'M1 · TOR TRIP!' : 'M1 · 1.5kW 3Φ'}
+              {motorRunning
+                ? motorDirection === 'ccw'
+                  ? 'M1 · CCW ↺ 1500'
+                  : 'M1 · CW ↻ 1500'
+                : torTripped
+                  ? 'M1 · TOR TRIP!'
+                  : 'M1 · 1.5kW 3Φ'}
             </text>
+          </>
+        )}
+
+        {kind === 'elcb' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={10}
+              fill="url(#breakerBody)"
+              stroke={elcbTripped ? '#DC2626' : isSelected ? '#FACC15' : '#2563EB'}
+              strokeWidth={elcbTripped || isSelected ? 2.2 : 1.5}
+            />
+            <text
+              x={width / 2}
+              y={46}
+              textAnchor="middle"
+              fill="#0F172A"
+              fontFamily="Google Sans, system-ui, sans-serif"
+              fontSize={11}
+              fontWeight={700}
+            >
+              {tag}
+            </text>
+            <rect
+              x={16}
+              y={54}
+              width={width - 32}
+              height={16}
+              rx={4}
+              fill={elcbTripped ? '#DC2626' : '#16A34A'}
+              className={elcbTripped ? 'trip-flash' : undefined}
+            />
+            <text
+              x={width / 2}
+              y={65.5}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              {elcbTripped ? '⚡ 30mA TRIP!' : 'I · ARMED 30mA'}
+            </text>
+            <g
+              id="btn-elcb-test"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleElcbTrip?.()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={18}
+                y={78}
+                width={width - 36}
+                height={30}
+                rx={6}
+                fill={elcbTripped ? '#16A34A' : '#2563EB'}
+                stroke="#FFFFFF"
+                strokeWidth={1}
+              />
+              <text
+                x={width / 2}
+                y={97}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {elcbTripped ? '↺ RESET ELCB' : 'T · TEST 30mA'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'ldr' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#supplyBody)"
+              stroke={ldrNightMode ? '#38BDF8' : '#F59E0B'}
+              strokeWidth={1.8}
+            />
+            {/* Photocell dome */}
+            <circle
+              cx={width / 2}
+              cy={66}
+              r={20}
+              fill={ldrNightMode ? '#1E293B' : '#FEF08A'}
+              stroke={ldrNightMode ? '#38BDF8' : '#F59E0B'}
+              strokeWidth={2}
+            />
+            <text
+              x={width / 2}
+              y={71}
+              textAnchor="middle"
+              fontSize={16}
+            >
+              {ldrNightMode ? '🌙' : '☀️'}
+            </text>
+            <g
+              id="btn-ldr-toggle"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleLdrNightMode?.()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={18}
+                y={94}
+                width={width - 36}
+                height={28}
+                rx={7}
+                fill={ldrNightMode ? '#0284C7' : '#D97706'}
+              />
+              <text
+                x={width / 2}
+                y={112}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {ldrNightMode ? 'NIGHT · RELAY ON' : 'DAY · RELAY OFF'}
+              </text>
+            </g>
           </>
         )}
       </g>

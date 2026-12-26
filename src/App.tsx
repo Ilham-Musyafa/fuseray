@@ -43,6 +43,8 @@ export function App() {
     soundEnabled,
     mcbClosed,
     torTripped,
+    elcbTripped,
+    ldrNightMode,
     wires,
     positionOverrides,
     customComponents,
@@ -161,8 +163,18 @@ export function App() {
         mcbClosed,
         switchStates,
         torTripped,
+        elcbTripped,
+        ldrNightMode,
       ),
-    [activeComponents, wires, mcbClosed, switchStates, torTripped],
+    [
+      activeComponents,
+      wires,
+      mcbClosed,
+      switchStates,
+      torTripped,
+      elcbTripped,
+      ldrNightMode,
+    ],
   )
 
   const handleManualAnalyze = useCallback(async () => {

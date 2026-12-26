@@ -530,12 +530,25 @@
     animation: motorSpin 0.85s linear infinite;
   }
 
+  .motor-rotor-spin-ccw {
+    animation: motorSpinCcw 0.85s linear infinite;
+  }
+
   @keyframes motorSpin {
     from {
       transform: rotate(0deg);
     }
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  @keyframes motorSpinCcw {
+    from {
+      transform: rotate(360deg);
+    }
+    to {
+      transform: rotate(0deg);
     }
   }
 
