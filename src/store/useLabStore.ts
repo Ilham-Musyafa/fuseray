@@ -1,5 +1,9 @@
 import { create } from 'zustand'
 import {
+  instantiateCatalogComponent,
+  swapComponentWithCatalog,
+} from '../data/lightingCatalog'
+import {
   createCustomComponent,
   LIGHTING_LAYOUTS,
   type SpawnableComponentKind,
@@ -29,6 +33,7 @@ interface HistorySnapshot {
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
+  componentSwaps: Record<string, string>
 }
 
 const COMPLETED_STORAGE_KEY = 'fuseray_completed_v1'
@@ -56,11 +61,13 @@ function takeSnapshot(state: {
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
+  componentSwaps: Record<string, string>
 }): HistorySnapshot {
   return {
     wires: state.wires,
     positionOverrides: state.positionOverrides,
     customComponents: state.customComponents,
+    componentSwaps: state.componentSwaps,
   }
 }
 
@@ -88,6 +95,7 @@ interface LabState {
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
   customComponents: BoardComponentDef[]
+  componentSwaps: Record<string, string>
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
   completedExercises: ExerciseId[]
@@ -120,6 +128,8 @@ interface LabState {
   markExerciseCompleted: (exerciseId: ExerciseId) => void
   moveComponent: (componentId: string, x: number, y: number) => void
   addCustomComponent: (kind: SpawnableComponentKind) => void
+  addCatalogComponent: (catalogId: string) => void
+  swapComponent: (componentId: string, catalogId: string) => void
   removeCustomComponent: (componentId: string) => void
   resetLayout: () => void
   toggleSound: () => void
@@ -185,6 +195,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   wires: [],
   positionOverrides: {},
   customComponents: [],
+  componentSwaps: {},
   historyPast: [],
   historyFuture: [],
   completedExercises: loadCompletedExercises(),
@@ -229,6 +240,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: [],
       positionOverrides: {},
       customComponents: [],
+      componentSwaps: {},
       historyPast: [],
       historyFuture: [],
       pendingPin: null,
@@ -374,6 +386,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         wires: previous.wires,
         positionOverrides: previous.positionOverrides,
         customComponents: previous.customComponents,
+        componentSwaps: previous.componentSwaps,
         historyPast: nextPast,
         historyFuture: [takeSnapshot(state), ...state.historyFuture].slice(0, 40),
         pendingPin: null,
@@ -390,6 +403,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         wires: next.wires,
         positionOverrides: next.positionOverrides,
         customComponents: next.customComponents,
+        componentSwaps: next.componentSwaps,
         historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
         historyFuture: remainingFuture,
         pendingPin: null,
@@ -428,6 +442,61 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
+  addCatalogComponent: (catalogId) =>
+    set((state) => {
+      const comp = instantiateCatalogComponent(catalogId, customCompCounter++)
+      if (!comp) return state
+      playSwitchClick(state.soundEnabled)
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        customComponents: [...state.customComponents, comp],
+        selectedComponentId: comp.id,
+      }
+    }),
+
+  swapComponent: (componentId, catalogId) =>
+    set((state) => {
+      const customTarget = state.customComponents.find((c) => c.id === componentId)
+      const baseTarget = LIGHTING_LAYOUTS[state.activeExercise]?.components.find(
+        (c) => c.id === componentId,
+      )
+      const target = customTarget ?? baseTarget
+      if (!target) return state
+      const swapped = swapComponentWithCatalog(target, catalogId)
+      if (!swapped) return state
+      const validPinIds = new Set(swapped.pins.map((p) => p.id))
+      const prunedWires = state.wires.filter((w) => {
+        if (w.fromComponentId === componentId && !validPinIds.has(w.fromPinId)) {
+          return false
+        }
+        if (w.toComponentId === componentId && !validPinIds.has(w.toPinId)) {
+          return false
+        }
+        return true
+      })
+      playSwitchClick(state.soundEnabled)
+      if (customTarget) {
+        return {
+          historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+          historyFuture: [],
+          customComponents: state.customComponents.map((c) =>
+            c.id === componentId ? swapped : c,
+          ),
+          wires: prunedWires,
+        }
+      }
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        componentSwaps: {
+          ...state.componentSwaps,
+          [componentId]: catalogId,
+        },
+        wires: prunedWires,
+      }
+    }),
+
   removeCustomComponent: (componentId) =>
     set((state) => ({
       historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
@@ -445,6 +514,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       historyFuture: [],
       positionOverrides: {},
       customComponents: [],
+      componentSwaps: {},
     })),
 
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),

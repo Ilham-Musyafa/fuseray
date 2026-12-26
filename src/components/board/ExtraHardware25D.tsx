@@ -1,0 +1,531 @@
+import type { BoardComponentDef } from '../../types/circuit'
+
+interface ExtraHardware25DProps {
+  component: BoardComponentDef
+  switchStates: Record<string, boolean>
+  isSelected: boolean
+  isEnergized: boolean
+  isSocketLive: boolean
+  isSocketGrounded: boolean
+  mcbClosed: boolean
+  onToggleSwitch: (switchKey: string) => void
+}
+
+export function ExtraHardware25D({
+  component,
+  switchStates,
+  isSelected,
+  isEnergized,
+  isSocketLive,
+  isSocketGrounded,
+  mcbClosed,
+  onToggleSwitch,
+}: ExtraHardware25DProps) {
+  const { id, kind, tag, width, height } = component
+  const active = Boolean(switchStates[id])
+
+  if (kind === 'switch-triple') {
+    const s1 = Boolean(switchStates[`${id}:1`])
+    const s2 = Boolean(switchStates[`${id}:2`])
+    const s3 = Boolean(switchStates[`${id}:3`])
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.4 : 1.3}
+        />
+        {[
+          { key: `${id}:1`, on: s1, x: 18, lbl: '1' },
+          { key: `${id}:2`, on: s2, x: 66, lbl: '2' },
+          { key: `${id}:3`, on: s3, x: 114, lbl: '3' },
+        ].map((g) => (
+          <g
+            key={g.key}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleSwitch(g.key)
+            }}
+            style={{ cursor: 'pointer' }}
+          >
+            <rect
+              x={g.x}
+              y={46}
+              width={44}
+              height={64}
+              rx={6}
+              fill={g.on ? '#F8FAFC' : '#CBD5E1'}
+              stroke={g.on ? '#16A34A' : '#64748B'}
+              strokeWidth={1.3}
+            />
+            <line
+              x1={g.x + 12}
+              y1={78}
+              x2={g.x + 32}
+              y2={g.on ? 78 : 66}
+              stroke={g.on ? '#16A34A' : '#64748B'}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+            />
+            <circle cx={g.x + 12} cy={78} r={2.4} fill="#0F172A" />
+            <circle cx={g.x + 32} cy={78} r={2.4} fill="#0F172A" />
+            <text
+              x={g.x + 22}
+              y={102}
+              textAnchor="middle"
+              fill={g.on ? '#15803D' : '#475569'}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              {g.lbl}·{g.on ? 'ON' : 'OFF'}
+            </text>
+          </g>
+        ))}
+        <text x={width / 2} y={125} textAnchor="middle" fill="#334155" fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+          {tag} · 3-GANG
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'switch-dpst') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={active ? '#DC2626' : isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={active || isSelected ? 2.2 : 1.3}
+        />
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={26}
+            y={46}
+            width={width - 52}
+            height={52}
+            rx={7}
+            fill={active ? '#DC2626' : '#CBD5E1'}
+            stroke={active ? '#991B1B' : '#64748B'}
+            strokeWidth={1.6}
+          />
+          <text x={width / 2} y={68} textAnchor="middle" fill={active ? '#FFFFFF' : '#334155'} fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+            {active ? 'I · 2P ON' : 'O · ISOLATED'}
+          </text>
+          <text x={width / 2} y={86} textAnchor="middle" fill={active ? '#FEE2E2' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+            L+N · 20A DPST
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'switch-pullcord') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.3}
+        />
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <circle cx={width / 2} cy={68} r={22} fill={active ? '#DCFCE7' : '#E2E8F0'} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.8} />
+          <line x1={width / 2} y1={72} x2={width / 2} y2={active ? 110 : 102} stroke="#475569" strokeWidth={2.2} strokeDasharray="3 2" />
+          <rect x={width / 2 - 7} y={active ? 106 : 98} width={14} height={16} rx={5} fill={active ? '#16A34A' : '#94A3B8'} />
+          <text x={width / 2} y={71} textAnchor="middle" fill={active ? '#15803D' : '#334155'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+            {active ? 'ON' : 'PULL'}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'switch-bell') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.3}
+        />
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect x={28} y={48} width={width - 56} height={58} rx={9} fill={active ? '#FEF08A' : '#E2E8F0'} stroke={active ? '#D97706' : '#64748B'} strokeWidth={1.6} />
+          <text x={width / 2} y={79} textAnchor="middle" fontSize={20}>
+            🔔
+          </text>
+          <text x={width / 2} y={100} textAnchor="middle" fill={active ? '#B45309' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+            {active ? 'RINGING' : 'PUSH BELL'}
+          </text>
+        </g>
+        <text x={width / 2} y={124} textAnchor="middle" fill="#334155" fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+          {tag}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'switch-combo') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.3}
+        />
+        {/* Left: Rocker Switch */}
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect x={16} y={48} width={54} height={66} rx={7} fill={active ? '#F8FAFC' : '#CBD5E1'} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.4} />
+          <line x1={28} y1={80} x2={58} y2={active ? 80 : 68} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={2.4} strokeLinecap="round" />
+          <text x={43} y={104} textAnchor="middle" fill={active ? '#15803D' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+            {active ? 'SW ON' : 'SW OFF'}
+          </text>
+        </g>
+        {/* Right: Grounded Socket */}
+        <circle cx={124} cy={80} r={26} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.5} />
+        <circle cx={114} cy={80} r={4.5} fill="#0F172A" />
+        <circle cx={134} cy={80} r={4.5} fill="#0F172A" />
+        <rect x={122} y={55} width={4} height={6} rx={1} fill="#D97706" />
+        <rect x={122} y={99} width={4} height={6} rx={1} fill="#D97706" />
+        <circle cx={154} cy={56} r={4} fill={isSocketLive ? '#22C55E' : '#94A3B8'} />
+        <text x={width / 2} y={128} textAnchor="middle" fill="#334155" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · COMBO {isSocketGrounded ? 'PE✓' : ''}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'switch-dimmer') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#switchFrame)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.3}
+        />
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <circle cx={width / 2} cy={78} r={28} fill="#E2E8F0" stroke={active ? '#D97706' : '#64748B'} strokeWidth={2} />
+          <circle cx={width / 2} cy={78} r={19} fill="#1E293B" stroke="#94A3B8" strokeWidth={1.5} />
+          <line
+            x1={width / 2}
+            y1={78}
+            x2={active ? width / 2 + 12 : width / 2 - 11}
+            y2={active ? 66 : 86}
+            stroke={active ? '#FACC15' : '#CBD5E1'}
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+          <text x={width / 2} y={124} textAnchor="middle" fill={active ? '#B45309' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+            {active ? `${tag} · 100% DIM` : `${tag} · 0% OFF`}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (
+    kind === 'switch-pir' ||
+    kind === 'switch-timer' ||
+    kind === 'switch-remote' ||
+    kind === 'switch-smart' ||
+    kind === 'switch-keycard'
+  ) {
+    const icon =
+      kind === 'switch-pir'
+        ? '📡'
+        : kind === 'switch-timer'
+          ? '⏱️'
+          : kind === 'switch-remote'
+            ? '📶'
+            : kind === 'switch-smart'
+              ? '📱'
+              : '💳'
+    const onText =
+      kind === 'switch-pir'
+        ? 'MOTION · ON'
+        : kind === 'switch-timer'
+          ? 'TIMER · ON'
+          : kind === 'switch-remote'
+            ? 'RF · ON'
+            : kind === 'switch-smart'
+              ? 'WI-FI · ON'
+              : 'CARD IN · ON'
+    const offText =
+      kind === 'switch-pir'
+        ? 'IDLE · OFF'
+        : kind === 'switch-timer'
+          ? 'STANDBY'
+          : kind === 'switch-remote'
+            ? 'RF · OFF'
+            : kind === 'switch-smart'
+              ? 'WI-FI · OFF'
+              : 'NO CARD'
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#supplyBody)"
+          stroke={active ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={active || isSelected ? 2 : 1.4}
+        />
+        <circle
+          cx={width / 2}
+          cy={68}
+          r={20}
+          fill={active ? 'rgba(34,197,94,0.18)' : '#0F172A'}
+          stroke={active ? '#22C55E' : '#64748B'}
+          strokeWidth={1.8}
+        />
+        <text x={width / 2} y={74} textAnchor="middle" fontSize={16}>
+          {icon}
+        </text>
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={18}
+            y={98}
+            width={width - 36}
+            height={26}
+            rx={6}
+            fill={active ? '#16A34A' : '#334155'}
+            stroke={active ? '#86EFAC' : '#64748B'}
+            strokeWidth={1}
+          />
+          <text
+            x={width / 2}
+            y={115}
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={8.5}
+            fontWeight={700}
+          >
+            {active ? onText : offText}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'switch-touch') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={14}
+          fill="#0F172A"
+          stroke={active ? '#38BDF8' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={active || isSelected ? 2.2 : 1.4}
+        />
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <circle
+            cx={width / 2}
+            cy={78}
+            r={22}
+            fill={active ? 'rgba(56, 189, 248, 0.22)' : 'rgba(148, 163, 184, 0.08)'}
+            stroke={active ? '#38BDF8' : '#64748B'}
+            strokeWidth={2.4}
+          />
+          <text x={width / 2} y={83} textAnchor="middle" fill={active ? '#38BDF8' : '#94A3B8'} fontSize={14} fontWeight={700}>
+            ⏻
+          </text>
+          <text x={width / 2} y={120} textAnchor="middle" fill={active ? '#7DD3FC' : '#94A3B8'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+            {tag} · {active ? 'TOUCH ON' : 'TOUCH'}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'junction-box') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={14}
+          fill="url(#breakerBody)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.5}
+        />
+        {/* Internal isolated L and N busbars */}
+        <line x1={30} y1={20} x2={114} y2={20} stroke="#D97706" strokeWidth={2.5} strokeDasharray="4 3" />
+        <line x1={30} y1={92} x2={114} y2={92} stroke="#0284C7" strokeWidth={2.5} strokeDasharray="4 3" />
+        <rect x={28} y={42} width={width - 56} height={28} rx={6} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
+        <text x={width / 2} y={59} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={9.5} fontWeight={700}>
+          {tag} · T-DOS
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-tl') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#fixtureBody)"
+          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+        />
+        <rect
+          x={16}
+          y={28}
+          width={width - 32}
+          height={24}
+          rx={12}
+          fill={isEnergized ? '#F0F9FF' : '#475569'}
+          stroke={isEnergized ? '#38BDF8' : '#64748B'}
+          strokeWidth={2}
+        />
+        <text x={width / 2} y={70} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+          {tag} · 36W TL {isEnergized ? 'ON' : 'OFF'}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-emergency') {
+    const emergencyGlow = !mcbClosed || !isEnergized
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#fixtureBody)"
+          stroke={emergencyGlow ? '#22C55E' : isSelected ? '#FACC15' : '#3B475C'}
+          strokeWidth={2}
+        />
+        <rect
+          x={18}
+          y={20}
+          width={width - 36}
+          height={34}
+          rx={6}
+          fill={emergencyGlow ? '#16A34A' : '#1E293B'}
+          stroke={emergencyGlow ? '#86EFAC' : '#475569'}
+          strokeWidth={1.4}
+        />
+        <text x={width / 2} y={41} textAnchor="middle" fill="#FFFFFF" fontFamily="JetBrains Mono, monospace" fontSize={10} fontWeight={700}>
+          {emergencyGlow ? 'EXIT · BATT ON' : '⚡ CHARGING'}
+        </text>
+        <text x={width / 2} y={72} textAnchor="middle" fill="#CBD5E1" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · EMERGENCY
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'bell') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#fixtureBody)"
+          stroke={isEnergized ? '#FACC15' : isSelected ? '#FACC15' : '#3B475C'}
+          strokeWidth={isEnergized || isSelected ? 2.2 : 1.3}
+        />
+        <circle cx={width / 2} cy={48} r={24} fill={isEnergized ? '#FEF08A' : '#1E293B'} stroke={isEnergized ? '#F59E0B' : '#64748B'} strokeWidth={2} />
+        <text x={width / 2} y={55} textAnchor="middle" fontSize={20}>
+          🔔
+        </text>
+        <text x={width / 2} y={86} textAnchor="middle" fill={isEnergized ? '#FDE047' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={9} fontWeight={700}>
+          {isEnergized ? '♪ DING-DONG!' : `${tag} · BELL`}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'exhaust-fan') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#fixtureBody)"
+          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+        />
+        <circle cx={width / 2} cy={52} r={28} fill="#0F172A" stroke={isEnergized ? '#38BDF8' : '#475569'} strokeWidth={2} />
+        <g transform={`translate(${width / 2}, 52)`}>
+          <g className={isEnergized ? 'motor-rotor-spin' : undefined}>
+            <rect x={-3.5} y={-20} width={7} height={40} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
+            <rect x={-20} y={-3.5} width={40} height={7} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
+            <circle r={6} fill="#E2E8F0" />
+          </g>
+        </g>
+        <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+          {tag} · FAN {isEnergized ? 'ON' : 'OFF'}
+        </text>
+      </>
+    )
+  }
+
+  return null
+}

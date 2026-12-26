@@ -48,8 +48,28 @@ function buildConductiveGraph(
     } else if (comp.kind === 'ldr' && ldrNightMode) {
       // Dusk-to-dawn LDR Photoswitch closes L -> LOAD at Night
       addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
-    } else if (comp.kind === 'switch-single' && switchStates[comp.id]) {
+    } else if (
+      (comp.kind === 'switch-single' ||
+        comp.kind === 'switch-pullcord' ||
+        comp.kind === 'switch-bell' ||
+        comp.kind === 'switch-dimmer' ||
+        comp.kind === 'switch-touch' ||
+        comp.kind === 'switch-combo') &&
+      switchStates[comp.id]
+    ) {
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
+    } else if (
+      (comp.kind === 'switch-pir' ||
+        comp.kind === 'switch-timer' ||
+        comp.kind === 'switch-remote' ||
+        comp.kind === 'switch-smart' ||
+        comp.kind === 'switch-keycard') &&
+      switchStates[comp.id]
+    ) {
+      addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
+    } else if (comp.kind === 'switch-dpst' && switchStates[comp.id]) {
+      addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
+      addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
     } else if (comp.kind === 'switch-series') {
       if (switchStates[`${comp.id}:1`]) {
         addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
@@ -57,6 +77,19 @@ function buildConductiveGraph(
       if (switchStates[`${comp.id}:2`]) {
         addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L2'))
       }
+    } else if (comp.kind === 'switch-triple') {
+      if (switchStates[`${comp.id}:1`]) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
+      }
+      if (switchStates[`${comp.id}:2`]) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L2'))
+      }
+      if (switchStates[`${comp.id}:3`]) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L3'))
+      }
+    } else if (comp.kind === 'junction-box') {
+      addEdge(adj, pinKey(comp.id, 'L1'), pinKey(comp.id, 'L2'))
+      addEdge(adj, pinKey(comp.id, 'N1'), pinKey(comp.id, 'N2'))
     } else if (comp.kind === 'switch-hotel') {
       const targetPin = switchStates[comp.id] ? 'T2' : 'T1'
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, targetPin))
@@ -340,7 +373,13 @@ export function solveCircuit(
 
   if (mcbClosed && !shortCircuit) {
     for (const comp of components) {
-      if (comp.kind === 'lamp') {
+      if (
+        comp.kind === 'lamp' ||
+        comp.kind === 'lamp-tl' ||
+        comp.kind === 'lamp-emergency' ||
+        comp.kind === 'bell' ||
+        comp.kind === 'exhaust-fan'
+      ) {
         const lLive = phaseNodes.has(pinKey(comp.id, 'L'))
         const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
         const lRev = phaseNodes.has(pinKey(comp.id, 'N'))
@@ -348,11 +387,12 @@ export function solveCircuit(
         if ((lLive && nRet) || (lRev && nRev)) {
           energizedLampIds.push(comp.id)
         }
-      } else if (comp.kind === 'socket') {
-        const lLive = phaseNodes.has(pinKey(comp.id, 'L'))
+      } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+        const lPin = comp.kind === 'switch-combo' ? 'COM' : 'L'
+        const lLive = phaseNodes.has(pinKey(comp.id, lPin))
         const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
         const lRev = phaseNodes.has(pinKey(comp.id, 'N'))
-        const nRev = neutralNodes.has(pinKey(comp.id, 'L'))
+        const nRev = neutralNodes.has(pinKey(comp.id, lPin))
         const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
         if (hasPe) groundedSocketIds.push(comp.id)
         if ((lLive && nRet) || (lRev && nRev)) {
