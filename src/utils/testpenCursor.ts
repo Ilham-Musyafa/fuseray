@@ -10,7 +10,7 @@
 
 const CUSTOM_TESTPEN_CURSORS = import.meta.glob<string>(
   '../assets/cursors/testpen-cursor.{png,webp}',
-  { eager: true, import: 'default' },
+  { eager: true, import: 'default', query: '?inline' },
 )
 
 const CUSTOM_CURSOR_URL: string | undefined =

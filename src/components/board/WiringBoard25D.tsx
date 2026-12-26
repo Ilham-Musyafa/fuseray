@@ -50,7 +50,13 @@ import {
   getExamBriefingText,
   pickExamFaultPreset,
 } from '../../utils/examChallenge'
+import {
+  FLAT_VIEW_3D,
+  getPinLiftOffset,
+  type View3DState,
+} from '../../utils/extrude3d'
 import { describePinRole, getNextGuidedStep } from '../../utils/guidedHint'
+import { getHardwareStudioPreview } from '../../utils/hardwareStudioAssets'
 import {
   playContactorClack,
   playShortCircuitZap,
@@ -126,12 +132,14 @@ function getPinCoords(
   components: BoardComponentDef[],
   componentId: string,
   pinId: string,
+  view3d: View3DState = FLAT_VIEW_3D,
 ): { x: number; y: number } | null {
   const comp = components.find((c) => c.id === componentId)
   if (!comp) return null
   const pin = comp.pins.find((p) => p.id === pinId)
   if (!pin) return null
-  return { x: comp.x + pin.dx, y: comp.y + pin.dy }
+  const lift = getPinLiftOffset(comp.kind, view3d)
+  return { x: comp.x + pin.dx + lift.dx, y: comp.y + pin.dy + lift.dy }
 }
 
 /**
@@ -308,6 +316,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [view3dMode, setView3dMode] = useState(false)
   const [tiltDeg, setTiltDeg] = useState(20)
   const [yawDeg, setYawDeg] = useState(0)
+  const view3dState: View3DState = {
+    enabled: view3dMode,
+    tiltDeg,
+    yawDeg,
+  }
   const [toast, setToast] = useState<{
     id: number
     text: string
@@ -467,6 +480,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           effectiveComponents,
           guidedStep.nextWire.fromComponentId,
           guidedStep.nextWire.fromPinId,
+          view3dState,
         )
       : null
   const guidedToCoords =
@@ -475,6 +489,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           effectiveComponents,
           guidedStep.nextWire.toComponentId,
           guidedStep.nextWire.toPinId,
+          view3dState,
         )
       : null
 
@@ -548,12 +563,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       dist: number
     } | null = null
     for (const comp of effectiveComponents) {
+      const lift = getPinLiftOffset(comp.kind, view3dState)
       for (const pin of comp.pins) {
         if (comp.id === pendingPin.componentId && pin.id === pendingPin.pinId) {
           continue
         }
-        const px = comp.x + pin.dx
-        const py = comp.y + pin.dy
+        const px = comp.x + pin.dx + lift.dx
+        const py = comp.y + pin.dy + lift.dy
         const dist = Math.hypot(cursorPos.x - px, cursorPos.y - py)
         if (dist <= 28 && (!best || dist < best.dist)) {
           best = {
@@ -875,7 +891,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const onBoardPinClick = (componentId: string, pinId: string) => {
     if (editLayoutMode) return
     if (multimeterMode) {
-      const coords = getPinCoords(effectiveComponents, componentId, pinId)
+      const coords = getPinCoords(effectiveComponents, componentId, pinId, view3dState)
       if (!coords) return
       const probe: ProbePin = { componentId, pinId, x: coords.x, y: coords.y }
       if (!redProbe || (redProbe && blackProbe)) {
@@ -906,7 +922,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
 
     if (testpenMode) {
-      const coords = getPinCoords(effectiveComponents, componentId, pinId)
+      const coords = getPinCoords(effectiveComponents, componentId, pinId, view3dState)
       const isLive =
         sim.livePhaseNodes.includes(`${componentId}:${pinId}`) && !sim.mcbTripped
       playTestpenBeep(soundEnabled, isLive)
@@ -959,7 +975,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   })()
 
   const pendingCoords = pendingPin
-    ? getPinCoords(effectiveComponents, pendingPin.componentId, pendingPin.pinId)
+    ? getPinCoords(effectiveComponents, pendingPin.componentId, pendingPin.pinId, view3dState)
     : null
 
   const statusPillClass =
@@ -1663,44 +1679,82 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <g transform="translate(36, 134)">
           <rect
             x={0}
-            y={7}
+            y={view3dMode ? 11 : 7}
             width={1128}
             height={28}
             rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
+            fill={isLight ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.52)'}
           />
-          <rect x={0} y={0} width={1128} height={28} rx={3} fill="url(#dinRailMetal)" />
-          <line x1={8} y1={6} x2={1120} y2={6} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1} />
-          <line x1={8} y1={22} x2={1120} y2={22} stroke="#0F172A" strokeOpacity={0.25} strokeWidth={1} />
+          {view3dMode && (
+            <rect
+              x={0}
+              y={5}
+              width={1128}
+              height={28}
+              rx={3}
+              fill={isLight ? '#64748B' : '#1E293B'}
+            />
+          )}
+          <rect
+            x={0}
+            y={view3dMode ? -3 : 0}
+            width={1128}
+            height={28}
+            rx={3}
+            fill="url(#dinRailMetal)"
+          />
+          <line x1={8} y1={view3dMode ? 3 : 6} x2={1120} y2={view3dMode ? 3 : 6} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={1.2} />
+          <line x1={8} y1={view3dMode ? 19 : 22} x2={1120} y2={view3dMode ? 19 : 22} stroke="#0F172A" strokeOpacity={0.28} strokeWidth={1.1} />
         </g>
 
         {/* Middle Wall-Mount Rail */}
         <g transform="translate(36, 388)">
           <rect
             x={0}
-            y={7}
+            y={view3dMode ? 11 : 7}
             width={1128}
             height={26}
             rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.1)' : 'rgba(0,0,0,0.45)'}
+            fill={isLight ? 'rgba(15,23,42,0.14)' : 'rgba(0,0,0,0.5)'}
           />
-          <rect x={0} y={0} width={1128} height={26} rx={3} fill="url(#dinRailMetal)" opacity={0.9} />
+          {view3dMode && (
+            <rect
+              x={0}
+              y={5}
+              width={1128}
+              height={26}
+              rx={3}
+              fill={isLight ? '#64748B' : '#1E293B'}
+            />
+          )}
+          <rect
+            x={0}
+            y={view3dMode ? -3 : 0}
+            width={1128}
+            height={26}
+            rx={3}
+            fill="url(#dinRailMetal)"
+            opacity={0.92}
+          />
         </g>
 
         {/* Lower Expansion Rail (Extra Custom Switches, Lamps & Sockets) */}
         <g transform="translate(36, 566)" opacity={0.78}>
           <rect
             x={0}
-            y={6}
+            y={view3dMode ? 9 : 6}
             width={1128}
             height={24}
             rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.08)' : 'rgba(0,0,0,0.4)'}
+            fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
           />
-          <rect x={0} y={0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
+          {view3dMode && (
+            <rect x={0} y={4} width={1128} height={24} rx={3} fill={isLight ? '#64748B' : '#1E293B'} />
+          )}
+          <rect x={0} y={view3dMode ? -2 : 0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
         </g>
 
-        {/* Wiring Conduit Channel (Expanded 74px height for crisp 9.5px lane separation) */}
+        {/* Wiring Conduit Channel (Expanded 74px height + 3D recessed top inner lip) */}
         <rect
           data-board-bg="true"
           x={42}
@@ -1712,6 +1766,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           stroke={roomNightMode ? '#1E293B' : isLight ? '#CBD5E1' : '#1E293B'}
           strokeDasharray="6 6"
         />
+        {view3dMode && (
+          <rect
+            x={44}
+            y={241}
+            width={1112}
+            height={11}
+            rx={8}
+            fill={isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.35)'}
+            pointerEvents="none"
+          />
+        )}
         <text
           x={600}
           y={281}
@@ -1724,7 +1789,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           IEC 60364 / PUIL CONDUIT CHANNEL
         </text>
 
-        {/* 2.5D Hardware Components */}
+        {/* Volumetric 3D / 2.5D Hardware Components */}
         {effectiveComponents.map((comp) => (
           <Component25D
             key={comp.id}
@@ -1732,6 +1797,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             locale={locale}
             theme={roomNightMode ? 'dark' : theme}
             standardSpec={standardSpec}
+            view3d={view3dState}
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
             torTripped={torTripped}
@@ -1765,7 +1831,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           />
         ))}
 
-        {/* Connected 2.5D Multi-Layer Wires */}
+        {/* Connected 2.5D/3D Multi-Layer Wires */}
         <g
           className="wire-layer"
           pointerEvents={
@@ -1781,11 +1847,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 effectiveComponents,
                 wire.fromComponentId,
                 wire.fromPinId,
+                view3dState,
               )
               const p2 = getPinCoords(
                 effectiveComponents,
                 wire.toComponentId,
                 wire.toPinId,
+                view3dState,
               )
               if (!p1 || !p2) return null
 
@@ -1843,12 +1911,18 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
                   </title>
 
-                  {/* 2.5D Wire drop shadow on backplate */}
+                  {/* 3D / 2.5D Wire drop shadow on backplate */}
                   <path
                     d={d}
-                    transform="translate(2, 5)"
+                    transform={view3dMode ? 'translate(4, 9)' : 'translate(2, 5)'}
                     fill="none"
-                    stroke={isLight && !roomNightMode ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.45)'}
+                    stroke={
+                      isLight && !roomNightMode
+                        ? view3dMode
+                          ? 'rgba(15,23,42,0.22)'
+                          : 'rgba(15,23,42,0.16)'
+                        : 'rgba(0,0,0,0.52)'
+                    }
                     strokeWidth={7.5}
                     strokeLinecap="round"
                   />
@@ -2153,10 +2227,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         {/* Top-most Interactive Pin Hit-Target Layer (ensures occupied pins can always be coupled/looped without hitting existing wires) */}
         {!editLayoutMode && (
           <g className="pin-hit-layer">
-            {effectiveComponents.map((comp) =>
-              comp.pins.map((pin) => {
-                const cx = comp.x + pin.dx
-                const cy = comp.y + pin.dy
+            {effectiveComponents.map((comp) => {
+              const lift = getPinLiftOffset(comp.kind, view3dState)
+              return comp.pins.map((pin) => {
+                const cx = comp.x + pin.dx + lift.dx
+                const cy = comp.y + pin.dy + lift.dy
                 const wireCount = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
                 const isPendingThis =
                   pendingPin?.componentId === comp.id &&
@@ -2217,8 +2292,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     />
                   </g>
                 )
-              }),
-            )}
+              })
+            })}
           </g>
         )}
         </svg>
@@ -2401,6 +2476,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           role="region"
           aria-label={locale === 'en' ? 'Selected Component Actions' : 'Aksi Komponen Terpilih'}
         >
+          {getHardwareStudioPreview(selectedComp.kind) && (
+            <img
+              src={getHardwareStudioPreview(selectedComp.kind)}
+              alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+              className="floating-studio-thumb"
+            />
+          )}
           <span className="floating-comp-tag">{selectedComp.tag}</span>
           <span className="floating-bar-title">
             {locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
