@@ -3275,6 +3275,144 @@
     font-weight: 700;
     color: var(--text-primary);
   }
+
+  /* Zero-layout-shift stage frame & floating Guide/Exam/Move overlay stack */
+  .board-stage-frame {
+    position: relative;
+    flex: 1;
+    min-block-size: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .board-top-overlays {
+    position: absolute;
+    inset-block-start: 0.15rem;
+    inset-inline-start: 0.65rem;
+    inset-inline-end: 17.5rem;
+    z-index: 26;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    pointer-events: none;
+  }
+
+  .board-top-overlays > * {
+    pointer-events: auto;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    padding-block: 0.28rem;
+  }
+
+  /* Keyboard shortcut keycap badges inside component action bar & mode indicator */
+  .shortcut-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 18px;
+    padding: 0.05rem 0.3rem;
+    border-radius: 5px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 1.2;
+    background-color: var(--bg-surface-solid);
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+    box-shadow: 0 1px 0 var(--border-strong);
+  }
+
+  .shortcut-kbd-primary {
+    background-color: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  .shortcut-kbd-danger {
+    background-color: rgba(220, 38, 38, 0.12);
+    border-color: rgba(220, 38, 38, 0.32);
+    color: #dc2626;
+    box-shadow: none;
+  }
+
+  .ctx-btn-mode-active {
+    background-color: #f59e0b;
+    border-color: #d97706;
+    color: #ffffff;
+  }
+
+  .ctx-btn-mode-active .shortcut-kbd {
+    background-color: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  /* Bottom Active Tool Mode Indicator Pill */
+  .board-mode-indicator {
+    position: absolute;
+    inset-block-end: 0.72rem;
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.48rem;
+    padding: 0.38rem 0.78rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(15, 23, 42, 0.92);
+    color: #f8fafc;
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+    backdrop-filter: blur(12px);
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .board-mode-indicator-left {
+    inset-inline-start: 0.85rem;
+    transform: none;
+  }
+
+  .board-mode-indicator .shortcut-kbd {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #fef08a;
+    box-shadow: none;
+  }
+
+  .mode-live-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 999px;
+    background-color: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.32);
+    flex-shrink: 0;
+  }
+
+  .mode-indicator-hint {
+    color: #cbd5e1;
+    font-size: 0.72rem;
+  }
+
+  .mode-exit-btn {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border-radius: var(--radius-pill);
+    padding: 0.16rem 0.54rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+
+  .mode-exit-btn:hover {
+    background-color: rgba(255, 255, 255, 0.24);
+  }
 }
 
 

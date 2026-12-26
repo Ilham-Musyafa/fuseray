@@ -5,9 +5,12 @@ import {
   Box,
   Compass,
   Copy,
+  Gauge,
   LayoutGrid,
   Maximize2,
   Moon,
+  Move,
+  Paintbrush,
   Plus,
   Printer,
   Redo2,
@@ -18,6 +21,7 @@ import {
   Trash2,
   Undo2,
   X,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
@@ -138,7 +142,7 @@ function getPinCoords(
   if (!comp) return null
   const pin = comp.pins.find((p) => p.id === pinId)
   if (!pin) return null
-  const lift = getPinLiftOffset(comp.kind, view3d)
+  const lift = getPinLiftOffset(comp.kind, view3d, comp.x + comp.width / 2)
   return { x: comp.x + pin.dx + lift.dx, y: comp.y + pin.dy + lift.dy }
 }
 
@@ -388,6 +392,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     selectedComponentId,
     highlightedPins,
     setSelectedWireType,
+    togglePaintMode,
+    toggleTestpenMode,
+    toggleMultimeterMode,
+    toggleEditLayoutMode,
     toggleGuidedMode,
     startExamMode,
     exitExamMode,
@@ -564,7 +572,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       dist: number
     } | null = null
     for (const comp of effectiveComponents) {
-      const lift = getPinLiftOffset(comp.kind, view3dState)
+      const lift = getPinLiftOffset(comp.kind, view3dState, comp.x + comp.width / 2)
       for (const pin of comp.pins) {
         if (comp.id === pendingPin.componentId && pin.id === pendingPin.pinId) {
           continue
@@ -711,19 +719,117 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+
       if (e.key === 'Escape') {
-        if (pendingPin) {
+        if (showStudioZoom) {
+          setShowStudioZoom(false)
+        } else if (pendingPin) {
           cancelPendingPin()
+        } else if (editLayoutMode) {
+          toggleEditLayoutMode()
+        } else if (testpenMode) {
+          toggleTestpenMode()
+        } else if (multimeterMode) {
+          toggleMultimeterMode()
+        } else if (paintMode) {
+          togglePaintMode()
         } else if (selectedWireId) {
           setSelectedWireId(null)
         } else if (selectedComponentId) {
           selectComponent(null)
         }
+        return
+      }
+
+      if (isEditable || e.ctrlKey || e.metaKey || e.altKey || pickerMode) {
+        return
+      }
+
+      const key = e.key.toLowerCase()
+      if (key === 'm') {
+        e.preventDefault()
+        toggleEditLayoutMode()
+      } else if (key === 't') {
+        e.preventDefault()
+        toggleTestpenMode()
+      } else if (key === 'a') {
+        e.preventDefault()
+        toggleMultimeterMode()
+      } else if (key === 'p') {
+        e.preventDefault()
+        togglePaintMode()
+      } else if (key === 'v') {
+        e.preventDefault()
+        setView3dMode((v) => !v)
+      } else if (key === 'g') {
+        e.preventDefault()
+        toggleGuidedMode()
+      } else if (key === 's' && selectedComp && canSwapSelected) {
+        e.preventDefault()
+        setPickerMode('swap')
+      } else if (key === 'd' && selectedComp && canSwapSelected) {
+        e.preventDefault()
+        const catalogMatch = LIGHTING_HARDWARE_CATALOG.find(
+          (i) => i.kind === selectedComp.kind,
+        )
+        if (catalogMatch) {
+          addCatalogComponent(catalogMatch.id, selectedComp.watts, {
+            x: Math.min(1020, selectedComp.x + 42),
+            y: Math.min(540, selectedComp.y + 24),
+          })
+          pushToast(
+            locale === 'en'
+              ? `✓ Duplicated ${selectedComp.tag}`
+              : `✓ Berhasil duplikat ${selectedComp.tag}`,
+            'success',
+          )
+        }
+      } else if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        selectedComp &&
+        customComponents.some((c) => c.id === selectedComp.id)
+      ) {
+        e.preventDefault()
+        removeCustomComponent(selectedComp.id)
+        pushToast(
+          locale === 'en' ? '✓ Component removed' : '✓ Komponen dihapus',
+          'info',
+        )
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pendingPin, cancelPendingPin, selectedWireId, selectedComponentId, selectComponent])
+  }, [
+    showStudioZoom,
+    pendingPin,
+    cancelPendingPin,
+    editLayoutMode,
+    toggleEditLayoutMode,
+    testpenMode,
+    toggleTestpenMode,
+    multimeterMode,
+    toggleMultimeterMode,
+    paintMode,
+    togglePaintMode,
+    toggleGuidedMode,
+    selectedWireId,
+    selectedComponentId,
+    selectComponent,
+    pickerMode,
+    selectedComp,
+    canSwapSelected,
+    addCatalogComponent,
+    customComponents,
+    removeCustomComponent,
+    locale,
+  ])
 
   const BOARD_W = 1200
   const BOARD_H = 680
@@ -1242,6 +1348,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       </div>
 
+      {/* Fixed-height stage frame so floating Guide/Exam/Move overlays cause 0px board zoom-out */}
+      <div className="board-stage-frame">
+      {(examMode || (guidedMode && guidedStep) || editLayoutMode) && (
+      <div className="board-top-overlays">
       {/* Fault-Finding Practice Challenge Banner */}
       {examMode && (() => {
         const briefing = pickExamFaultPreset(activeExercise, examAttempt)
@@ -1405,6 +1515,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </button>
           )}
         </div>
+      )}
+      </div>
       )}
 
       <div
@@ -1676,84 +1788,164 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </g>
         ))}
 
-        {/* Top 35mm Metallic DIN Rail */}
-        <g transform="translate(36, 134)">
-          <rect
-            x={0}
-            y={view3dMode ? 11 : 7}
-            width={1128}
-            height={28}
-            rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.16)' : 'rgba(0,0,0,0.52)'}
-          />
-          {view3dMode && (
-            <rect
-              x={0}
-              y={5}
-              width={1128}
-              height={28}
-              rx={3}
-              fill={isLight ? '#64748B' : '#1E293B'}
-            />
-          )}
-          <rect
-            x={0}
-            y={view3dMode ? -3 : 0}
-            width={1128}
-            height={28}
-            rx={3}
-            fill="url(#dinRailMetal)"
-          />
-          <line x1={8} y1={view3dMode ? 3 : 6} x2={1120} y2={view3dMode ? 3 : 6} stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth={1.2} />
-          <line x1={8} y1={view3dMode ? 19 : 22} x2={1120} y2={view3dMode ? 19 : 22} stroke="#0F172A" strokeOpacity={0.28} strokeWidth={1.1} />
-        </g>
+        {/* 3D Industrial 35mm Top-Hat DIN Support Rails (EN 60715) */}
+        {[
+          { y: 134, h: 28, opacity: 1, key: 'rail-top' },
+          { y: 388, h: 26, opacity: 0.96, key: 'rail-mid' },
+          { y: 566, h: 24, opacity: 0.88, key: 'rail-low' },
+        ].map((rail) => {
+          const tiltLift = view3dMode
+            ? Math.round((4.5 + Math.sin((Math.max(6, tiltDeg) * Math.PI) / 180) * 9.5) * 10) / 10
+            : 0
+          const slots = [90, 180, 270, 360, 450, 540, 630, 720, 810, 900, 990, 1050]
+          return (
+            <g
+              key={rail.key}
+              transform={`translate(36, ${rail.y})`}
+              opacity={rail.opacity}
+              className="din-rail-3d"
+            >
+              {/* Soft cast shadow on panel backplate */}
+              <rect
+                x={2}
+                y={view3dMode ? 8 + tiltLift * 0.35 : 7}
+                width={1124}
+                height={rail.h}
+                rx={3}
+                fill={isLight ? 'rgba(15, 23, 42, 0.19)' : 'rgba(0, 0, 0, 0.56)'}
+                filter={view3dMode ? 'url(#compShadow)' : undefined}
+              />
 
-        {/* Middle Wall-Mount Rail */}
-        <g transform="translate(36, 388)">
-          <rect
-            x={0}
-            y={view3dMode ? 11 : 7}
-            width={1128}
-            height={26}
-            rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.14)' : 'rgba(0,0,0,0.5)'}
-          />
-          {view3dMode && (
-            <rect
-              x={0}
-              y={5}
-              width={1128}
-              height={26}
-              rx={3}
-              fill={isLight ? '#64748B' : '#1E293B'}
-            />
-          )}
-          <rect
-            x={0}
-            y={view3dMode ? -3 : 0}
-            width={1128}
-            height={26}
-            rx={3}
-            fill="url(#dinRailMetal)"
-            opacity={0.92}
-          />
-        </g>
+              {view3dMode && (
+                <>
+                  {/* Base steel back-flange anchored flat onto panel board */}
+                  <rect
+                    x={0}
+                    y={0}
+                    width={1128}
+                    height={rail.h}
+                    rx={2.5}
+                    fill={isLight ? '#475569' : '#1E293B'}
+                  />
+                  {/* Extruded 3D front vertical steel wall rising from panel to top-hat flange */}
+                  <rect
+                    x={0}
+                    y={rail.h - tiltLift - 2}
+                    width={1128}
+                    height={tiltLift + 2}
+                    rx={2}
+                    fill={isLight ? '#64748B' : '#334155'}
+                    stroke={isLight ? '#475569' : '#0F172A'}
+                    strokeWidth={0.8}
+                  />
+                  {/* Lower steel bevel crease along front extrusion wall */}
+                  <line
+                    x1={4}
+                    y1={rail.h - tiltLift * 0.45}
+                    x2={1124}
+                    y2={rail.h - tiltLift * 0.45}
+                    stroke="#0F172A"
+                    strokeOpacity={0.32}
+                    strokeWidth={1.1}
+                  />
+                  {/* Left & Right 3D open steel U-channel end caps showing rail thickness */}
+                  <polygon
+                    points={`0,${-tiltLift + 1} 6,${-tiltLift + 1} 6,${rail.h} 0,${rail.h}`}
+                    fill={isLight ? '#334155' : '#0F172A'}
+                  />
+                  <polygon
+                    points={`1122,${-tiltLift + 1} 1128,${-tiltLift + 1} 1128,${rail.h} 1122,${rail.h}`}
+                    fill={isLight ? '#334155' : '#0F172A'}
+                  />
+                </>
+              )}
 
-        {/* Lower Expansion Rail (Extra Custom Switches, Lamps & Sockets) */}
-        <g transform="translate(36, 566)" opacity={0.78}>
-          <rect
-            x={0}
-            y={view3dMode ? 9 : 6}
-            width={1128}
-            height={24}
-            rx={3}
-            fill={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(0,0,0,0.45)'}
-          />
-          {view3dMode && (
-            <rect x={0} y={4} width={1128} height={24} rx={3} fill={isLight ? '#64748B' : '#1E293B'} />
-          )}
-          <rect x={0} y={view3dMode ? -2 : 0} width={1128} height={24} rx={3} fill="url(#dinRailMetal)" opacity={0.85} />
-        </g>
+              {/* Elevated Top-Hat Brushed Aluminum Crown */}
+              <g transform={view3dMode ? `translate(0, ${-tiltLift})` : undefined}>
+                <rect
+                  x={0}
+                  y={0}
+                  width={1128}
+                  height={rail.h}
+                  rx={3}
+                  fill="url(#dinRailMetal)"
+                  stroke={isLight ? '#64748B' : '#334155'}
+                  strokeWidth={0.8}
+                />
+                {/* Recessed central DIN channel groove */}
+                <rect
+                  x={14}
+                  y={5}
+                  width={1100}
+                  height={rail.h - 10}
+                  rx={1.5}
+                  fill={isLight ? '#94A3B8' : '#1E293B'}
+                  fillOpacity={isLight ? 0.45 : 0.72}
+                  stroke={isLight ? '#64748B' : '#0F172A'}
+                  strokeOpacity={0.45}
+                  strokeWidth={0.7}
+                />
+                {/* Authentic EN 60715 punched oblong mounting slots */}
+                {slots.map((sx) => (
+                  <rect
+                    key={sx}
+                    x={sx}
+                    y={rail.h / 2 - 2.6}
+                    width={22}
+                    height={5.2}
+                    rx={2.6}
+                    fill={isLight ? '#475569' : '#090D14'}
+                    fillOpacity={isLight ? 0.55 : 0.85}
+                    stroke="#FFFFFF"
+                    strokeOpacity={0.22}
+                    strokeWidth={0.5}
+                  />
+                ))}
+                {/* Bright metallic top-lip highlight & lower lip bevel */}
+                <line
+                  x1={6}
+                  y1={2.5}
+                  x2={1122}
+                  y2={2.5}
+                  stroke="#FFFFFF"
+                  strokeOpacity={0.72}
+                  strokeWidth={1.3}
+                />
+                <line
+                  x1={6}
+                  y1={rail.h - 2.5}
+                  x2={1122}
+                  y2={rail.h - 2.5}
+                  stroke="#0F172A"
+                  strokeOpacity={0.34}
+                  strokeWidth={1.2}
+                />
+                {/* Left & Right 3D Steel End-Clamp Mounting Brackets with hex bolts */}
+                {[12, 1116].map((bx) => (
+                  <g key={bx} transform={`translate(${bx}, ${rail.h / 2})`}>
+                    <rect
+                      x={-9}
+                      y={-(rail.h / 2) - 1.5}
+                      width={18}
+                      height={rail.h + 3}
+                      rx={2.5}
+                      fill={isLight ? '#64748B' : '#334155'}
+                      stroke={isLight ? '#334155' : '#0F172A'}
+                      strokeWidth={0.9}
+                    />
+                    <circle
+                      r={4.2}
+                      fill={isLight ? '#E2E8F0' : '#94A3B8'}
+                      stroke="#334155"
+                      strokeWidth={0.9}
+                    />
+                    <line x1={-2.3} y1={-2.3} x2={2.3} y2={2.3} stroke="#475569" strokeWidth={1.1} />
+                  </g>
+                ))}
+              </g>
+            </g>
+          )
+        })}
 
         {/* Wiring Conduit Channel (Expanded 74px height + 3D recessed top inner lip) */}
         <rect
@@ -2265,7 +2457,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         {!editLayoutMode && (
           <g className="pin-hit-layer">
             {effectiveComponents.map((comp) => {
-              const lift = getPinLiftOffset(comp.kind, view3dState)
+              const lift = getPinLiftOffset(comp.kind, view3dState, comp.x + comp.width / 2)
               return comp.pins.map((pin) => {
                 const cx = comp.x + pin.dx + lift.dx
                 const cy = comp.y + pin.dy + lift.dy
@@ -2334,6 +2526,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </g>
         )}
         </svg>
+      </div>
       </div>
 
       {/* Floating Semi-3D Orientation Controller Pill (shown when 3D Desk View is active) */}
@@ -2506,7 +2699,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      {!pendingPin && !selectedWire && selectedComp && canSwapSelected && (
+      {!pendingPin && !selectedWire && selectedComp && (
         <div
           id="component-action-bar"
           className="board-floating-bar"
@@ -2565,14 +2758,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             {locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
           </span>
           <button
-            id="btn-swap-component"
+            id="btn-action-move"
             type="button"
-            className="ctx-btn ctx-btn-primary"
-            onClick={() => setPickerMode('swap')}
+            className={editLayoutMode ? 'ctx-btn ctx-btn-mode-active' : 'ctx-btn'}
+            onClick={toggleEditLayoutMode}
+            aria-pressed={editLayoutMode}
+            title={
+              locale === 'en'
+                ? 'Toggle Move / Drag mode (Shortcut: M)'
+                : 'Aktifkan mode Geser / Move (Shortcut: M)'
+            }
           >
-            <ArrowLeftRight size={12} />
-            <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
+            <Move size={12} />
+            <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
+            <kbd className="shortcut-kbd">M</kbd>
           </button>
+          {canSwapSelected && (
+            <button
+              id="btn-swap-component"
+              type="button"
+              className="ctx-btn ctx-btn-primary"
+              onClick={() => setPickerMode('swap')}
+              title={locale === 'en' ? 'Swap hardware model (Shortcut: S)' : 'Ganti model alat (Shortcut: S)'}
+            >
+              <ArrowLeftRight size={12} />
+              <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
+              <kbd className="shortcut-kbd shortcut-kbd-primary">S</kbd>
+            </button>
+          )}
           {selectedWattOptions.length > 0 && (
             <select
               id="select-lamp-watts"
@@ -2590,35 +2803,38 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               ))}
             </select>
           )}
-          <button
-            id="btn-duplicate-component"
-            type="button"
-            className="ctx-btn"
-            onClick={() => {
-              const catalogMatch = LIGHTING_HARDWARE_CATALOG.find(
-                (i) => i.kind === selectedComp.kind,
-              )
-              if (!catalogMatch) return
-              addCatalogComponent(
-                catalogMatch.id,
-                selectedComp.watts,
-                {
-                  x: Math.min(730, selectedComp.x + 42),
-                  y: Math.min(370, selectedComp.y + 24),
-                },
-              )
-              pushToast(
-                locale === 'en'
-                  ? `✓ Duplicated ${selectedComp.tag}`
-                  : `✓ Berhasil duplikat ${selectedComp.tag}`,
-                'success',
-              )
-            }}
-            title={locale === 'en' ? 'Duplicate component' : 'Duplikat komponen'}
-          >
-            <Copy size={12} />
-            <span>{locale === 'en' ? 'Duplicate' : 'Duplikat'}</span>
-          </button>
+          {canSwapSelected && (
+            <button
+              id="btn-duplicate-component"
+              type="button"
+              className="ctx-btn"
+              onClick={() => {
+                const catalogMatch = LIGHTING_HARDWARE_CATALOG.find(
+                  (i) => i.kind === selectedComp.kind,
+                )
+                if (!catalogMatch) return
+                addCatalogComponent(
+                  catalogMatch.id,
+                  selectedComp.watts,
+                  {
+                    x: Math.min(1020, selectedComp.x + 42),
+                    y: Math.min(540, selectedComp.y + 24),
+                  },
+                )
+                pushToast(
+                  locale === 'en'
+                    ? `✓ Duplicated ${selectedComp.tag}`
+                    : `✓ Berhasil duplikat ${selectedComp.tag}`,
+                  'success',
+                )
+              }}
+              title={locale === 'en' ? 'Duplicate component (Shortcut: D)' : 'Duplikat komponen (Shortcut: D)'}
+            >
+              <Copy size={12} />
+              <span>{locale === 'en' ? 'Duplicate' : 'Duplikat'}</span>
+              <kbd className="shortcut-kbd">D</kbd>
+            </button>
+          )}
           {customCompIds.has(selectedComp.id) && (
             <button
               id="btn-delete-component"
@@ -2631,9 +2847,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   'info',
                 )
               }}
+              title={locale === 'en' ? 'Remove custom component (Shortcut: Del)' : 'Hapus komponen custom (Shortcut: Del)'}
             >
               <Trash2 size={12} />
               <span>{locale === 'en' ? 'Delete' : 'Hapus'}</span>
+              <kbd className="shortcut-kbd shortcut-kbd-danger">Del</kbd>
             </button>
           )}
           <button
@@ -2644,6 +2862,90 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <X size={13} />
           </button>
+        </div>
+      )}
+
+      {/* Bottom Active Tool Mode Indicator Pill (always visible when Move / Testpen / AVO / Paint is active) */}
+      {(editLayoutMode || testpenMode || multimeterMode || paintMode) && (
+        <div
+          id="active-mode-bar"
+          className={
+            selectedComp && !pendingPin && !selectedWire
+              ? 'board-mode-indicator board-mode-indicator-left'
+              : 'board-mode-indicator'
+          }
+          role="status"
+          aria-live="polite"
+        >
+          <span className="mode-live-dot" aria-hidden="true" />
+          {editLayoutMode && (
+            <>
+              <Move size={13} />
+              <strong>{locale === 'en' ? 'MOVE MODE' : 'MODE GESER'}</strong>
+              <span className="mode-indicator-hint">
+                {locale === 'en' ? 'Drag any tool' : 'Seret komponen'}
+              </span>
+              <kbd className="shortcut-kbd">M</kbd>
+              <button
+                type="button"
+                className="mode-exit-btn"
+                onClick={toggleEditLayoutMode}
+              >
+                {locale === 'en' ? 'Done' : 'Selesai'}
+              </button>
+            </>
+          )}
+          {!editLayoutMode && testpenMode && (
+            <>
+              <Zap size={13} />
+              <strong>{locale === 'en' ? 'TESTPEN MODE' : 'MODE TESPEN'}</strong>
+              <span className="mode-indicator-hint">
+                {locale === 'en' ? 'Click pin to probe' : 'Klik pin untuk cek fasa'}
+              </span>
+              <kbd className="shortcut-kbd">T</kbd>
+              <button
+                type="button"
+                className="mode-exit-btn"
+                onClick={toggleTestpenMode}
+              >
+                {locale === 'en' ? 'Done' : 'Selesai'}
+              </button>
+            </>
+          )}
+          {!editLayoutMode && !testpenMode && multimeterMode && (
+            <>
+              <Gauge size={13} />
+              <strong>{locale === 'en' ? 'AVO METER' : 'MODE AVO'}</strong>
+              <span className="mode-indicator-hint">
+                {locale === 'en' ? 'Pick Red (+) & Black (−)' : 'Pilih pin Merah & Hitam'}
+              </span>
+              <kbd className="shortcut-kbd">A</kbd>
+              <button
+                type="button"
+                className="mode-exit-btn"
+                onClick={toggleMultimeterMode}
+              >
+                {locale === 'en' ? 'Done' : 'Selesai'}
+              </button>
+            </>
+          )}
+          {!editLayoutMode && !testpenMode && !multimeterMode && paintMode && (
+            <>
+              <Paintbrush size={13} />
+              <strong>{locale === 'en' ? 'PAINT WIRE' : 'MODE WARNA'}</strong>
+              <span className="mode-indicator-hint">
+                {locale === 'en' ? 'Click any wire to recolor' : 'Klik kabel untuk warnai'}
+              </span>
+              <kbd className="shortcut-kbd">P</kbd>
+              <button
+                type="button"
+                className="mode-exit-btn"
+                onClick={togglePaintMode}
+              >
+                {locale === 'en' ? 'Done' : 'Selesai'}
+              </button>
+            </>
+          )}
         </div>
       )}
 

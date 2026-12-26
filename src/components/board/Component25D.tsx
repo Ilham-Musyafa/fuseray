@@ -91,7 +91,8 @@ export function Component25D({
 }: Component25DProps) {
   const { id, kind, tag, x, y, width, height, pins } = component
   const label = locale === 'en' ? component.labelEn : component.labelId
-  const proj = computeExtrusionProjection(kind, view3d)
+  const compCenterX = x + width / 2
+  const proj = computeExtrusionProjection(kind, view3d, compCenterX)
   const palette = getExtrusionPalette(kind)
   const depthX = proj.wallX
   const depthY = proj.wallY
@@ -146,23 +147,33 @@ export function Component25D({
                   strokeWidth={0.9}
                 />
               ))}
-              {/* True 3D rectangular terminal block base + walls */}
+              {/* Seamless 3D rectangular terminal block base + walls */}
               <g transform={`translate(16, ${height - 26})`}>
-                <rect width={width - 32} height={23} rx={6} fill="#94A3B8" />
                 {lampTermWalls && (
                   <>
-                    <polygon
-                      points={lampTermWalls.sideWallPoints}
-                      fill={palette.sideDark}
-                      stroke={palette.edgeStroke}
-                      strokeWidth={0.7}
-                    />
-                    <polygon
-                      points={lampTermWalls.frontWallPoints}
+                    <path
+                      d={lampTermWalls.shellPath}
                       fill={palette.frontBottom}
                       stroke={palette.edgeStroke}
-                      strokeWidth={0.7}
+                      strokeWidth={0.75}
+                      strokeLinejoin="round"
                     />
+                    <path
+                      d={lampTermWalls.frontWallPath}
+                      fill={palette.frontTop}
+                      stroke={palette.edgeStroke}
+                      strokeWidth={0.65}
+                      strokeLinejoin="round"
+                    />
+                    {lampTermWalls.sideWallPath && (
+                      <path
+                        d={lampTermWalls.sideWallPath}
+                        fill={palette.sideDark}
+                        stroke={palette.edgeStroke}
+                        strokeWidth={0.65}
+                        strokeLinejoin="round"
+                      />
+                    )}
                   </>
                 )}
               </g>
@@ -180,57 +191,58 @@ export function Component25D({
             width={width}
             height={height}
             rx={cornerRx}
-            fill={isLight ? 'rgba(15, 23, 42, 0.26)' : 'rgba(0, 0, 0, 0.58)'}
+            fill={isLight ? 'rgba(15, 23, 42, 0.24)' : 'rgba(0, 0, 0, 0.56)'}
             filter="url(#compShadow)"
           />
-          {/* Base contact plinth sitting directly on board / DIN rail */}
-          <rect
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            rx={cornerRx}
+          {/* Seamless rounded 3D extruded chassis shell (zero corner notch artifacts) */}
+          <path
+            d={boxWalls.shellPath}
             fill={palette.frontBottom}
             stroke={palette.edgeStroke}
-            strokeWidth={0.9}
-          />
-          {/* Extruded 3D Side Wall (dynamically flips Left/Right with yaw rotation) */}
-          <polygon
-            points={boxWalls.sideWallPoints}
-            fill={boxWalls.sideVisible === 'right' ? palette.sideDark : palette.sideLight}
-            stroke={palette.edgeStroke}
-            strokeWidth={0.85}
+            strokeWidth={0.95}
             strokeLinejoin="round"
           />
-          {/* Extruded 3D Front / Bottom Wall */}
-          <polygon
-            points={boxWalls.frontWallPoints}
+          {/* Full clean 3D Bottom / Front Vertical Wall */}
+          <path
+            d={boxWalls.frontWallPath}
             fill={palette.frontTop}
             stroke={palette.edgeStroke}
             strokeWidth={0.85}
             strokeLinejoin="round"
           />
-          {/* Subtle industrial molding groove along mid-height of front wall */}
+          {/* Subtle Position-Aware Side Wall (Right on left-side tools, Left on right-side tools) */}
+          {boxWalls.sideWallPath && (
+            <path
+              d={boxWalls.sideWallPath}
+              fill={boxWalls.sideVisible === 'right' ? palette.sideDark : palette.sideLight}
+              stroke={palette.edgeStroke}
+              strokeWidth={0.8}
+              strokeLinejoin="round"
+            />
+          )}
+          {/* Subtle industrial molding seam along mid-height of bottom wall */}
           <line
-            x1={proj.liftX * 0.5 + 8}
+            x1={proj.liftX * 0.5 + 10}
             y1={height + proj.liftY * 0.5}
-            x2={width + proj.liftX * 0.5 - 8}
+            x2={width + proj.liftX * 0.5 - 10}
             y2={height + proj.liftY * 0.5}
             stroke={kind === 'supply' ? '#475569' : '#64748B'}
-            strokeOpacity={0.5}
-            strokeWidth={1.1}
+            strokeOpacity={0.42}
+            strokeWidth={1.05}
             strokeLinecap="round"
           />
           {/* Crisp 3D corner crease edge */}
-          <line
-            x1={boxWalls.bevelCrease.x1}
-            y1={boxWalls.bevelCrease.y1}
-            x2={boxWalls.bevelCrease.x2}
-            y2={boxWalls.bevelCrease.y2}
-            stroke={kind === 'supply' ? '#64748B' : '#FFFFFF'}
-            strokeOpacity={0.55}
-            strokeWidth={1}
-          />
+          {boxWalls.bevelCrease && (
+            <line
+              x1={boxWalls.bevelCrease.x1}
+              y1={boxWalls.bevelCrease.y1}
+              x2={boxWalls.bevelCrease.x2}
+              y2={boxWalls.bevelCrease.y2}
+              stroke={kind === 'supply' ? '#64748B' : '#FFFFFF'}
+              strokeOpacity={0.5}
+              strokeWidth={1}
+            />
+          )}
           {/* Visible metallic DIN-rail underside latch clip on bottom wall */}
           {(kind === 'supply' ||
             kind === 'mcb' ||
