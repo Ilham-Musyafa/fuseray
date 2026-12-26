@@ -3,7 +3,7 @@
   "standard": "Global Multi-Standard (IEC 60364/PUIL, NEC US, BS 7671 UK, JIS Japan)",
   "description": "Portable FuseRay Global Lighting & Motor Control Circuit Bank — ready for Import JSON loadouts or multi-country curriculum expansion.",
   "regionalStandards": [
-    { "id": "iec-puil", "region": "Indonesia / Europe / ASEAN", "voltage": "230V 50Hz", "socket": "Type F (Schuko)", "colors": { "L1": "Brown", "N": "Blue", "PE": "Green-Yellow" }, "switches": ["Single-Pole", "Series", "Two-Way (Hotel)", "Intermediate"] },
+    { "id": "iec-puil", "region": "Indonesia / Europe / ASEAN", "voltage": "230V 50Hz", "socket": "Type F (Schuko)", "colors": { "L1": "Red (1-Phase) / Red-Brown-Black (3-Phase)", "N": "Blue", "PE": "Green-Yellow" }, "switches": ["Single-Pole", "Series", "Two-Way (Hotel)", "Intermediate"] },
     { "id": "nec-us", "region": "USA / Canada / Mexico", "voltage": "120V 60Hz", "socket": "NEMA 5-15 (Type B)", "colors": { "L1": "Black", "N": "White", "PE": "Green" }, "switches": ["Single-Pole", "3-Way (SPDT)", "4-Way (Cross)"] },
     { "id": "bs-uk", "region": "United Kingdom / Singapore / Malaysia", "voltage": "230V 50Hz", "socket": "BS 1363 (Type G 13A)", "colors": { "L1": "Brown", "N": "Blue", "PE": "Green-Yellow" }, "switches": ["1-Way", "2-Way (COM/L1/L2)", "Intermediate"] },
     { "id": "jis-jp", "region": "Japan (JIS C 8303)", "voltage": "100V 50/60Hz", "socket": "Type A/B (JIS)", "colors": { "L1": "Black", "N": "White", "PE": "Green" }, "switches": ["Katagiri (1-Way)", "3-Ro (0/1/3)", "4-Ro (Cross)"] }
@@ -24,7 +24,8 @@
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
         { "fromComponentId": "mcb1", "fromPinId": "OUT", "toComponentId": "sock1", "toPinId": "L", "wireType": "L1" },
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "sock1", "toPinId": "N", "wireType": "N" },
-        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" }
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" }
       ]
     },
     {
@@ -41,7 +42,8 @@
         { "fromComponentId": "sw-ser", "fromPinId": "L1", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
         { "fromComponentId": "sw-ser", "fromPinId": "L2", "toComponentId": "lamp2", "toPinId": "L", "wireType": "L1" },
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
-        { "fromComponentId": "lamp1", "fromPinId": "N", "toComponentId": "lamp2", "toPinId": "N", "wireType": "N" }
+        { "fromComponentId": "lamp1", "fromPinId": "N", "toComponentId": "lamp2", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" }
       ]
     },
     {
@@ -58,7 +60,8 @@
         { "fromComponentId": "sw-h1", "fromPinId": "T1", "toComponentId": "sw-h2", "toPinId": "T1", "wireType": "L1" },
         { "fromComponentId": "sw-h1", "fromPinId": "T2", "toComponentId": "sw-h2", "toPinId": "T2", "wireType": "L1" },
         { "fromComponentId": "sw-h2", "fromPinId": "COM", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
-        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" }
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" }
       ]
     },
     {
@@ -77,7 +80,8 @@
         { "fromComponentId": "sw-cross", "fromPinId": "B1", "toComponentId": "sw-h2", "toPinId": "T1", "wireType": "L1" },
         { "fromComponentId": "sw-cross", "fromPinId": "B2", "toComponentId": "sw-h2", "toPinId": "T2", "wireType": "L1" },
         { "fromComponentId": "sw-h2", "fromPinId": "COM", "toComponentId": "lamp1", "toPinId": "L", "wireType": "L1" },
-        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" }
+        { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" }
       ]
     },
     {
@@ -96,7 +100,9 @@
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "lamp1", "toPinId": "N", "wireType": "N" },
         { "fromComponentId": "mcb2", "fromPinId": "OUT", "toComponentId": "sock1", "toPinId": "L", "wireType": "L1" },
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "sock1", "toPinId": "N", "wireType": "N" },
-        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" }
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "sock1", "toPinId": "PE", "wireType": "PE" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" },
+        { "fromComponentId": "mcb1", "fromPinId": "PE", "toComponentId": "mcb2", "toPinId": "PE", "wireType": "PE" }
       ]
     },
     {
@@ -118,7 +124,8 @@
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "km1", "toPinId": "A2", "wireType": "N" },
         { "fromComponentId": "km1", "fromPinId": "14", "toComponentId": "motor1", "toPinId": "U1", "wireType": "L1" },
         { "fromComponentId": "pln", "fromPinId": "N", "toComponentId": "motor1", "toPinId": "N", "wireType": "N" },
-        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "motor1", "toPinId": "PE", "wireType": "PE" }
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "motor1", "toPinId": "PE", "wireType": "PE" },
+        { "fromComponentId": "pln", "fromPinId": "PE", "toComponentId": "mcb1", "toPinId": "PE", "wireType": "PE" }
       ]
     }
   ],

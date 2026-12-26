@@ -540,10 +540,10 @@ export function solveCircuit(
             violations.push({
               code: 'MISSING_EARTH_PE',
               severity: 'warning',
-              titleEn: `${comp.tag} Panel Enclosure Missing PE Ground`,
-              titleId: `Panel ${comp.tag} Belum Terhubung Ground (PE)`,
-              detailEn: `Connect PLN PE to ${comp.tag} PE (directly or via a PE Earth Busbar) using a Green-Yellow conductor to bond the distribution panel enclosure to Earth.`,
-              detailId: `Sambungkan PLN PE ke terminal PE ${comp.tag} (langsung atau lewat Terminal Busbar PE) dengan kabel Hijau-Kuning untuk pembumian boks panel MCB.`,
+              titleEn: `Panel DIN-Rail Enclosure (${comp.tag}) Missing PE Bond`,
+              titleId: `Rel DIN / Boks Panel (${comp.tag}) Belum Ter-grounding (PE)`,
+              detailEn: `Connect PLN PE to the brass DIN-Rail / Panel Enclosure PE lug (⏚) beside ${comp.tag} using a Green-Yellow conductor. Note: a real 1-pole MCB switches Phase only — the PE lug earths the metal panel chassis & DIN rail per IEC 60364 / PUIL.`,
+              detailId: `Sambungkan PLN PE ke lug Ground Rel DIN / Boks Panel (⏚) di samping ${comp.tag} dengan kabel Hijau-Kuning. Catatan: MCB 1-kutub asli hanya memutus Fasa — lug PE ini membumikan rel DIN & boks panel logam sesuai PUIL / IEC 60364.`,
               affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
             })
           }

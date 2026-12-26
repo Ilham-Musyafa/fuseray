@@ -834,8 +834,14 @@ export const useLabStore = create<LabState>((set, get) => ({
       },
       wireRoutingStyle: project.wireRoutingStyle,
       mcbClosed: project.mcbClosed,
-      torTripped: false,
-      elcbTripped: false,
+      ...(project.switchStates
+        ? { switchStates: { ...state.switchStates, ...project.switchStates } }
+        : {}),
+      torTripped: project.torTripped ?? false,
+      elcbTripped: project.elcbTripped ?? false,
+      ...(typeof project.ldrNightMode === 'boolean'
+        ? { ldrNightMode: project.ldrNightMode }
+        : {}),
       examMode: false,
       examStartedAt: null,
       examPassedSeconds: null,

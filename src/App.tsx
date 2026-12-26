@@ -105,6 +105,10 @@ export function App() {
       exerciseId: activeExercise,
       moduleId: activeModule,
       mcbClosed,
+      switchStates,
+      torTripped,
+      elcbTripped,
+      ldrNightMode,
       wires,
       positionOverrides,
       customComponents,
@@ -117,6 +121,10 @@ export function App() {
       activeExercise,
       activeModule,
       mcbClosed,
+      switchStates,
+      torTripped,
+      elcbTripped,
+      ldrNightMode,
       wires,
       positionOverrides,
       customComponents,
@@ -127,24 +135,30 @@ export function App() {
     ],
   )
 
-  const flashSaveFeedback = () => {
+  const flashSaveFeedback = useCallback(() => {
     setSaveFeedback(true)
     window.setTimeout(() => setSaveFeedback(false), 1800)
-  }
+  }, [])
 
-  const handleSaveNewProject = (name: string) => {
-    const saved = saveProjectSnapshot(buildCurrentProjectInput(name))
-    setSavedProjects(listSavedProjects())
-    setActiveProjectId(saved.id)
-    flashSaveFeedback()
-  }
+  const handleSaveNewProject = useCallback(
+    (name: string) => {
+      const saved = saveProjectSnapshot(buildCurrentProjectInput(name))
+      setSavedProjects(listSavedProjects())
+      setActiveProjectId(saved.id)
+      flashSaveFeedback()
+    },
+    [buildCurrentProjectInput, flashSaveFeedback],
+  )
 
-  const handleUpdateActiveProject = (id: string, name: string) => {
-    const saved = saveProjectSnapshot(buildCurrentProjectInput(name), id)
-    setSavedProjects(listSavedProjects())
-    setActiveProjectId(saved.id)
-    flashSaveFeedback()
-  }
+  const handleUpdateActiveProject = useCallback(
+    (id: string, name: string) => {
+      const saved = saveProjectSnapshot(buildCurrentProjectInput(name), id)
+      setSavedProjects(listSavedProjects())
+      setActiveProjectId(saved.id)
+      flashSaveFeedback()
+    },
+    [buildCurrentProjectInput, flashSaveFeedback],
+  )
 
   const handleLoadSavedProject = (project: SavedProject) => {
     loadSavedProject(project)
@@ -294,12 +308,19 @@ export function App() {
         redo()
       } else if (key === 's') {
         e.preventDefault()
-        setSaveModalOpen(true)
+        const activeSaved = activeProjectId
+          ? savedProjects.find((p) => p.id === activeProjectId)
+          : null
+        if (activeSaved) {
+          handleUpdateActiveProject(activeSaved.id, activeSaved.name)
+        } else {
+          setSaveModalOpen(true)
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [undo, redo])
+  }, [undo, redo, activeProjectId, savedProjects, handleUpdateActiveProject])
 
   const handleManualAnalyze = useCallback(async () => {
     setIsAnalyzing(true)

@@ -152,4 +152,27 @@ describe('projectStorage localStorage persistence', () => {
     mockStorage.setItem(SAVED_PROJECTS_STORAGE_KEY, '{not-valid-json')
     expect(listSavedProjects()).toEqual([])
   })
+
+  it('persists live switchStates, elcbTripped, torTripped, and ldrNightMode snapshots', () => {
+    const saved = saveProjectSnapshot(
+      makeSampleInput({
+        name: 'Live State Lab',
+        switchStates: { sw1: true, 'sw-ser:1': true, 'sw-ser:2': false },
+        elcbTripped: true,
+        torTripped: false,
+        ldrNightMode: false,
+      }),
+    )
+
+    const loaded = listSavedProjects()[0]
+    expect(loaded.id).toBe(saved.id)
+    expect(loaded.switchStates).toEqual({
+      sw1: true,
+      'sw-ser:1': true,
+      'sw-ser:2': false,
+    })
+    expect(loaded.elcbTripped).toBe(true)
+    expect(loaded.torTripped).toBe(false)
+    expect(loaded.ldrNightMode).toBe(false)
+  })
 })
