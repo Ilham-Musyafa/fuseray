@@ -25,6 +25,7 @@ function buildConductiveGraph(
   latchedContactorIds: Set<string> = new Set(),
   elcbTripped = false,
   ldrNightMode = true,
+  poweredSmartIds: Set<string> = new Set(),
 ): Map<string, Set<string>> {
   const adj = new Map<string, Set<string>>()
 
@@ -64,7 +65,8 @@ function buildConductiveGraph(
         comp.kind === 'switch-remote' ||
         comp.kind === 'switch-smart' ||
         comp.kind === 'switch-keycard') &&
-      switchStates[comp.id]
+      switchStates[comp.id] &&
+      poweredSmartIds.has(comp.id)
     ) {
       addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
     } else if (comp.kind === 'switch-dpst' && switchStates[comp.id]) {
@@ -163,6 +165,37 @@ export function solveCircuit(
   let phaseNodes = bfsReachable(adjBase, pinKey('pln', 'L'))
   let neutralNodes = bfsReachable(adjBase, pinKey('pln', 'N'))
   const earthNodes = bfsReachable(adjBase, pinKey('pln', 'PE'))
+
+  // Powered smart/sensor relays (PIR, Timer, RF, Wi-Fi, Keycard) require Neutral (N) wired
+  const poweredSmartIds = new Set<string>()
+  for (const c of components) {
+    if (
+      c.kind === 'switch-pir' ||
+      c.kind === 'switch-timer' ||
+      c.kind === 'switch-remote' ||
+      c.kind === 'switch-smart' ||
+      c.kind === 'switch-keycard'
+    ) {
+      if (neutralNodes.has(pinKey(c.id, 'N'))) {
+        poweredSmartIds.add(c.id)
+      }
+    }
+  }
+  if (poweredSmartIds.size > 0) {
+    const adjSmart = buildConductiveGraph(
+      components,
+      wires,
+      mcbClosed,
+      switchStates,
+      torTripped,
+      new Set(),
+      elcbTripped,
+      ldrNightMode,
+      poweredSmartIds,
+    )
+    phaseNodes = bfsReachable(adjSmart, pinKey('pln', 'L'))
+    neutralNodes = bfsReachable(adjSmart, pinKey('pln', 'N'))
+  }
 
   // Check which magnetic contactors (KM1 FWD, KM2 REV) have coil A1-A2 energized
   const contactors = components.filter((c) => c.kind === 'contactor')

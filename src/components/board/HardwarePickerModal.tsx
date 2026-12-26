@@ -274,8 +274,8 @@ export function HardwarePickerModal({
                     ? `Swap Hardware${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                     : `Ganti Komponen${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                   : locale === 'en'
-                    ? 'Lighting Hardware Library (26 Components)'
-                    : 'Katalog Komponen Penerangan (26 Alat)'}
+                    ? `Lighting Hardware Library (${LIGHTING_HARDWARE_CATALOG.length} Components)`
+                    : `Katalog Komponen Penerangan (${LIGHTING_HARDWARE_CATALOG.length} Alat)`}
               </h2>
               <p className="hw-modal-sub">
                 {mode === 'swap'

@@ -54,4 +54,31 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     expect(onRes.shortCircuit).toBe(false)
     expect(onRes.energizedLampIds).toEqual(['lamp1'])
   })
+
+  it('requires Neutral (N) wired on Smart Wi-Fi Switch before closing L -> LOAD', () => {
+    const layout = LIGHTING_LAYOUTS['lighting-single']
+    const pln = layout.components.find((c) => c.id === 'pln')!
+    const mcb = layout.components.find((c) => c.id === 'mcb1')!
+    const lamp = layout.components.find((c) => c.id === 'lamp1')!
+    const smart = instantiateCatalogComponent('sw-smart', 3)!
+    const components = [pln, mcb, smart, lamp]
+
+    const withoutNeutral: WireConnection[] = [
+      { id: 'w1', fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { id: 'w2', fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: smart.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w3', fromComponentId: smart.id, fromPinId: 'LOAD', toComponentId: 'lamp1', toPinId: 'L', wireType: 'L1' },
+      { id: 'w4', fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'lamp1', toPinId: 'N', wireType: 'N' },
+    ]
+    const noNeutralRes = solveCircuit(components, withoutNeutral, true, { [smart.id]: true })
+    expect(noNeutralRes.energizedLampIds).toEqual([])
+
+    const withNeutral: WireConnection[] = [
+      ...withoutNeutral,
+      { id: 'w5', fromComponentId: 'pln', fromPinId: 'N', toComponentId: smart.id, toPinId: 'N', wireType: 'N' },
+    ]
+    const poweredRes = solveCircuit(components, withNeutral, true, { [smart.id]: true })
+    expect(poweredRes.shortCircuit).toBe(false)
+    expect(poweredRes.energizedLampIds).toEqual(['lamp1'])
+  })
 })
+

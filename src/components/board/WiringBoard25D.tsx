@@ -389,7 +389,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   )
 
   const selectedComp = effectiveComponents.find((c) => c.id === selectedComponentId)
-  const canSwapSelected = Boolean(selectedComp && selectedComp.kind !== 'supply')
+  const nonSwappableKinds = new Set([
+    'supply',
+    'tor',
+    'pb-stop',
+    'pb-start',
+    'contactor',
+    'motor3p',
+  ])
+  const canSwapSelected = Boolean(
+    selectedComp && !nonSwappableKinds.has(selectedComp.kind),
+  )
 
   const customCompIds = new Set(customComponents.map((c) => c.id))
 
