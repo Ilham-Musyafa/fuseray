@@ -3,12 +3,14 @@ import {
   ArrowLeftRight,
   Award,
   Compass,
+  Copy,
   LayoutGrid,
   Plus,
   Printer,
   Redo2,
   RotateCcw,
   Target,
+  Trash2,
   Undo2,
   X,
   ZoomIn,
@@ -280,6 +282,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     null,
   )
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
+  const [selectedWireId, setSelectedWireId] = useState<string | null>(null)
   const [testedPin, setTestedPin] = useState<TestedPinState | null>(null)
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
@@ -438,12 +441,82 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         )
       : null
 
+  const selectedWire = wires.find((w) => w.id === selectedWireId) ?? null
+
+  const formatWireLabel = (wire: WireConnection): string => {
+    const c1 = effectiveComponents.find((c) => c.id === wire.fromComponentId)
+    const c2 = effectiveComponents.find((c) => c.id === wire.toComponentId)
+    const p1 = c1?.pins.find((p) => p.id === wire.fromPinId)
+    const p2 = c2?.pins.find((p) => p.id === wire.toPinId)
+    const left = c1 ? `${c1.tag}·${p1?.label ?? wire.fromPinId}` : wire.fromPinId
+    const right = c2 ? `${c2.tag}·${p2?.label ?? wire.toPinId}` : wire.toPinId
+    return `${left} ↔ ${right}`
+  }
+
+  const hoveredWire = hoveredWireId
+    ? wires.find((w) => w.id === hoveredWireId) ?? null
+    : null
+
+  const hoveredWireText = (() => {
+    if (!hoveredWire || pendingPin) return null
+    const isLive = sim.activeWireIds.includes(hoveredWire.id)
+    const voltBadge = isLive
+      ? `⚡ ${standardSpec.voltage}V LIVE`
+      : locale === 'en'
+        ? '0V · Click to inspect or edit'
+        : '0V · Klik untuk inspeksi / edit'
+    return `${formatWireLabel(hoveredWire)} · ${hoveredWire.wireType} · ${voltBadge}`
+  })()
+
   const hoveredPinText = (() => {
     if (!hoveredPin) return null
     const comp = effectiveComponents.find((c) => c.id === hoveredPin.componentId)
     const pin = comp?.pins.find((p) => p.id === hoveredPin.pinId)
     if (!comp || !pin) return null
     return describePinRole(comp, pin, locale, standardSpec.voltage)
+  })()
+
+  // Magnetic Pin Snap: lock rubber-band wire to nearest valid target pin within 28px
+  const snappedPin = (() => {
+    if (!pendingPin || !cursorPos) return null
+    let best: {
+      componentId: string
+      pinId: string
+      tag: string
+      pinLabel: string
+      x: number
+      y: number
+      dist: number
+    } | null = null
+    for (const comp of effectiveComponents) {
+      for (const pin of comp.pins) {
+        if (comp.id === pendingPin.componentId && pin.id === pendingPin.pinId) {
+          continue
+        }
+        const px = comp.x + pin.dx
+        const py = comp.y + pin.dy
+        const dist = Math.hypot(cursorPos.x - px, cursorPos.y - py)
+        if (dist <= 28 && (!best || dist < best.dist)) {
+          best = {
+            componentId: comp.id,
+            pinId: pin.id,
+            tag: comp.tag,
+            pinLabel: pin.label,
+            x: px,
+            y: py,
+            dist,
+          }
+        }
+      }
+    }
+    return best
+  })()
+
+  const pendingSourceLabel = (() => {
+    if (!pendingPin) return null
+    const comp = effectiveComponents.find((c) => c.id === pendingPin.componentId)
+    const pin = comp?.pins.find((p) => p.id === pendingPin.pinId)
+    return comp ? `${comp.tag}·${pin?.label ?? pendingPin.pinId}` : pendingPin.pinId
   })()
 
   // Trigger procedural Web Audio SFX when MCB trips or KM1 latches
@@ -470,13 +543,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pendingPin) {
-        cancelPendingPin()
+      if (e.key === 'Escape') {
+        if (pendingPin) {
+          cancelPendingPin()
+        } else if (selectedWireId) {
+          setSelectedWireId(null)
+        } else if (selectedComponentId) {
+          selectComponent(null)
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [pendingPin, cancelPendingPin])
+  }, [pendingPin, cancelPendingPin, selectedWireId, selectedComponentId, selectComponent])
 
   const getSvgCoords = (e: React.MouseEvent<SVGElement>): WirePoint | null => {
     if (!svgRef.current) return null
@@ -570,6 +649,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       return
     }
     setTestedPin(null)
+    setSelectedWireId(null)
     handlePinClick(componentId, pinId)
   }
 
@@ -687,39 +767,6 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <LayoutGrid size={13} />
             <span>{locale === 'en' ? 'Catalog' : 'Katalog'}</span>
           </button>
-          {canSwapSelected && (
-            <button
-              id="btn-swap-component"
-              type="button"
-              className="board-tool-btn swap-trigger-btn"
-              onClick={() => setPickerMode('swap')}
-              title={
-                locale === 'en'
-                  ? 'Swap selected switch or hardware with another type'
-                  : 'Ganti saklar atau komponen terpilih dengan tipe lain'
-              }
-            >
-              <ArrowLeftRight size={13} />
-              <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
-            </button>
-          )}
-          {selectedComp && selectedWattOptions.length > 0 && (
-            <select
-              id="select-lamp-watts"
-              className="board-watt-select"
-              aria-label={locale === 'en' ? 'Lamp Wattage' : 'Daya Watt Lampu'}
-              value={selectedComp.watts ?? getDefaultWattsForKind(selectedComp.kind)}
-              onChange={(e) =>
-                setComponentWatts(selectedComp.id, Number(e.target.value))
-              }
-            >
-              {selectedWattOptions.map((w) => (
-                <option key={w} value={w}>
-                  ⚡ {w}W
-                </option>
-              ))}
-            </select>
-          )}
           <button
             id="btn-guided-mode"
             type="button"
@@ -1015,14 +1062,29 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={() => setDragging(null)}
           onPointerLeave={() => setDragging(null)}
-        onClick={(e) => {
-          if (pendingPin) {
-            const pt = getSvgCoords(e)
-            if (pt) addPendingWaypoint(pt)
-          } else if (testedPin) {
-            setTestedPin(null)
-          }
-        }}
+          onContextMenu={(e) => {
+            if (pendingPin) {
+              e.preventDefault()
+              cancelPendingPin()
+            } else if (selectedWireId) {
+              e.preventDefault()
+              setSelectedWireId(null)
+            }
+          }}
+          onClick={(e) => {
+            if (pendingPin) {
+              if (snappedPin) {
+                handlePinClick(snappedPin.componentId, snappedPin.pinId)
+                return
+              }
+              const pt = getSvgCoords(e)
+              if (pt) addPendingWaypoint(pt)
+            } else {
+              if (testedPin) setTestedPin(null)
+              if (selectedWireId) setSelectedWireId(null)
+              if (selectedComponentId) selectComponent(null)
+            }
+          }}
         role="img"
         aria-label={t.workbenchTitle}
       >
@@ -1258,6 +1320,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               wireColorOverrides[wire.wireType] ??
               WIRE_COLORS[wire.wireType]
             const isHovered = hoveredWireId === wire.id
+            const isWireSelected = selectedWireId === wire.id
             const isLiveCurrent = sim.activeWireIds.includes(wire.id)
             const activePaintColor = wireColorOverrides[selectedWireType]
 
@@ -1268,8 +1331,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   e.stopPropagation()
                   if (paintMode) {
                     recolorWire(wire.id, activePaintColor)
-                  } else if (!testpenMode) {
-                    removeWire(wire.id)
+                  } else if (!testpenMode && !multimeterMode) {
+                    selectComponent(null)
+                    setSelectedWireId((prev) => (prev === wire.id ? null : wire.id))
                   }
                 }}
                 onPointerEnter={() => setHoveredWireId(wire.id)}
@@ -1281,7 +1345,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     ? locale === 'en'
                       ? 'Click wire to repaint with selected color'
                       : 'Klik kabel untuk mengganti warnanya'
-                    : t.clickWireRemove}
+                    : locale === 'en'
+                      ? `${formatWireLabel(wire)} — Click to inspect, recolor, or delete`
+                      : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
                 </title>
 
                 {/* 2.5D Wire drop shadow on backplate */}
@@ -1294,15 +1360,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   strokeLinecap="round"
                 />
 
-                {/* Hover halo (active paint color in Paint Mode, red in Delete Mode) */}
-                {isHovered && !testpenMode && (
+                {/* Hover / Selected halo (active paint color in Paint Mode, blue highlight in Inspect Mode) */}
+                {(isHovered || isWireSelected) && !testpenMode && (
                   <path
                     d={d}
                     fill="none"
-                    stroke={paintMode ? activePaintColor : '#EF4444'}
-                    strokeWidth={12}
+                    stroke={paintMode ? activePaintColor : '#3B82F6'}
+                    strokeWidth={isWireSelected ? 14 : 11}
                     strokeLinecap="round"
-                    strokeOpacity={0.45}
+                    strokeOpacity={isWireSelected ? 0.55 : 0.35}
                   />
                 )}
 
@@ -1368,26 +1434,61 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             )
           })}
 
-          {/* Live rubber-band preview wire with manual bend waypoints */}
+          {/* Live rubber-band preview wire with magnetic pin snap & manual bend waypoints */}
           {pendingCoords && cursorPos && (
             <>
               <path
                 d={buildWirePath(
                   pendingCoords.x,
                   pendingCoords.y,
-                  cursorPos.x,
-                  cursorPos.y,
+                  snappedPin ? snappedPin.x : cursorPos.x,
+                  snappedPin ? snappedPin.y : cursorPos.y,
                   0,
                   wireRoutingStyle,
                   pendingWaypoints,
                 )}
                 fill="none"
                 stroke={wireColorOverrides[selectedWireType]}
-                strokeWidth={4.5}
-                strokeDasharray="8 6"
+                strokeWidth={snappedPin ? 5.5 : 4.5}
+                strokeDasharray={snappedPin ? undefined : '8 6'}
                 strokeLinecap="round"
                 pointerEvents="none"
               />
+              {snappedPin && (
+                <g
+                  transform={`translate(${snappedPin.x}, ${snappedPin.y})`}
+                  pointerEvents="none"
+                >
+                  <circle
+                    r={13}
+                    fill="rgba(16, 185, 129, 0.2)"
+                    stroke="#10B981"
+                    strokeWidth={2.2}
+                    className="magnetic-snap-ring"
+                  />
+                  <rect
+                    x={-48}
+                    y={-34}
+                    width={96}
+                    height={20}
+                    rx={6}
+                    fill="#065F46"
+                    stroke="#34D399"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={0}
+                    y={-20.5}
+                    textAnchor="middle"
+                    fill="#ECFDF5"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={9.5}
+                    fontWeight={700}
+                  >
+                    → {snappedPin.tag}·{snappedPin.pinLabel}
+                  </text>
+                </g>
+              )}
               {pendingWaypoints.map((pt, i) => (
                 <circle
                   key={`${pt.x}-${pt.y}-${i}`}
@@ -1545,10 +1646,203 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </svg>
       </div>
 
-      {/* Bottom Floating Canvas Overlays: Pin Hover Tooltip & Zoom/Fit Pill */}
-      {hoveredPinText && (
+      {/* Top-Center Floating Contextual Bar (Drawing Wire / Safe Wire Inspector / Component Quick Actions) */}
+      {pendingPin && (
+        <div
+          id="drawing-wire-pill"
+          className="board-floating-bar board-floating-wire"
+          role="status"
+        >
+          <span
+            className="wire-dot-indicator"
+            style={{ backgroundColor: wireColorOverrides[selectedWireType] }}
+          />
+          <span className="floating-bar-title">
+            {locale === 'en'
+              ? `Wiring from ${pendingSourceLabel ?? 'Pin'}`
+              : `Menarik dari ${pendingSourceLabel ?? 'Pin'}`}
+          </span>
+          <span className="floating-bar-hint">
+            {snappedPin
+              ? locale === 'en'
+                ? `Snapped → ${snappedPin.tag}·${snappedPin.pinLabel} (Click to connect)`
+                : `Menempel → ${snappedPin.tag}·${snappedPin.pinLabel} (Klik untuk sambung)`
+              : locale === 'en'
+                ? 'Click target pin · Click board to bend · Right-click/Esc to cancel'
+                : 'Klik pin tujuan · Klik papan untuk tekuk · Klik kanan/Esc batal'}
+          </span>
+          <button
+            id="btn-cancel-wire"
+            type="button"
+            className="ctx-btn ctx-btn-danger"
+            onClick={cancelPendingPin}
+          >
+            <X size={12} />
+            <span>{locale === 'en' ? 'Cancel' : 'Batal'}</span>
+          </button>
+        </div>
+      )}
+
+      {!pendingPin && selectedWire && (
+        <div
+          id="wire-action-popover"
+          className="board-floating-bar"
+          role="region"
+          aria-label={locale === 'en' ? 'Selected Wire Inspector' : 'Inspektor Kabel Terpilih'}
+        >
+          <span
+            className="wire-dot-indicator"
+            style={{
+              backgroundColor:
+                selectedWire.customColor ??
+                wireColorOverrides[selectedWire.wireType] ??
+                WIRE_COLORS[selectedWire.wireType],
+            }}
+          />
+          <span className="floating-bar-title">{formatWireLabel(selectedWire)}</span>
+          <span
+            className={
+              sim.activeWireIds.includes(selectedWire.id)
+                ? 'floating-volt-badge floating-volt-live'
+                : 'floating-volt-badge'
+            }
+          >
+            {sim.activeWireIds.includes(selectedWire.id)
+              ? `⚡ ${standardSpec.voltage}V`
+              : '0V'}
+          </span>
+          <div
+            className="wire-swatch-group"
+            aria-label={locale === 'en' ? 'Quick wire recolor' : 'Ganti warna kabel cepat'}
+          >
+            {[
+              { hex: '#92400E', name: 'Brown (L1)' },
+              { hex: '#1E293B', name: 'Black (L2)' },
+              { hex: '#DC2626', name: 'Red (Phase)' },
+              { hex: '#0284C7', name: 'Blue (Neutral)' },
+              { hex: '#7C3AED', name: 'Purple (Switched)' },
+              { hex: '#84CC16', name: 'Green-Yellow (PE)' },
+            ].map((sw) => (
+              <button
+                key={sw.hex}
+                type="button"
+                className="wire-swatch-dot"
+                style={{ backgroundColor: sw.hex }}
+                title={sw.name}
+                aria-label={sw.name}
+                onClick={() => recolorWire(selectedWire.id, sw.hex)}
+              />
+            ))}
+          </div>
+          <button
+            id="btn-delete-selected-wire"
+            type="button"
+            className="ctx-btn ctx-btn-danger"
+            onClick={() => {
+              removeWire(selectedWire.id)
+              setSelectedWireId(null)
+            }}
+          >
+            <Trash2 size={12} />
+            <span>{locale === 'en' ? 'Delete Wire' : 'Hapus Kabel'}</span>
+          </button>
+          <button
+            type="button"
+            className="ctx-icon-close"
+            onClick={() => setSelectedWireId(null)}
+            aria-label="Close wire inspector"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {!pendingPin && !selectedWire && selectedComp && canSwapSelected && (
+        <div
+          id="component-action-bar"
+          className="board-floating-bar"
+          role="region"
+          aria-label={locale === 'en' ? 'Selected Component Actions' : 'Aksi Komponen Terpilih'}
+        >
+          <span className="floating-comp-tag">{selectedComp.tag}</span>
+          <span className="floating-bar-title">
+            {locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+          </span>
+          <button
+            id="btn-swap-component"
+            type="button"
+            className="ctx-btn ctx-btn-primary"
+            onClick={() => setPickerMode('swap')}
+          >
+            <ArrowLeftRight size={12} />
+            <span>{locale === 'en' ? 'Swap' : 'Ganti'}</span>
+          </button>
+          {selectedWattOptions.length > 0 && (
+            <select
+              id="select-lamp-watts"
+              className="board-watt-select"
+              aria-label={locale === 'en' ? 'Lamp Wattage' : 'Daya Watt Lampu'}
+              value={selectedComp.watts ?? getDefaultWattsForKind(selectedComp.kind)}
+              onChange={(e) =>
+                setComponentWatts(selectedComp.id, Number(e.target.value))
+              }
+            >
+              {selectedWattOptions.map((w) => (
+                <option key={w} value={w}>
+                  ⚡ {w}W
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            id="btn-duplicate-component"
+            type="button"
+            className="ctx-btn"
+            onClick={() => {
+              const catalogMatch = LIGHTING_HARDWARE_CATALOG.find(
+                (i) => i.kind === selectedComp.kind,
+              )
+              if (!catalogMatch) return
+              addCatalogComponent(
+                catalogMatch.id,
+                selectedComp.watts,
+                {
+                  x: Math.min(730, selectedComp.x + 42),
+                  y: Math.min(370, selectedComp.y + 24),
+                },
+              )
+            }}
+            title={locale === 'en' ? 'Duplicate component' : 'Duplikat komponen'}
+          >
+            <Copy size={12} />
+            <span>{locale === 'en' ? 'Duplicate' : 'Duplikat'}</span>
+          </button>
+          {customCompIds.has(selectedComp.id) && (
+            <button
+              id="btn-delete-component"
+              type="button"
+              className="ctx-btn ctx-btn-danger"
+              onClick={() => removeCustomComponent(selectedComp.id)}
+            >
+              <Trash2 size={12} />
+              <span>{locale === 'en' ? 'Delete' : 'Hapus'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="ctx-icon-close"
+            onClick={() => selectComponent(null)}
+            aria-label="Deselect component"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Floating Canvas Overlays: Pin/Wire Hover Tooltip & Zoom/Fit Pill */}
+      {(hoveredPinText || hoveredWireText) && (
         <div className="pin-hover-tooltip" role="tooltip">
-          {hoveredPinText}
+          {hoveredPinText ?? hoveredWireText}
         </div>
       )}
 
