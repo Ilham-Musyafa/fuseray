@@ -243,7 +243,7 @@ export function Component25D({
               fontSize={8.5}
               fontWeight={600}
             >
-              C10 · 230V~
+              C10 · {standardSpec.voltage}V~
             </text>
           </>
         )}
@@ -548,7 +548,7 @@ export function Component25D({
               fontSize={10.5}
               fontWeight={700}
             >
-              {tag} · 230V
+              {tag} · {standardSpec.voltage}V
             </text>
           </>
         )}

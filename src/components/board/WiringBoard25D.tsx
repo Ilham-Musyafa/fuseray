@@ -799,8 +799,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   strokeLinecap="round"
                 />
 
-                {/* PE Green-Yellow authentic stripe (when using default green PE) */}
+                {/* PE Green-Yellow authentic stripe (IEC/BS standards only) */}
                 {wire.wireType === 'PE' &&
+                  standardSpec.usePeStripe &&
                   (!wire.customColor || wire.customColor === '#84CC16') && (
                     <path
                       d={d}
