@@ -11,7 +11,10 @@ export type ExerciseId =
   | 'lighting-intermediate'
   | 'lighting-dual-group'
   | 'lighting-sandbox'
+  | 'lighting-elcb'
+  | 'lighting-ldr'
   | 'motor-dol'
+  | 'motor-fwd-rev'
 
 export type WireType = 'L1' | 'N' | 'PE' | 'L2' | 'L3'
 
@@ -22,6 +25,8 @@ export type PresetKind = 'correct' | 'short' | 'neutral-switch'
 export type ComponentKind =
   | 'supply'
   | 'mcb'
+  | 'elcb'
+  | 'ldr'
   | 'switch-single'
   | 'switch-series'
   | 'switch-hotel'
@@ -120,6 +125,7 @@ export type ViolationCode =
   | 'WIRE_COLOR_MISMATCH'
   | 'MISSING_SELF_HOLDING'
   | 'TOR_TRIPPED'
+  | 'ELCB_TRIPPED'
 
 export interface CircuitViolation {
   code: ViolationCode
@@ -135,8 +141,10 @@ export interface SimulationResult {
   shortCircuit: boolean
   mcbTripped: boolean
   torTripped: boolean
+  elcbTripped: boolean
   contactorLatched: boolean
   motorRunning: boolean
+  motorDirection: 'off' | 'cw' | 'ccw'
   energizedLampIds: string[]
   energizedSocketIds: string[]
   groundedSocketIds: string[]

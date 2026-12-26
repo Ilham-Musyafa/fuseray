@@ -278,6 +278,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     soundEnabled,
     mcbClosed,
     torTripped,
+    elcbTripped,
+    ldrNightMode,
     wires,
     positionOverrides,
     customComponents,
@@ -297,6 +299,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     resetLayout,
     toggleMcb,
     toggleTorTrip,
+    toggleElcbTrip,
+    toggleLdrNightMode,
     toggleSwitch,
     selectComponent,
   } = useLabStore()
@@ -793,8 +797,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             mcbClosed={mcbClosed}
             mcbTripped={sim.mcbTripped}
             torTripped={torTripped}
+            elcbTripped={elcbTripped}
+            ldrNightMode={ldrNightMode}
             contactorLatched={sim.contactorLatched}
             motorRunning={sim.motorRunning}
+            motorDirection={sim.motorDirection}
             switchStates={switchStates}
             pendingPin={pendingPin}
             isSelected={selectedComponentId === comp.id}
@@ -807,6 +814,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onPinClick={onBoardPinClick}
             onToggleMcb={toggleMcb}
             onToggleTorTrip={toggleTorTrip}
+            onToggleElcbTrip={toggleElcbTrip}
+            onToggleLdrNightMode={toggleLdrNightMode}
             onToggleSwitch={toggleSwitch}
             onSelectComponent={selectComponent}
             onStartDrag={handleStartDrag}

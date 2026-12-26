@@ -187,6 +187,71 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(res.violations).toHaveLength(0)
     expect(res.isSafePass).toBe(true)
   })
+
+  it('protects bathroom lamp and socket with 30mA ELCB and cuts power when tripped', () => {
+    const elcbLayout = LIGHTING_LAYOUTS['lighting-elcb']
+    const wires = toWires(elcbLayout.presets.correct)
+
+    const safe = solveCircuit(elcbLayout.components, wires, true, { sw1: true }, false, false)
+    expect(safe.shortCircuit).toBe(false)
+    expect(safe.elcbTripped).toBe(false)
+    expect(safe.energizedLampIds).toEqual(['lamp1'])
+    expect(safe.energizedSocketIds).toEqual(['sock1'])
+    expect(safe.isSafePass).toBe(true)
+
+    const tripped = solveCircuit(elcbLayout.components, wires, true, { sw1: true }, false, true)
+    expect(tripped.elcbTripped).toBe(true)
+    expect(tripped.energizedLampIds).toEqual([])
+    expect(tripped.energizedSocketIds).toEqual([])
+    expect(tripped.violations.some((v) => v.code === 'ELCB_TRIPPED')).toBe(true)
+    expect(tripped.isSafePass).toBe(false)
+  })
+
+  it('energizes garden lamp at Night and turns OFF during Day via LDR photocell', () => {
+    const ldrLayout = LIGHTING_LAYOUTS['lighting-ldr']
+    const wires = toWires(ldrLayout.presets.correct)
+
+    const night = solveCircuit(ldrLayout.components, wires, true, {}, false, false, true)
+    expect(night.shortCircuit).toBe(false)
+    expect(night.energizedLampIds).toEqual(['lamp1'])
+    expect(night.isSafePass).toBe(true)
+
+    const day = solveCircuit(ldrLayout.components, wires, true, {}, false, false, false)
+    expect(day.shortCircuit).toBe(false)
+    expect(day.energizedLampIds).toEqual([])
+  })
+
+  it('spins 3-phase motor CW on Forward (KM1) and CCW on Reverse (KM2)', () => {
+    const fwdRevLayout = LIGHTING_LAYOUTS['motor-fwd-rev']
+    const wires = toWires(fwdRevLayout.presets.correct)
+
+    const cw = solveCircuit(
+      fwdRevLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true, 'pb-rev': false },
+      false,
+    )
+    expect(cw.shortCircuit).toBe(false)
+    expect(cw.contactorLatched).toBe(true)
+    expect(cw.motorRunning).toBe(true)
+    expect(cw.motorDirection).toBe('cw')
+    expect(cw.isSafePass).toBe(true)
+
+    const ccw = solveCircuit(
+      fwdRevLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': false, 'pb-rev': true },
+      false,
+    )
+    expect(ccw.shortCircuit).toBe(false)
+    expect(ccw.contactorLatched).toBe(true)
+    expect(ccw.motorRunning).toBe(true)
+    expect(ccw.motorDirection).toBe('ccw')
+    expect(ccw.isSafePass).toBe(true)
+  })
 })
+
 
 

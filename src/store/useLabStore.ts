@@ -47,6 +47,8 @@ interface LabState {
   pendingWaypoints: WirePoint[]
   switchStates: Record<string, boolean>
   torTripped: boolean
+  elcbTripped: boolean
+  ldrNightMode: boolean
   selectedComponentId: string | null
   highlightedPins: string[]
   setLocale: (locale: Locale) => void
@@ -71,6 +73,8 @@ interface LabState {
   toggleMcb: () => void
   toggleSwitch: (switchKey: string) => void
   toggleTorTrip: () => void
+  toggleElcbTrip: () => void
+  toggleLdrNightMode: () => void
   handlePinClick: (componentId: string, pinId: string) => void
   addPendingWaypoint: (pt: WirePoint) => void
   cancelPendingPin: () => void
@@ -131,9 +135,12 @@ export const useLabStore = create<LabState>((set, get) => ({
     'sw-h2': false,
     'sw-cross': false,
     'pb-start': false,
+    'pb-rev': false,
     'pb-stop': false,
   },
   torTripped: false,
+  elcbTripped: false,
+  ldrNightMode: true,
   selectedComponentId: null,
   highlightedPins: [],
 
@@ -154,6 +161,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeModule,
       mcbClosed: false,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       wires: [],
       positionOverrides: {},
       customComponents: [],
@@ -283,6 +292,17 @@ export const useLabStore = create<LabState>((set, get) => ({
           switchStates: {
             ...state.switchStates,
             'pb-start': true,
+            'pb-rev': false,
+            'pb-stop': false,
+          },
+        }
+      }
+      if (switchKey === 'pb-rev') {
+        return {
+          switchStates: {
+            ...state.switchStates,
+            'pb-rev': true,
+            'pb-start': false,
             'pb-stop': false,
           },
         }
@@ -292,6 +312,7 @@ export const useLabStore = create<LabState>((set, get) => ({
           switchStates: {
             ...state.switchStates,
             'pb-start': false,
+            'pb-rev': false,
             'pb-stop': true,
           },
         }
@@ -310,9 +331,21 @@ export const useLabStore = create<LabState>((set, get) => ({
       return {
         torTripped: !state.torTripped,
         switchStates: !state.torTripped
-          ? { ...state.switchStates, 'pb-start': false }
+          ? { ...state.switchStates, 'pb-start': false, 'pb-rev': false }
           : state.switchStates,
       }
+    }),
+
+  toggleElcbTrip: () =>
+    set((state) => {
+      playMcbSnap(state.soundEnabled, state.elcbTripped)
+      return { elcbTripped: !state.elcbTripped }
+    }),
+
+  toggleLdrNightMode: () =>
+    set((state) => {
+      playSwitchClick(state.soundEnabled)
+      return { ldrNightMode: !state.ldrNightMode }
     }),
 
   handlePinClick: (componentId, pinId) => {
@@ -409,6 +442,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: false,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       highlightedPins: [],
     }),
 
@@ -426,6 +461,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: true,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       highlightedPins: [],
       switchStates: {
         ...state.switchStates,
@@ -433,6 +470,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         'sw-ser:1': true,
         'sw-ser:2': true,
         'pb-start': true,
+        'pb-rev': false,
         'pb-stop': false,
       },
     }))

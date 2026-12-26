@@ -108,6 +108,32 @@ export const EXERCISES: ExerciseMeta[] = [
     ready: true,
   },
   {
+    id: 'lighting-elcb',
+    moduleId: 'lighting',
+    level: 7,
+    titleEn: 'ELCB / RCCB 30mA Shock Protection Panel',
+    titleId: 'Panel Proteksi ELCB / RCCB 30mA Anti-Setrum',
+    summaryEn:
+      'Route Phase and Neutral through a 30mA Earth Leakage Circuit Breaker before MCB and grounded socket.',
+    summaryId:
+      'Lewatkan Fase dan Netral melalui ELCB 30mA sebelum MCB dan stop kontak untuk proteksi kesetrum.',
+    standardRef: 'IEC 61008 / PUIL §411',
+    ready: true,
+  },
+  {
+    id: 'lighting-ldr',
+    moduleId: 'lighting',
+    level: 8,
+    titleEn: 'Auto Garden Lamp (LDR Photoswitch)',
+    titleId: 'Lampu Taman Otomatis (Sensor Cahaya LDR)',
+    summaryEn:
+      'Wire a dusk-to-dawn LDR photoswitch sensor so the garden lamp switches ON automatically at night.',
+    summaryId:
+      'Rangkai sensor cahaya LDR (photoswitch) agar lampu taman menyala otomatis saat malam hari.',
+    standardRef: 'IEC 60669-2-1',
+    ready: true,
+  },
+  {
     id: 'motor-dol',
     moduleId: 'motor3p',
     level: 1,
@@ -117,6 +143,19 @@ export const EXERCISES: ExerciseMeta[] = [
       'MCB 1P/3P, Stop NC, Start NO, Contactor coil A1-A2, self-holding 13-14, and TOR 95-96.',
     summaryId:
       'MCB 1P/3P, PB Stop NC, Start NO, koil kontaktor A1-A2, pengunci 13-14, dan TOR 95-96.',
+    standardRef: 'IEC 60947-4-1',
+    ready: true,
+  },
+  {
+    id: 'motor-fwd-rev',
+    moduleId: 'motor3p',
+    level: 2,
+    titleEn: '3-Phase Motor Forward–Reverse (CW / CCW)',
+    titleId: 'Kontrol Motor 3-Phase Forward–Reverse (Balik Arah)',
+    summaryEn:
+      'Dual magnetic contactors (KM1 FWD & KM2 REV) with Stop NC to spin the 3-phase motor clockwise or counter-clockwise.',
+    summaryId:
+      'Dua kontaktor magnet (KM1 Maju & KM2 Mundur) dengan PB Stop NC untuk membalik arah putaran motor 3-phase.',
     standardRef: 'IEC 60947-4-1',
     ready: true,
   },

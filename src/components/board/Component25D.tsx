@@ -9,8 +9,11 @@ interface Component25DProps {
   mcbClosed: boolean
   mcbTripped?: boolean
   torTripped?: boolean
+  elcbTripped?: boolean
+  ldrNightMode?: boolean
   contactorLatched?: boolean
   motorRunning?: boolean
+  motorDirection?: 'off' | 'cw' | 'ccw'
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
@@ -23,6 +26,8 @@ interface Component25DProps {
   onPinClick: (componentId: string, pinId: string) => void
   onToggleMcb: () => void
   onToggleTorTrip?: () => void
+  onToggleElcbTrip?: () => void
+  onToggleLdrNightMode?: () => void
   onToggleSwitch: (switchKey: string) => void
   onSelectComponent: (componentId: string) => void
   onStartDrag?: (componentId: string, e: React.PointerEvent<SVGGElement>) => void
@@ -46,8 +51,11 @@ export function Component25D({
   mcbClosed,
   mcbTripped = false,
   torTripped = false,
+  elcbTripped = false,
+  ldrNightMode = true,
   contactorLatched = false,
   motorRunning = false,
+  motorDirection = 'off',
   switchStates,
   pendingPin,
   isSelected,
@@ -60,6 +68,8 @@ export function Component25D({
   onPinClick,
   onToggleMcb,
   onToggleTorTrip,
+  onToggleElcbTrip,
+  onToggleLdrNightMode,
   onToggleSwitch,
   onSelectComponent,
   onStartDrag,
@@ -301,14 +311,17 @@ export function Component25D({
                 fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
                 opacity={0.75}
               />
-              {/* Neon locator bar */}
-              <rect
-                x={46}
-                y={75}
-                width={28}
-                height={5}
-                rx={2.5}
-                fill={switchStates[id] ? '#F59E0B' : '#64748B'}
+              {/* Live internal contact schematic (opens / closes with rocker) */}
+              <circle cx={42} cy={78} r={3} fill="#D97706" />
+              <circle cx={78} cy={78} r={3} fill="#D97706" />
+              <line
+                x1={45}
+                y1={78}
+                x2={75}
+                y2={switchStates[id] ? 78 : 66}
+                stroke={switchStates[id] ? '#16A34A' : '#64748B'}
+                strokeWidth={2.4}
+                strokeLinecap="round"
               />
               <text
                 x={60}
@@ -428,16 +441,29 @@ export function Component25D({
                 fill={switchStates[id] ? '#E2E8F0' : '#94A3B8'}
                 opacity={0.75}
               />
+              {/* Live SPDT internal wiper schematic (pivots COM -> T1 or COM -> T2) */}
+              <circle cx={46} cy={76} r={3} fill="#D97706" />
+              <circle cx={100} cy={66} r={2.8} fill={switchStates[id] ? '#94A3B8' : '#16A34A'} />
+              <circle cx={100} cy={86} r={2.8} fill={switchStates[id] ? '#16A34A' : '#94A3B8'} />
+              <line
+                x1={49}
+                y1={76}
+                x2={97}
+                y2={switchStates[id] ? 86 : 66}
+                stroke="#D97706"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+              />
               <text
                 x={73}
-                y={83}
+                y={104}
                 textAnchor="middle"
                 fill={switchStates[id] ? '#D97706' : '#475569'}
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={13}
+                fontSize={10}
                 fontWeight={700}
               >
-                {switchStates[id] ? '⇄ T2' : '⇄ T1'}
+                {switchStates[id] ? 'COM→T2' : 'COM→T1'}
               </text>
               <text
                 x={73}
@@ -481,13 +507,36 @@ export function Component25D({
                 stroke={switchStates[id] ? '#D97706' : '#64748B'}
                 strokeWidth={1.4}
               />
+              {/* Live 4-pin internal schematic: parallel straight vs crossed */}
+              <line
+                x1={52}
+                y1={64}
+                x2={132}
+                y2={switchStates[id] ? 88 : 64}
+                stroke="#D97706"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+              <line
+                x1={52}
+                y1={88}
+                x2={132}
+                y2={switchStates[id] ? 64 : 88}
+                stroke="#EA580C"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+              />
+              <circle cx={52} cy={64} r={3} fill="#0F172A" />
+              <circle cx={52} cy={88} r={3} fill="#0F172A" />
+              <circle cx={132} cy={64} r={3} fill="#0F172A" />
+              <circle cx={132} cy={88} r={3} fill="#0F172A" />
               <text
                 x={width / 2}
-                y={83}
+                y={104}
                 textAnchor="middle"
                 fill={switchStates[id] ? '#B45309' : '#334155'}
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={12.5}
+                fontSize={9.5}
                 fontWeight={700}
               >
                 {switchStates[id] ? '✕ CROSS' : '═ STRAIGHT'}
@@ -557,11 +606,11 @@ export function Component25D({
             />
             <text
               x={width / 2}
-              y={108}
+              y={99}
               textAnchor="middle"
               fill="#CBD5E1"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={10.5}
+              fontSize={9}
               fontWeight={700}
             >
               {tag} · {standardSpec.voltage}V
@@ -734,71 +783,82 @@ export function Component25D({
           </>
         )}
 
-        {kind === 'contactor' && (
-          <>
-            <rect
-              width={width}
-              height={height}
-              rx={10}
-              fill="url(#breakerBody)"
-              stroke={contactorLatched ? '#16A34A' : isSelected ? '#FACC15' : '#64748B'}
-              strokeWidth={contactorLatched || isSelected ? 2.2 : 1.3}
-            />
-            <rect x={12} y={10} width={width - 24} height={24} rx={5} fill="#0F172A" />
-            <text
-              x={width / 2}
-              y={26}
-              textAnchor="middle"
-              fill="#F8FAFC"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={11}
-              fontWeight={700}
-            >
-              {tag} · 230V COIL
-            </text>
-            {/* Mechanical Armature Pull-In Window */}
-            <rect
-              x={22}
-              y={44}
-              width={width - 44}
-              height={40}
-              rx={6}
-              fill={contactorLatched ? '#DCFCE7' : '#CBD5E1'}
-              stroke={contactorLatched ? '#16A34A' : '#64748B'}
-              strokeWidth={1.4}
-            />
-            <rect
-              x={32}
-              y={contactorLatched ? 52 : 56}
-              width={width - 64}
-              height={22}
-              rx={4}
-              fill={contactorLatched ? '#16A34A' : '#475569'}
-            />
-            <text
-              x={width / 2}
-              y={contactorLatched ? 67 : 71}
-              textAnchor="middle"
-              fill="#FFFFFF"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={9}
-              fontWeight={700}
-            >
-              {contactorLatched ? '● LATCHED' : '○ OPEN'}
-            </text>
-            <text
-              x={width / 2}
-              y={104}
-              textAnchor="middle"
-              fill="#475569"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
-              fontWeight={700}
-            >
-              13–14 NO · A1–A2
-            </text>
-          </>
-        )}
+        {kind === 'contactor' && (() => {
+          const isThisLatched =
+            contactorLatched &&
+            (id === 'km2'
+              ? motorDirection === 'ccw'
+              : id === 'km1'
+                ? motorDirection !== 'ccw'
+                : true)
+          const latchColor = id === 'km2' ? '#7C3AED' : '#16A34A'
+          const latchBg = id === 'km2' ? '#F3E8FF' : '#DCFCE7'
+          return (
+            <>
+              <rect
+                width={width}
+                height={height}
+                rx={10}
+                fill="url(#breakerBody)"
+                stroke={isThisLatched ? latchColor : isSelected ? '#FACC15' : '#64748B'}
+                strokeWidth={isThisLatched || isSelected ? 2.2 : 1.3}
+              />
+              <rect x={10} y={10} width={width - 20} height={24} rx={5} fill="#0F172A" />
+              <text
+                x={width / 2}
+                y={25.5}
+                textAnchor="middle"
+                fill="#F8FAFC"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {tag} · {standardSpec.voltage}V
+              </text>
+              {/* Mechanical Armature Pull-In Window */}
+              <rect
+                x={22}
+                y={44}
+                width={width - 44}
+                height={40}
+                rx={6}
+                fill={isThisLatched ? latchBg : '#CBD5E1'}
+                stroke={isThisLatched ? latchColor : '#64748B'}
+                strokeWidth={1.4}
+              />
+              <rect
+                x={32}
+                y={isThisLatched ? 52 : 56}
+                width={width - 64}
+                height={22}
+                rx={4}
+                fill={isThisLatched ? latchColor : '#475569'}
+              />
+              <text
+                x={width / 2}
+                y={isThisLatched ? 67 : 71}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9}
+                fontWeight={700}
+              >
+                {isThisLatched ? '● LATCHED' : '○ OPEN'}
+              </text>
+              <text
+                x={width / 2}
+                y={104}
+                textAnchor="middle"
+                fill="#475569"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={8.5}
+                fontWeight={700}
+              >
+                13–14 NO · A1–A2
+              </text>
+            </>
+          )
+        })()}
 
         {kind === 'pb-stop' && (
           <>
@@ -853,58 +913,69 @@ export function Component25D({
           </>
         )}
 
-        {kind === 'pb-start' && (
-          <>
-            <rect
-              width={width}
-              height={height}
-              rx={12}
-              fill="url(#switchFrame)"
-              stroke={isSelected ? '#FACC15' : '#64748B'}
-              strokeWidth={isSelected ? 2.4 : 1.3}
-            />
-            <g
-              id="btn-pb-start"
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggleSwitch(id)
-              }}
-              style={{ cursor: 'pointer' }}
-            >
-              <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
-              <circle
-                cx={width / 2}
-                cy={78}
-                r={22}
-                fill={switchStates[id] ? '#15803D' : '#16A34A'}
-                stroke="#86EFAC"
-                strokeWidth={1.6}
+        {kind === 'pb-start' && (() => {
+          const isRev = id === 'pb-rev'
+          return (
+            <>
+              <rect
+                width={width}
+                height={height}
+                rx={12}
+                fill="url(#switchFrame)"
+                stroke={isSelected ? '#FACC15' : '#64748B'}
+                strokeWidth={isSelected ? 2.4 : 1.3}
               />
-              <text
-                x={width / 2}
-                y={82}
-                textAnchor="middle"
-                fill="#FFFFFF"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={10}
-                fontWeight={700}
+              <g
+                id={`btn-${id}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleSwitch(id)
+                }}
+                style={{ cursor: 'pointer' }}
               >
-                START
-              </text>
-              <text
-                x={width / 2}
-                y={124}
-                textAnchor="middle"
-                fill="#334155"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={9}
-                fontWeight={700}
-              >
-                {switchStates[id] ? 'NO · CLOSED' : 'S1 · NO'}
-              </text>
-            </g>
-          </>
-        )}
+                <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                <circle
+                  cx={width / 2}
+                  cy={78}
+                  r={22}
+                  fill={
+                    isRev
+                      ? switchStates[id]
+                        ? '#6D28D9'
+                        : '#7C3AED'
+                      : switchStates[id]
+                        ? '#15803D'
+                        : '#16A34A'
+                  }
+                  stroke={isRev ? '#DDD6FE' : '#86EFAC'}
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={width / 2}
+                  y={82}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={10}
+                  fontWeight={700}
+                >
+                  {isRev ? 'REV' : 'START'}
+                </text>
+                <text
+                  x={width / 2}
+                  y={124}
+                  textAnchor="middle"
+                  fill="#334155"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={9}
+                  fontWeight={700}
+                >
+                  {switchStates[id] ? 'NO · CLOSED' : `${tag}`}
+                </text>
+              </g>
+            </>
+          )
+        })()}
 
         {kind === 'motor3p' && (
           <>
@@ -932,9 +1003,17 @@ export function Component25D({
               strokeWidth={2.2}
             />
             <g transform={`translate(${width / 2}, 84)`}>
-              <g className={motorRunning ? 'motor-rotor-spin' : undefined}>
-                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
-                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? '#38BDF8' : '#64748B'} />
+              <g
+                className={
+                  motorRunning
+                    ? motorDirection === 'ccw'
+                      ? 'motor-rotor-spin-ccw'
+                      : 'motor-rotor-spin'
+                    : undefined
+                }
+              >
+                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
+                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
                 <circle r={8} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
               </g>
             </g>
@@ -989,8 +1068,146 @@ export function Component25D({
               fontSize={9.5}
               fontWeight={700}
             >
-              {motorRunning ? 'M1 · 1500 RPM' : torTripped ? 'M1 · TOR TRIP!' : 'M1 · 1.5kW 3Φ'}
+              {motorRunning
+                ? motorDirection === 'ccw'
+                  ? 'M1 · CCW ↺ 1500'
+                  : 'M1 · CW ↻ 1500'
+                : torTripped
+                  ? 'M1 · TOR TRIP!'
+                  : 'M1 · 1.5kW 3Φ'}
             </text>
+          </>
+        )}
+
+        {kind === 'elcb' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={10}
+              fill="url(#breakerBody)"
+              stroke={elcbTripped ? '#DC2626' : isSelected ? '#FACC15' : '#2563EB'}
+              strokeWidth={elcbTripped || isSelected ? 2.2 : 1.5}
+            />
+            <text
+              x={width / 2}
+              y={53}
+              textAnchor="middle"
+              fill="#0F172A"
+              fontFamily="Google Sans, system-ui, sans-serif"
+              fontSize={10.5}
+              fontWeight={700}
+            >
+              {tag}
+            </text>
+            <rect
+              x={14}
+              y={60}
+              width={width - 28}
+              height={16}
+              rx={4}
+              fill={elcbTripped ? '#DC2626' : '#16A34A'}
+              className={elcbTripped ? 'trip-flash' : undefined}
+            />
+            <text
+              x={width / 2}
+              y={71.5}
+              textAnchor="middle"
+              fill="#FFFFFF"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8.5}
+              fontWeight={700}
+            >
+              {elcbTripped ? '⚡ 30mA TRIP!' : 'I · ARMED 30mA'}
+            </text>
+            <g
+              id="btn-elcb-test"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleElcbTrip?.()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={16}
+                y={82}
+                width={width - 32}
+                height={28}
+                rx={6}
+                fill={elcbTripped ? '#16A34A' : '#2563EB'}
+                stroke="#FFFFFF"
+                strokeWidth={1}
+              />
+              <text
+                x={width / 2}
+                y={100}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9}
+                fontWeight={700}
+              >
+                {elcbTripped ? '↺ RESET ELCB' : 'T · TEST 30mA'}
+              </text>
+            </g>
+          </>
+        )}
+
+        {kind === 'ldr' && (
+          <>
+            <rect
+              width={width}
+              height={height}
+              rx={12}
+              fill="url(#supplyBody)"
+              stroke={ldrNightMode ? '#38BDF8' : '#F59E0B'}
+              strokeWidth={1.8}
+            />
+            {/* Photocell dome */}
+            <circle
+              cx={width / 2}
+              cy={66}
+              r={20}
+              fill={ldrNightMode ? '#1E293B' : '#FEF08A'}
+              stroke={ldrNightMode ? '#38BDF8' : '#F59E0B'}
+              strokeWidth={2}
+            />
+            <text
+              x={width / 2}
+              y={71}
+              textAnchor="middle"
+              fontSize={16}
+            >
+              {ldrNightMode ? '🌙' : '☀️'}
+            </text>
+            <g
+              id="btn-ldr-toggle"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleLdrNightMode?.()
+              }}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={18}
+                y={94}
+                width={width - 36}
+                height={28}
+                rx={7}
+                fill={ldrNightMode ? '#0284C7' : '#D97706'}
+              />
+              <text
+                x={width / 2}
+                y={112}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {ldrNightMode ? 'NIGHT · RELAY ON' : 'DAY · RELAY OFF'}
+              </text>
+            </g>
           </>
         )}
       </g>
