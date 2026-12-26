@@ -606,11 +606,11 @@ export function Component25D({
             />
             <text
               x={width / 2}
-              y={108}
+              y={99}
               textAnchor="middle"
               fill="#CBD5E1"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={10.5}
+              fontSize={9}
               fontWeight={700}
             >
               {tag} · {standardSpec.voltage}V
@@ -783,71 +783,82 @@ export function Component25D({
           </>
         )}
 
-        {kind === 'contactor' && (
-          <>
-            <rect
-              width={width}
-              height={height}
-              rx={10}
-              fill="url(#breakerBody)"
-              stroke={contactorLatched ? '#16A34A' : isSelected ? '#FACC15' : '#64748B'}
-              strokeWidth={contactorLatched || isSelected ? 2.2 : 1.3}
-            />
-            <rect x={12} y={10} width={width - 24} height={24} rx={5} fill="#0F172A" />
-            <text
-              x={width / 2}
-              y={26}
-              textAnchor="middle"
-              fill="#F8FAFC"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={11}
-              fontWeight={700}
-            >
-              {tag} · 230V COIL
-            </text>
-            {/* Mechanical Armature Pull-In Window */}
-            <rect
-              x={22}
-              y={44}
-              width={width - 44}
-              height={40}
-              rx={6}
-              fill={contactorLatched ? '#DCFCE7' : '#CBD5E1'}
-              stroke={contactorLatched ? '#16A34A' : '#64748B'}
-              strokeWidth={1.4}
-            />
-            <rect
-              x={32}
-              y={contactorLatched ? 52 : 56}
-              width={width - 64}
-              height={22}
-              rx={4}
-              fill={contactorLatched ? '#16A34A' : '#475569'}
-            />
-            <text
-              x={width / 2}
-              y={contactorLatched ? 67 : 71}
-              textAnchor="middle"
-              fill="#FFFFFF"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={9}
-              fontWeight={700}
-            >
-              {contactorLatched ? '● LATCHED' : '○ OPEN'}
-            </text>
-            <text
-              x={width / 2}
-              y={104}
-              textAnchor="middle"
-              fill="#475569"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
-              fontWeight={700}
-            >
-              13–14 NO · A1–A2
-            </text>
-          </>
-        )}
+        {kind === 'contactor' && (() => {
+          const isThisLatched =
+            contactorLatched &&
+            (id === 'km2'
+              ? motorDirection === 'ccw'
+              : id === 'km1'
+                ? motorDirection !== 'ccw'
+                : true)
+          const latchColor = id === 'km2' ? '#7C3AED' : '#16A34A'
+          const latchBg = id === 'km2' ? '#F3E8FF' : '#DCFCE7'
+          return (
+            <>
+              <rect
+                width={width}
+                height={height}
+                rx={10}
+                fill="url(#breakerBody)"
+                stroke={isThisLatched ? latchColor : isSelected ? '#FACC15' : '#64748B'}
+                strokeWidth={isThisLatched || isSelected ? 2.2 : 1.3}
+              />
+              <rect x={10} y={10} width={width - 20} height={24} rx={5} fill="#0F172A" />
+              <text
+                x={width / 2}
+                y={25.5}
+                textAnchor="middle"
+                fill="#F8FAFC"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9.5}
+                fontWeight={700}
+              >
+                {tag} · {standardSpec.voltage}V
+              </text>
+              {/* Mechanical Armature Pull-In Window */}
+              <rect
+                x={22}
+                y={44}
+                width={width - 44}
+                height={40}
+                rx={6}
+                fill={isThisLatched ? latchBg : '#CBD5E1'}
+                stroke={isThisLatched ? latchColor : '#64748B'}
+                strokeWidth={1.4}
+              />
+              <rect
+                x={32}
+                y={isThisLatched ? 52 : 56}
+                width={width - 64}
+                height={22}
+                rx={4}
+                fill={isThisLatched ? latchColor : '#475569'}
+              />
+              <text
+                x={width / 2}
+                y={isThisLatched ? 67 : 71}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={9}
+                fontWeight={700}
+              >
+                {isThisLatched ? '● LATCHED' : '○ OPEN'}
+              </text>
+              <text
+                x={width / 2}
+                y={104}
+                textAnchor="middle"
+                fill="#475569"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={8.5}
+                fontWeight={700}
+              >
+                13–14 NO · A1–A2
+              </text>
+            </>
+          )
+        })()}
 
         {kind === 'pb-stop' && (
           <>
@@ -902,58 +913,69 @@ export function Component25D({
           </>
         )}
 
-        {kind === 'pb-start' && (
-          <>
-            <rect
-              width={width}
-              height={height}
-              rx={12}
-              fill="url(#switchFrame)"
-              stroke={isSelected ? '#FACC15' : '#64748B'}
-              strokeWidth={isSelected ? 2.4 : 1.3}
-            />
-            <g
-              id="btn-pb-start"
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggleSwitch(id)
-              }}
-              style={{ cursor: 'pointer' }}
-            >
-              <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
-              <circle
-                cx={width / 2}
-                cy={78}
-                r={22}
-                fill={switchStates[id] ? '#15803D' : '#16A34A'}
-                stroke="#86EFAC"
-                strokeWidth={1.6}
+        {kind === 'pb-start' && (() => {
+          const isRev = id === 'pb-rev'
+          return (
+            <>
+              <rect
+                width={width}
+                height={height}
+                rx={12}
+                fill="url(#switchFrame)"
+                stroke={isSelected ? '#FACC15' : '#64748B'}
+                strokeWidth={isSelected ? 2.4 : 1.3}
               />
-              <text
-                x={width / 2}
-                y={82}
-                textAnchor="middle"
-                fill="#FFFFFF"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={10}
-                fontWeight={700}
+              <g
+                id={`btn-${id}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleSwitch(id)
+                }}
+                style={{ cursor: 'pointer' }}
               >
-                START
-              </text>
-              <text
-                x={width / 2}
-                y={124}
-                textAnchor="middle"
-                fill="#334155"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={9}
-                fontWeight={700}
-              >
-                {switchStates[id] ? 'NO · CLOSED' : 'S1 · NO'}
-              </text>
-            </g>
-          </>
-        )}
+                <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                <circle
+                  cx={width / 2}
+                  cy={78}
+                  r={22}
+                  fill={
+                    isRev
+                      ? switchStates[id]
+                        ? '#6D28D9'
+                        : '#7C3AED'
+                      : switchStates[id]
+                        ? '#15803D'
+                        : '#16A34A'
+                  }
+                  stroke={isRev ? '#DDD6FE' : '#86EFAC'}
+                  strokeWidth={1.6}
+                />
+                <text
+                  x={width / 2}
+                  y={82}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={10}
+                  fontWeight={700}
+                >
+                  {isRev ? 'REV' : 'START'}
+                </text>
+                <text
+                  x={width / 2}
+                  y={124}
+                  textAnchor="middle"
+                  fill="#334155"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={9}
+                  fontWeight={700}
+                >
+                  {switchStates[id] ? 'NO · CLOSED' : `${tag}`}
+                </text>
+              </g>
+            </>
+          )
+        })()}
 
         {kind === 'motor3p' && (
           <>
@@ -1069,19 +1091,19 @@ export function Component25D({
             />
             <text
               x={width / 2}
-              y={46}
+              y={53}
               textAnchor="middle"
               fill="#0F172A"
               fontFamily="Google Sans, system-ui, sans-serif"
-              fontSize={11}
+              fontSize={10.5}
               fontWeight={700}
             >
               {tag}
             </text>
             <rect
-              x={16}
-              y={54}
-              width={width - 32}
+              x={14}
+              y={60}
+              width={width - 28}
               height={16}
               rx={4}
               fill={elcbTripped ? '#DC2626' : '#16A34A'}
@@ -1089,7 +1111,7 @@ export function Component25D({
             />
             <text
               x={width / 2}
-              y={65.5}
+              y={71.5}
               textAnchor="middle"
               fill="#FFFFFF"
               fontFamily="JetBrains Mono, monospace"
@@ -1107,10 +1129,10 @@ export function Component25D({
               style={{ cursor: 'pointer' }}
             >
               <rect
-                x={18}
-                y={78}
-                width={width - 36}
-                height={30}
+                x={16}
+                y={82}
+                width={width - 32}
+                height={28}
                 rx={6}
                 fill={elcbTripped ? '#16A34A' : '#2563EB'}
                 stroke="#FFFFFF"
@@ -1118,11 +1140,11 @@ export function Component25D({
               />
               <text
                 x={width / 2}
-                y={97}
+                y={100}
                 textAnchor="middle"
                 fill="#FFFFFF"
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={9.5}
+                fontSize={9}
                 fontWeight={700}
               >
                 {elcbTripped ? '↺ RESET ELCB' : 'T · TEST 30mA'}

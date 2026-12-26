@@ -161,6 +161,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeModule,
       mcbClosed: false,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       wires: [],
       positionOverrides: {},
       customComponents: [],
@@ -440,6 +442,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: false,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       highlightedPins: [],
     }),
 
@@ -457,6 +461,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: true,
       torTripped: false,
+      elcbTripped: false,
+      ldrNightMode: true,
       highlightedPins: [],
       switchStates: {
         ...state.switchStates,
@@ -464,6 +470,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         'sw-ser:1': true,
         'sw-ser:2': true,
         'pb-start': true,
+        'pb-rev': false,
         'pb-stop': false,
       },
     }))

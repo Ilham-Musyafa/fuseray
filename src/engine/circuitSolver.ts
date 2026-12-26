@@ -133,8 +133,9 @@ export function solveCircuit(
 
   // Check which magnetic contactors (KM1 FWD, KM2 REV) have coil A1-A2 energized
   const contactors = components.filter((c) => c.kind === 'contactor')
+  const hasElcb = components.some((c) => c.kind === 'elcb')
   const latchedContactorIds = new Set<string>()
-  if (contactors.length > 0 && mcbClosed && !torTripped && !elcbTripped) {
+  if (contactors.length > 0 && mcbClosed && !torTripped && !(hasElcb && elcbTripped)) {
     for (const c of contactors) {
       const coilLive =
         (phaseNodes.has(pinKey(c.id, 'A1')) &&
