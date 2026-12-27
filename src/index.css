@@ -8274,6 +8274,114 @@
       display: none;
     }
   }
+
+  /* =====================================================================
+     PANDUAN PEMULA & TOUR POLISH + GUIDED MODE "WHY" TIP
+     ===================================================================== */
+  .tour-spotlight-box {
+    box-sizing: border-box;
+    border-width: 2.5px;
+    border-style: solid;
+    border-color: #2563eb;
+    box-shadow:
+      0 0 0 9999px rgba(15, 23, 42, 0.56),
+      0 0 0 4px rgba(37, 99, 235, 0.24);
+  }
+
+  @media (min-width: 769px) {
+    .welcome-clean-card {
+      inline-size: min(600px, calc(100vw - 2rem));
+      padding: 1.75rem 1.85rem;
+      gap: 1.25rem;
+    }
+
+    .welcome-clean-title {
+      font-size: 1.42rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .welcome-clean-sub {
+      font-size: 0.94rem;
+      line-height: 1.45;
+      margin-block-start: 0.2rem;
+    }
+
+    .welcome-level-label {
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .welcome-tier-pill {
+      padding: 1rem 0.95rem;
+      gap: 0.42rem;
+    }
+
+    .welcome-tier-pill strong {
+      font-size: 0.98rem;
+    }
+
+    .welcome-tier-pill span:last-child {
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+
+    .welcome-btn-primary,
+    .welcome-btn-secondary {
+      font-size: 0.94rem;
+      padding: 0.7rem 1.25rem;
+    }
+
+    .tour-tooltip-card {
+      padding: 1.35rem 1.45rem;
+      gap: 0.78rem;
+    }
+
+    .tour-step-pill {
+      font-size: 0.82rem;
+      padding: 0.3rem 0.72rem;
+    }
+
+    .tour-skip-link {
+      font-size: 0.86rem;
+    }
+
+    .tour-tooltip-title {
+      font-size: 1.18rem;
+      line-height: 1.3;
+    }
+
+    .tour-tooltip-desc {
+      font-size: 0.94rem;
+      line-height: 1.55;
+    }
+
+    .tour-tooltip-tip {
+      font-size: 0.86rem;
+      line-height: 1.45;
+      padding: 0.68rem 0.85rem;
+    }
+
+    .tour-btn-primary,
+    .tour-btn-secondary {
+      font-size: 0.9rem;
+      padding: 0.56rem 1.05rem;
+    }
+  }
+
+  .guided-step-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.16rem;
+    min-inline-size: 0;
+  }
+
+  .guided-step-tip {
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
 }
 
 

@@ -73,7 +73,124 @@ function classifyGuidedStage(
     wire.wireType === 'L2' ||
     wire.wireType === 'L3'
 
-  if (!isThreePhaseContext) return {}
+  if (!isThreePhaseContext) {
+    // 1-Phase Lighting & Residential Educational "Why" Explanations
+    if (wire.wireType === 'PE') {
+      return {
+        tipEn:
+          'Why here? Ground (PE) drains leakage current safely to earth so metal panel rails & sockets cannot shock you.',
+        tipId:
+          'Mengapa ke sini? Kabel Ground (Kuning-Hijau) menyalurkan arus bocor ke tanah agar panel & stop kontak aman dari setrum.',
+      }
+    }
+
+    if (wire.wireType === 'N') {
+      if (fromComp?.kind === 'elcb' || toComp?.kind === 'elcb') {
+        return {
+          tipEn:
+            'Why via ELCB? Both Phase and Neutral must pass through the ELCB so it can detect tiny 30mA shock leaks instantly.',
+          tipId:
+            'Mengapa lewat ELCB? Fasa & Netral wajib sama-sama lewat ELCB agar bisa mendeteksi arus bocor 30mA dan memutus listrik seketika.',
+        }
+      }
+      if (fromComp?.kind === 'ldr' || toComp?.kind === 'ldr') {
+        return {
+          tipEn:
+            'Why Neutral to LDR? The photocell sensor needs its own Neutral (0V) return to power its internal light-detecting circuit.',
+          tipId:
+            'Mengapa Netral ke sensor LDR? Sensor cahaya membutuhkan jalur balik Netral (0V) agar rangkaian detektor cahayanya bisa bekerja.',
+        }
+      }
+      return {
+        tipEn:
+          'Why direct Neutral? Neutral (Blue) goes straight to lamps/sockets as the 0V return path — never put a switch on Neutral.',
+        tipId:
+          'Mengapa Netral langsung? Kabel Netral (Biru) langsung ke lampu/stop kontak sebagai jalur balik 0V — jangan diputus saklar agar fiting aman.',
+      }
+    }
+
+    // Phase (L1) connections
+    if (
+      (fromComp?.kind === 'supply' && (toComp?.kind === 'mcb' || toComp?.kind === 'elcb')) ||
+      (toComp?.kind === 'supply' && (fromComp?.kind === 'mcb' || fromComp?.kind === 'elcb'))
+    ) {
+      return {
+        tipEn:
+          'Why to MCB/ELCB first? Incoming live 230V must enter protection first so power trips automatically on short-circuit or overload.',
+        tipId:
+          'Mengapa ke MCB/ELCB dulu? Listrik masuk 230V wajib melewati pengaman lebih dulu agar otomatis memutus arus jika terjadi korsleting.',
+      }
+    }
+
+    if (
+      (fromComp?.kind === 'elcb' && toComp?.kind === 'mcb') ||
+      (toComp?.kind === 'elcb' && fromComp?.kind === 'mcb')
+    ) {
+      return {
+        tipEn:
+          'Why ELCB before MCB? ELCB protects humans from 30mA electric shock, then MCB protects the branch cables from overcurrent.',
+        tipId:
+          'Mengapa dari ELCB ke MCB? ELCB melindungi manusia dari setrum (30mA), lalu MCB melindungi kabel cabang dari beban lebih/korslet.',
+      }
+    }
+
+    const isSwitch = (k?: string) =>
+      Boolean(k && (k.startsWith('switch-') || k === 'ldr'))
+    const isLoad = (k?: string) =>
+      Boolean(k && (k.startsWith('lamp') || k === 'bell' || k === 'exhaust-fan' || k === 'ceiling-fan'))
+
+    if (
+      (fromComp?.kind === 'mcb' && toComp?.kind === 'socket') ||
+      (toComp?.kind === 'mcb' && fromComp?.kind === 'socket')
+    ) {
+      return {
+        tipEn:
+          'Why direct from MCB? Wall sockets take Phase straight from MCB (bypassing light switches) so outlets stay powered when lights are OFF.',
+        tipId:
+          'Mengapa langsung dari MCB? Stop kontak mengambil Fasa langsung dari MCB (tidak lewat saklar lampu) agar tetap aktif walau lampu dimatikan.',
+      }
+    }
+
+    if (
+      (fromComp?.kind === 'mcb' && isSwitch(toComp?.kind)) ||
+      (toComp?.kind === 'mcb' && isSwitch(fromComp?.kind))
+    ) {
+      return {
+        tipEn:
+          'Why Phase to Switch IN? Switches MUST interrupt the live Phase wire (never Neutral) so the lamp socket is 0V safe when switched OFF.',
+        tipId:
+          'Mengapa Fasa ke IN Saklar? Saklar WAJIB memutus kabel Fasa (bukan Netral) supaya fiting lampu benar-benar 0V aman saat saklar dimatikan.',
+      }
+    }
+
+    if (isSwitch(fromComp?.kind) && isSwitch(toComp?.kind)) {
+      return {
+        tipEn:
+          'Why link these two switches? Traveler wires let multiple 2-way/cross switches toggle the same lamp from different doorways or stairs.',
+        tipId:
+          'Mengapa menghubungkan 2 saklar? Kabel penghubung (traveler) membuat lampu tangga/koridor bisa dinyalakan & dimatikan dari beberapa lokasi.',
+      }
+    }
+
+    if (
+      (isSwitch(fromComp?.kind) && isLoad(toComp?.kind)) ||
+      (isSwitch(toComp?.kind) && isLoad(fromComp?.kind))
+    ) {
+      return {
+        tipEn:
+          'Why Switch OUT to Lamp L? This switched Phase wire feeds 230V to the lamp only when the switch is ON, keeping control safe and clean.',
+        tipId:
+          'Mengapa OUT Saklar ke L Lampu? Jalur Fasa terkendali ini hanya menyalurkan 230V ke lampu saat saklar ON agar kontrol lampu aman.',
+      }
+    }
+
+    return {
+      tipEn:
+        'Why this connection? It completes the protected IEC/PUIL live circuit path cleanly without bypassing safety breakers.',
+      tipId:
+        'Mengapa disambung ke sini? Sambungan ini melengkapi jalur listrik sesuai standar PUIL/IEC tanpa melewati pengaman MCB.',
+    }
+  }
 
   if (wire.wireType === 'PE') {
     return {
@@ -207,8 +324,8 @@ export function getNextGuidedStep(
     fromPinKey: `${nextWire.fromComponentId}:${nextWire.fromPinId}`,
     toPinKey: `${nextWire.toComponentId}:${nextWire.toPinId}`,
     wireType: nextWire.wireType,
-    instructionEn: `Connect ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) using ${wireTypeName(nextWire.wireType, 'en', isThreePhase)}`,
-    instructionId: `Hubungkan ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) pakai kabel ${wireTypeName(nextWire.wireType, 'id', isThreePhase)}`,
+    instructionEn: `Connect ${fromTag} (${fromPinLabel}) to ${toTag} (${toPinLabel}) using ${wireTypeName(nextWire.wireType, 'en', isThreePhase)}`,
+    instructionId: `Hubungkan ${fromTag} (${fromPinLabel}) ke ${toTag} (${toPinLabel}) pakai kabel ${wireTypeName(nextWire.wireType, 'id', isThreePhase)}`,
     ...stageMeta,
   }
 }
