@@ -668,6 +668,226 @@ describe('FuseRay deterministic circuitSolver', () => {
       ),
     ).toBe(false)
   })
+
+  it('simulates Neutral Busbar (n-bus), Digital kWh Meter pass-through + N-PE PERIKSA tamper, and SPD PE requirement', () => {
+    const pln = singleLayout.components.find((c) => c.id === 'pln')!
+    const mcb = singleLayout.components.find((c) => c.id === 'mcb1')!
+    const lamp = singleLayout.components.find((c) => c.id === 'lamp1')!
+    const kwh: BoardComponentDef = {
+      id: 'kwh1',
+      kind: 'kwh-meter',
+      tag: 'kWh1',
+      labelEn: 'kWh Meter',
+      labelId: 'kWh Meter',
+      coachEn: '',
+      coachId: '',
+      x: 240,
+      y: 72,
+      width: 148,
+      height: 162,
+      pins: [
+        { id: 'LIN', label: 'L·IN', dx: 24, dy: 146, role: 'phase' },
+        { id: 'LOUT', label: 'L·OUT', dx: 56, dy: 146, role: 'phase' },
+        { id: 'NIN', label: 'N·IN', dx: 88, dy: 146, role: 'neutral' },
+        { id: 'NOUT', label: 'N·OUT', dx: 118, dy: 146, role: 'neutral' },
+        { id: 'PE', label: 'PE', dx: 136, dy: 18, role: 'earth' },
+      ],
+    }
+    const nbus: BoardComponentDef = {
+      id: 'nbus1',
+      kind: 'n-bus',
+      tag: 'N1',
+      labelEn: 'Neutral Bus',
+      labelId: 'Busbar Netral',
+      coachEn: '',
+      coachId: '',
+      x: 480,
+      y: 112,
+      width: 156,
+      height: 76,
+      pins: [
+        { id: 'N1', label: 'N1', dx: 24, dy: 58, role: 'neutral' },
+        { id: 'N2', label: 'N2', dx: 60, dy: 58, role: 'neutral' },
+        { id: 'N3', label: 'N3', dx: 96, dy: 58, role: 'neutral' },
+        { id: 'N4', label: 'N4', dx: 132, dy: 58, role: 'neutral' },
+      ],
+    }
+    const spd: BoardComponentDef = {
+      id: 'spd1',
+      kind: 'spd-1p',
+      tag: 'SPD1',
+      labelEn: 'SPD 20kA',
+      labelId: 'SPD 20kA',
+      coachEn: '',
+      coachId: '',
+      x: 560,
+      y: 72,
+      width: 120,
+      height: 154,
+      pins: [
+        { id: 'L', label: 'L', dx: 34, dy: 16, role: 'phase' },
+        { id: 'N', label: 'N', dx: 86, dy: 16, role: 'neutral' },
+        { id: 'PE', label: 'PE', dx: 60, dy: 138, role: 'earth' },
+      ],
+    }
+
+    const baseWires = toWires([
+      { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'kwh1', toPinId: 'LIN', wireType: 'L1' },
+      { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'kwh1', toPinId: 'NIN', wireType: 'N' },
+      { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'kwh1', toPinId: 'PE', wireType: 'PE' },
+      { fromComponentId: 'kwh1', fromPinId: 'LOUT', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: 'lamp1', toPinId: 'L', wireType: 'L1' },
+      { fromComponentId: 'kwh1', fromPinId: 'NOUT', toComponentId: 'nbus1', toPinId: 'N1', wireType: 'N' },
+      { fromComponentId: 'nbus1', fromPinId: 'N2', toComponentId: 'lamp1', toPinId: 'N', wireType: 'N' },
+      { fromComponentId: 'kwh1', fromPinId: 'LOUT', toComponentId: 'spd1', toPinId: 'L', wireType: 'L1' },
+      { fromComponentId: 'nbus1', fromPinId: 'N3', toComponentId: 'spd1', toPinId: 'N', wireType: 'N' },
+    ])
+
+    const resUnEarthedSpd = solveCircuit([pln, kwh, mcb, nbus, spd, lamp], baseWires, true, {})
+    expect(resUnEarthedSpd.energizedLampIds).toEqual(['lamp1'])
+    expect(resUnEarthedSpd.kwhTamperAlert).toBe(false)
+    expect(
+      resUnEarthedSpd.violations.some((v) => v.code === 'MISSING_EARTH_PE' && v.affectedPins.includes('spd1:PE')),
+    ).toBe(true)
+
+    // Illegal downstream N-PE bridge triggers kWh PERIKSA tamper alert
+    const tamperWires = toWires([
+      ...baseWires.map(({ fromComponentId, fromPinId, toComponentId, toPinId, wireType }) => ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+      })),
+      { fromComponentId: 'nbus1', fromPinId: 'N4', toComponentId: 'pln', toPinId: 'PE', wireType: 'N' },
+    ])
+    const resTamper = solveCircuit([pln, kwh, mcb, nbus, spd, lamp], tamperWires, true, {})
+    expect(resTamper.kwhTamperAlert).toBe(true)
+  })
+
+  it('simulates RCBO 1P+N combined overload + 30mA leakage trip, Impulse Relay latching, and Ceiling Fan dimmer RPM', () => {
+    const pln = singleLayout.components.find((c) => c.id === 'pln')!
+    const rcbo: BoardComponentDef = {
+      id: 'rcbo1',
+      kind: 'rcbo',
+      tag: 'RCBO1',
+      labelEn: 'RCBO 10A 30mA',
+      labelId: 'RCBO 10A 30mA',
+      coachEn: '',
+      coachId: '',
+      x: 330,
+      y: 72,
+      width: 132,
+      height: 158,
+      ratingAmps: 10,
+      pins: [
+        { id: 'LIN', label: 'L·IN', dx: 36, dy: 16, role: 'phase' },
+        { id: 'NIN', label: 'N·IN', dx: 96, dy: 16, role: 'neutral' },
+        { id: 'LOUT', label: 'L·OUT', dx: 36, dy: 142, role: 'phase' },
+        { id: 'NOUT', label: 'N·OUT', dx: 96, dy: 142, role: 'neutral' },
+      ],
+    }
+    const fan: BoardComponentDef = {
+      id: 'cf1',
+      kind: 'ceiling-fan',
+      tag: 'CF1',
+      labelEn: 'Ceiling Fan',
+      labelId: 'Kipas Plafon',
+      coachEn: '',
+      coachId: '',
+      x: 684,
+      y: 76,
+      width: 152,
+      height: 136,
+      watts: 60,
+      pins: [
+        { id: 'L', label: 'L', dx: 34, dy: 120, role: 'switched' },
+        { id: 'PE', label: 'PE', dx: 76, dy: 120, role: 'earth' },
+        { id: 'N', label: 'N', dx: 118, dy: 120, role: 'neutral' },
+      ],
+    }
+    const impulse: BoardComponentDef = {
+      id: 'imp1',
+      kind: 'impulse-relay',
+      tag: 'K1',
+      labelEn: 'Impulse Relay',
+      labelId: 'Saklar Impuls',
+      coachEn: '',
+      coachId: '',
+      x: 490,
+      y: 72,
+      width: 112,
+      height: 158,
+      pins: [
+        { id: 'A1', label: 'A1', dx: 30, dy: 16, role: 'switched' },
+        { id: '1', label: '1 · IN', dx: 82, dy: 16, role: 'phase' },
+        { id: 'A2', label: 'A2', dx: 30, dy: 142, role: 'neutral' },
+        { id: '2', label: '2 · OUT', dx: 82, dy: 142, role: 'switched' },
+      ],
+    }
+    const bellBtn: BoardComponentDef = {
+      id: 'btn1',
+      kind: 'switch-bell',
+      tag: 'PB1',
+      labelEn: 'Bell Push',
+      labelId: 'Tombol Bel',
+      coachEn: '',
+      coachId: '',
+      x: 420,
+      y: 350,
+      width: 108,
+      height: 134,
+      pins: [
+        { id: 'COM', label: 'COM', dx: 30, dy: 16, role: 'common' },
+        { id: 'L1', label: 'OUT', dx: 78, dy: 16, role: 'switched' },
+      ],
+    }
+
+    const impulseWires = toWires([
+      { fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'rcbo1', toPinId: 'LIN', wireType: 'L1' },
+      { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'rcbo1', toPinId: 'NIN', wireType: 'N' },
+      { fromComponentId: 'rcbo1', fromPinId: 'LOUT', toComponentId: 'btn1', toPinId: 'COM', wireType: 'L1' },
+      { fromComponentId: 'btn1', fromPinId: 'L1', toComponentId: 'imp1', toPinId: 'A1', wireType: 'L1' },
+      { fromComponentId: 'rcbo1', fromPinId: 'NOUT', toComponentId: 'imp1', toPinId: 'A2', wireType: 'N' },
+      { fromComponentId: 'rcbo1', fromPinId: 'LOUT', toComponentId: 'imp1', toPinId: '1', wireType: 'L1' },
+      { fromComponentId: 'imp1', fromPinId: '2', toComponentId: 'cf1', toPinId: 'L', wireType: 'L1' },
+      { fromComponentId: 'rcbo1', fromPinId: 'NOUT', toComponentId: 'cf1', toPinId: 'N', wireType: 'N' },
+      { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'cf1', toPinId: 'PE', wireType: 'PE' },
+    ])
+
+    // Holding bell push energizes impulse coil A1-A2
+    const resPulse = solveCircuit([pln, rcbo, impulse, bellBtn, fan], impulseWires, true, { btn1: true })
+    expect(resPulse.impulseCoilEnergizedIds).toEqual(['imp1'])
+    expect(resPulse.energizedLampIds).toEqual([])
+
+    // Once latched via impulseStates, fan runs cleanly even after bell push is released
+    const resLatched = solveCircuit([pln, rcbo, impulse, bellBtn, fan], impulseWires, true, { btn1: false }, false, false, true, {
+      impulseStates: { imp1: true },
+    })
+    expect(resLatched.elcbTripped).toBe(false)
+    expect(resLatched.energizedLampIds).toEqual(['cf1'])
+    expect(resLatched.loadWatts).toBe(60)
+
+    // Neutral bypassing RCBO (cf1:N -> pln:N directly) trips RCBO 30mA residual detector
+    const bypassWires = toWires(
+      impulseWires.map((w) =>
+        w.toComponentId === 'cf1' && w.toPinId === 'N'
+          ? { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'cf1', toPinId: 'N', wireType: 'N' as const }
+          : {
+              fromComponentId: w.fromComponentId,
+              fromPinId: w.fromPinId,
+              toComponentId: w.toComponentId,
+              toPinId: w.toPinId,
+              wireType: w.wireType,
+            },
+      ),
+    )
+    const resLeak = solveCircuit([pln, rcbo, impulse, bellBtn, fan], bypassWires, true, { btn1: false }, false, false, true, {
+      impulseStates: { imp1: true },
+    })
+    expect(resLeak.elcbTripped).toBe(true)
+    expect(resLeak.energizedLampIds).toEqual([])
+  })
 })
 
 

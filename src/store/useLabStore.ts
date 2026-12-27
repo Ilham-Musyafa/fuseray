@@ -21,6 +21,7 @@ import type {
   ModuleId,
   PinRef,
   PresetKind,
+  SkillTier,
   ThemeMode,
   WireConnection,
   WirePoint,
@@ -38,6 +39,7 @@ interface HistorySnapshot {
 }
 
 const COMPLETED_STORAGE_KEY = 'fuseray_completed_v1'
+const SKILL_TIER_STORAGE_KEY = 'fuseray_skill_tier_v1'
 
 function loadCompletedExercises(): ExerciseId[] {
   try {
@@ -53,6 +55,26 @@ function loadCompletedExercises(): ExerciseId[] {
 function saveCompletedExercises(list: ExerciseId[]) {
   try {
     window.localStorage.setItem(COMPLETED_STORAGE_KEY, JSON.stringify(list))
+  } catch {
+    // Ignore storage quota / SSR errors
+  }
+}
+
+function loadSavedSkillTier(): SkillTier | null {
+  try {
+    const raw = window.localStorage.getItem(SKILL_TIER_STORAGE_KEY)
+    if (raw === 'beginner' || raw === 'student' || raw === 'technician') {
+      return raw
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function saveSkillTier(tier: SkillTier) {
+  try {
+    window.localStorage.setItem(SKILL_TIER_STORAGE_KEY, tier)
   } catch {
     // Ignore storage quota / SSR errors
   }
@@ -75,6 +97,9 @@ function takeSnapshot(state: {
 interface LabState {
   locale: Locale
   theme: ThemeMode
+  skillTier: SkillTier
+  showOnboarding: boolean
+  snapRulerEnabled: boolean
   regionalStandard: RegionalStandardId
   activeModule: ModuleId
   activeExercise: ExerciseId
@@ -95,6 +120,8 @@ interface LabState {
   mcbClosed: boolean
   mcbStates: Record<string, boolean>
   latchedContactorIds: string[]
+  impulseStates: Record<string, boolean>
+  prevImpulseCoilIds: string[]
   dimmerLevels: Record<string, number>
   wires: WireConnection[]
   positionOverrides: Record<string, WirePoint>
@@ -114,6 +141,9 @@ interface LabState {
   highlightedPins: string[]
   setLocale: (locale: Locale) => void
   toggleTheme: () => void
+  selectSkillTier: (tier: SkillTier | 'skip') => void
+  setShowOnboarding: (open: boolean) => void
+  toggleSnapRuler: () => void
   setRegionalStandard: (standard: RegionalStandardId) => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
@@ -131,7 +161,7 @@ interface LabState {
   undo: () => void
   redo: () => void
   markExerciseCompleted: (exerciseId: ExerciseId) => void
-  moveComponent: (componentId: string, x: number, y: number) => void
+  moveComponent: (componentId: string, x: number, y: number, exact?: boolean) => void
   addCustomComponent: (kind: SpawnableComponentKind) => void
   addCatalogComponent: (catalogId: string, watts?: number, overridePos?: WirePoint) => void
   swapComponent: (componentId: string, catalogId: string, watts?: number) => void
@@ -147,6 +177,8 @@ interface LabState {
   setMomentarySwitch: (switchKey: string, pressed: boolean) => void
   cycleDimmer: (componentId: string) => void
   syncLatchedContactors: (ids: string[]) => void
+  toggleImpulseRelay: (componentId: string) => void
+  syncImpulsePulses: (energizedIds: string[]) => void
   toggleTorTrip: () => void
   toggleElcbTrip: () => void
   toggleLdrNightMode: () => void
@@ -182,9 +214,14 @@ function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
 let wireCounter = 1
 let customCompCounter = 1
 
+const initialSavedTier = loadSavedSkillTier()
+
 export const useLabStore = create<LabState>((set, get) => ({
   locale: 'en',
   theme: 'light',
+  skillTier: initialSavedTier ?? 'student',
+  showOnboarding: initialSavedTier === null,
+  snapRulerEnabled: true,
   regionalStandard: 'iec-puil',
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
@@ -195,7 +232,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   testpenMode: false,
   multimeterMode: false,
   editLayoutMode: false,
-  guidedMode: false,
+  guidedMode: initialSavedTier === 'beginner',
   examMode: false,
   examAttempt: 0,
   examStartedAt: null,
@@ -205,6 +242,8 @@ export const useLabStore = create<LabState>((set, get) => ({
   mcbClosed: false,
   mcbStates: {},
   latchedContactorIds: [],
+  impulseStates: {},
+  prevImpulseCoilIds: [],
   dimmerLevels: {},
   wires: [],
   positionOverrides: {},
@@ -238,6 +277,43 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleTheme: () =>
     set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
 
+  selectSkillTier: (choice) =>
+    set((state) => {
+      const resolved: SkillTier = choice === 'skip' ? 'student' : choice
+      saveSkillTier(resolved)
+      playSwitchClick(state.soundEnabled)
+      if (choice === 'beginner') {
+        return {
+          skillTier: 'beginner',
+          showOnboarding: false,
+          activeModule: 'lighting',
+          activeExercise: 'lighting-single',
+          guidedMode: true,
+          examMode: false,
+        }
+      }
+      if (choice === 'technician') {
+        return {
+          skillTier: 'technician',
+          showOnboarding: false,
+          guidedMode: false,
+        }
+      }
+      return {
+        skillTier: resolved,
+        showOnboarding: false,
+        guidedMode: false,
+      }
+    }),
+
+  setShowOnboarding: (showOnboarding) => set({ showOnboarding }),
+
+  toggleSnapRuler: () =>
+    set((state) => {
+      playSwitchClick(state.soundEnabled)
+      return { snapRulerEnabled: !state.snapRulerEnabled }
+    }),
+
   setRegionalStandard: (regionalStandard) =>
     set({
       regionalStandard,
@@ -251,6 +327,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       mcbClosed: false,
       mcbStates: {},
       latchedContactorIds: [],
+      impulseStates: {},
+      prevImpulseCoilIds: [],
       dimmerLevels: {},
       torTripped: false,
       elcbTripped: false,
@@ -447,10 +525,16 @@ export const useLabStore = create<LabState>((set, get) => ({
       return { completedExercises: updated }
     }),
 
-  moveComponent: (componentId, rawX, rawY) =>
+  moveComponent: (componentId, rawX, rawY, exact = false) =>
     set((state) => {
-      const snappedX = Math.max(24, Math.min(1040, Math.round(rawX / 10) * 10))
-      const snappedY = Math.max(46, Math.min(530, Math.round(rawY / 10) * 10))
+      const snappedX = Math.max(
+        24,
+        Math.min(1060, exact ? Math.round(rawX) : Math.round(rawX / 10) * 10),
+      )
+      const snappedY = Math.max(
+        46,
+        Math.min(540, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
+      )
       return {
         positionOverrides: {
           ...state.positionOverrides,
@@ -673,6 +757,40 @@ export const useLabStore = create<LabState>((set, get) => ({
       const nextKey = [...ids].sort().join(',')
       if (prevKey === nextKey) return state
       return { latchedContactorIds: ids }
+    }),
+
+  toggleImpulseRelay: (componentId) =>
+    set((state) => {
+      playMcbSnap(state.soundEnabled, !state.impulseStates[componentId])
+      return {
+        impulseStates: {
+          ...state.impulseStates,
+          [componentId]: !state.impulseStates[componentId],
+        },
+      }
+    }),
+
+  syncImpulsePulses: (energizedIds) =>
+    set((state) => {
+      const prevSet = new Set(state.prevImpulseCoilIds)
+      const nextKey = [...energizedIds].sort().join(',')
+      const prevKey = [...state.prevImpulseCoilIds].sort().join(',')
+      if (nextKey === prevKey) return state
+      const nextImpulseStates = { ...state.impulseStates }
+      let toggledAny = false
+      for (const id of energizedIds) {
+        if (!prevSet.has(id)) {
+          nextImpulseStates[id] = !nextImpulseStates[id]
+          toggledAny = true
+        }
+      }
+      if (toggledAny) {
+        playMcbSnap(state.soundEnabled, true)
+      }
+      return {
+        prevImpulseCoilIds: energizedIds,
+        ...(toggledAny ? { impulseStates: nextImpulseStates } : {}),
+      }
     }),
 
   toggleTorTrip: () =>

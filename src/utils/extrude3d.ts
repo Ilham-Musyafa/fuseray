@@ -47,10 +47,14 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'motor3p':
       return 42
     case 'elcb':
+    case 'rcbo':
+    case 'kwh-meter':
     case 'contactor':
     case 'tor':
       return 38
     case 'mcb':
+    case 'impulse-relay':
+    case 'spd-1p':
       return 36
     case 'supply':
       return 34
@@ -61,6 +65,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'lamp-pju':
       return 32
     case 'exhaust-fan':
+    case 'ceiling-fan':
     case 'bell':
     case 'junction-box':
     case 'ldr':
@@ -68,6 +73,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'switch-pir':
       return 26
     case 'pe-bus':
+    case 'n-bus':
     case 'switch-smart':
     case 'switch-remote':
       return 24
@@ -191,6 +197,7 @@ export function getPinLiftOffset(
 export function getExtrusionPalette(kind: ComponentKind): ExtrusionPalette {
   if (
     kind === 'supply' ||
+    kind === 'kwh-meter' ||
     kind === 'motor3p' ||
     kind === 'tor' ||
     kind === 'ldr' ||
@@ -217,6 +224,16 @@ export function getExtrusionPalette(kind: ComponentKind): ExtrusionPalette {
       sideLight: '#22C55E',
       sideDark: '#166534',
       edgeStroke: '#15803D',
+    }
+  }
+
+  if (kind === 'n-bus') {
+    return {
+      frontTop: '#0284C7',
+      frontBottom: '#075985',
+      sideLight: '#38BDF8',
+      sideDark: '#0369A1',
+      edgeStroke: '#0284C7',
     }
   }
 

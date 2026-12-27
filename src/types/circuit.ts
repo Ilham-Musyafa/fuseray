@@ -1,5 +1,7 @@
 export type Locale = 'en' | 'id'
 
+export type SkillTier = 'beginner' | 'student' | 'technician'
+
 export type ThemeMode = 'light' | 'dark'
 
 export type ModuleId = 'lighting' | 'motor3p'
@@ -26,6 +28,10 @@ export type ComponentKind =
   | 'supply'
   | 'mcb'
   | 'elcb'
+  | 'rcbo'
+  | 'kwh-meter'
+  | 'impulse-relay'
+  | 'spd-1p'
   | 'ldr'
   | 'switch-single'
   | 'switch-series'
@@ -45,6 +51,7 @@ export type ComponentKind =
   | 'switch-keycard'
   | 'junction-box'
   | 'pe-bus'
+  | 'n-bus'
   | 'lamp'
   | 'lamp-tl'
   | 'lamp-downlight'
@@ -59,6 +66,7 @@ export type ComponentKind =
   | 'lamp-emergency'
   | 'bell'
   | 'exhaust-fan'
+  | 'ceiling-fan'
   | 'socket'
   | 'tor'
   | 'pb-stop'
@@ -172,6 +180,7 @@ export interface CircuitViolation {
 export interface SolveCircuitOptions {
   mcbStates?: Record<string, boolean>
   prevLatchedContactorIds?: string[]
+  impulseStates?: Record<string, boolean>
   supplyVoltage?: number
   dimmerLevels?: Record<string, number>
 }
@@ -184,6 +193,8 @@ export interface SimulationResult {
   elcbTripped: boolean
   contactorLatched: boolean
   latchedContactorIds: string[]
+  impulseCoilEnergizedIds: string[]
+  kwhTamperAlert: boolean
   motorRunning: boolean
   motorDirection: 'off' | 'cw' | 'ccw'
   energizedLampIds: string[]
