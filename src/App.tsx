@@ -496,28 +496,36 @@ export function App() {
   ])
 
   const thirdPresetLabel =
-    activeExercise === 'motor-dol'
+    activeExercise === 'motor-phb-3p'
       ? locale === 'en'
-        ? 'Missing 13–14 Latch'
-        : 'Lupa Pengunci 13–14'
-      : activeExercise === 'motor-fwd-rev'
+        ? 'Unbalanced (All on Phase R)'
+        : 'Tidak Seimbang (Semua di R)'
+      : activeExercise === 'motor-dol'
         ? locale === 'en'
-          ? 'Missing 21–22 NC Interlock'
-          : 'Tanpa Interlock 21–22 NC'
-        : t.presetNeutralSwitch
+          ? 'Missing 13–14 Latch'
+          : 'Lupa Pengunci 13–14'
+        : activeExercise === 'motor-fwd-rev'
+          ? locale === 'en'
+            ? 'Missing 21–22 NC Interlock'
+            : 'Tanpa Interlock 21–22 NC'
+          : t.presetNeutralSwitch
 
   const thirdPresetShort =
-    activeExercise === 'motor-dol'
+    activeExercise === 'motor-phb-3p'
       ? locale === 'en'
-        ? 'No 13–14'
-        : 'Lupa 13–14'
-      : activeExercise === 'motor-fwd-rev'
+        ? 'Unbalanced'
+        : 'Beban R Saja'
+      : activeExercise === 'motor-dol'
         ? locale === 'en'
-          ? 'No Interlock'
-          : 'No Interlock'
-        : locale === 'en'
-          ? 'Neutral Fault'
-          : 'Salah Netral'
+          ? 'No 13–14'
+          : 'Lupa 13–14'
+        : activeExercise === 'motor-fwd-rev'
+          ? locale === 'en'
+            ? 'No Interlock'
+            : 'No Interlock'
+          : locale === 'en'
+            ? 'Neutral Fault'
+            : 'Salah Netral'
 
   const skillTierBadge =
     skillTier === 'beginner'

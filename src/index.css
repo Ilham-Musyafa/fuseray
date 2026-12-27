@@ -4707,6 +4707,454 @@
       font-size: 0.69rem;
     }
   }
+
+  /* =========================================================================
+     3-Phase Starter Academy Modal, Phase Balance Pill & Guided Stage Badges
+     ========================================================================= */
+  .board-hud-status-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.36rem;
+    min-inline-size: 0;
+  }
+
+  .academy-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.24rem 0.62rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, #7c3aed 45%, var(--border-subtle));
+    background-color: color-mix(in srgb, #7c3aed 10%, var(--bg-surface-solid));
+    color: #6d28d9;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .academy-trigger-btn:hover {
+    background-color: #6d28d9;
+    border-color: #6d28d9;
+    color: #ffffff;
+  }
+
+  [data-theme='dark'] .academy-trigger-btn {
+    color: #c4b5fd;
+    background-color: rgba(124, 58, 237, 0.18);
+    border-color: rgba(167, 139, 250, 0.42);
+  }
+
+  [data-theme='dark'] .academy-trigger-btn:hover {
+    background-color: #7c3aed;
+    color: #ffffff;
+  }
+
+  .phase-balance-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.34rem;
+    padding: 0.22rem 0.58rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .phase-balance-ok {
+    border-color: rgba(22, 163, 74, 0.45);
+    background-color: rgba(22, 163, 74, 0.11);
+    color: #15803d;
+  }
+
+  .phase-balance-warn {
+    border-color: rgba(217, 119, 6, 0.55);
+    background-color: rgba(217, 119, 6, 0.14);
+    color: #b45309;
+  }
+
+  [data-theme='dark'] .phase-balance-ok {
+    color: #86efac;
+  }
+
+  [data-theme='dark'] .phase-balance-warn {
+    color: #fde047;
+  }
+
+  .guided-stage-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.48rem;
+    border-radius: var(--radius-pill);
+    background-color: rgba(37, 99, 235, 0.14);
+    border: 1px solid rgba(37, 99, 235, 0.35);
+    color: #1d4ed8;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  [data-theme='dark'] .guided-stage-pill {
+    color: #93c5fd;
+    background-color: rgba(59, 130, 246, 0.2);
+  }
+
+  .guided-step-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+    min-inline-size: 0;
+  }
+
+  .guided-step-tip {
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    line-height: 1.3;
+  }
+
+  .academy-modal-card {
+    inline-size: min(880px, 96vw);
+    max-block-size: 90dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1.15rem 1.25rem;
+    border-radius: 20px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    box-shadow: 0 28px 64px rgba(15, 23, 42, 0.34);
+  }
+
+  .academy-brand-mark {
+    background: linear-gradient(135deg, #7c3aed, #2563eb);
+    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.34);
+  }
+
+  .academy-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+    padding: 0.26rem;
+    border-radius: 14px;
+    background-color: var(--bg-panel-inset);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .academy-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38rem;
+    min-block-size: 36px;
+    padding: 0.4rem 0.6rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .academy-tab-active {
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+  }
+
+  .academy-tutorials-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.72rem;
+  }
+
+  .academy-tutorial-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.88rem;
+    border-radius: 15px;
+    border: 1.5px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .academy-tutorial-active {
+    border-color: #7c3aed;
+    background-color: color-mix(in srgb, #7c3aed 6%, var(--bg-surface-solid));
+  }
+
+  .academy-tutorial-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .academy-steps-pill {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    padding: 0.14rem 0.42rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-surface-solid);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .academy-tutorial-card h3 {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.3;
+    color: var(--text-primary);
+  }
+
+  .academy-tutorial-card p {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    line-height: 1.42;
+    flex: 1;
+  }
+
+  .academy-outcomes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .academy-outcome-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    padding: 0.16rem 0.44rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-surface-solid);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  .academy-tutorial-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.36rem;
+    margin-block-start: 0.2rem;
+  }
+
+  .academy-btn-primary,
+  .academy-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.36rem;
+    min-block-size: 36px;
+    padding: 0.4rem 0.7rem;
+    border-radius: 10px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 130ms ease, background-color 130ms ease, border-color 130ms ease;
+  }
+
+  .academy-btn-primary {
+    border: 1px solid #1d4ed8;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+  }
+
+  .academy-btn-primary:hover {
+    filter: brightness(1.07);
+  }
+
+  .academy-btn-secondary {
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+  }
+
+  .academy-btn-secondary:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  .academy-basics-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+    gap: 0.85rem;
+    align-items: stretch;
+  }
+
+  .academy-diagram-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.75rem;
+    border-radius: 14px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .academy-voltage-svg {
+    inline-size: 100%;
+    max-inline-size: 330px;
+    block-size: auto;
+  }
+
+  .academy-diagram-caption {
+    margin: 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .academy-basics-points {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .academy-fact-card {
+    padding: 0.68rem 0.78rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    gap: 0.34rem;
+  }
+
+  .academy-fact-card strong {
+    font-size: 0.78rem;
+    color: var(--text-primary);
+  }
+
+  .academy-fact-card p {
+    margin: 0;
+    font-size: 0.73rem;
+    line-height: 1.42;
+    color: var(--text-secondary);
+  }
+
+  .academy-color-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem 0.7rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .academy-color-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .academy-color-legend i {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 6px;
+    border-radius: 999px;
+  }
+
+  .academy-parts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .academy-part-card {
+    padding: 0.72rem 0.8rem;
+    border-radius: 13px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+
+  .academy-part-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--text-primary);
+  }
+
+  .academy-part-code {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    font-weight: 800;
+    color: #ffffff;
+    padding: 0.14rem 0.44rem;
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+
+  .academy-part-terminals {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--accent-primary);
+  }
+
+  .academy-part-card p {
+    margin: 0;
+    font-size: 0.73rem;
+    line-height: 1.38;
+    color: var(--text-secondary);
+  }
+
+  .academy-part-tip {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    padding-block-start: 0.16rem;
+  }
+
+  @media (max-width: 768px) {
+    .academy-modal-card {
+      inline-size: calc(100vw - 0.9rem);
+      max-block-size: 92dvh;
+      padding: 0.78rem 0.82rem;
+      gap: 0.58rem;
+      border-radius: 16px;
+    }
+
+    .academy-tabs {
+      grid-template-columns: 1fr;
+      gap: 0.22rem;
+    }
+
+    .academy-tutorials-grid,
+    .academy-basics-layout,
+    .academy-parts-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .phase-balance-pill {
+      font-size: 0.66rem;
+      padding: 0.18rem 0.46rem;
+    }
+  }
 }
 
 

@@ -663,8 +663,12 @@ function runLabCoachAgent(
       nextChallengeId = 'Proteksi ELCB 30mA lulus! Lanjut ke Level 7: Lampu Otomatis Sensor Cahaya (LDR).'
       nextExerciseId = 'lighting-ldr'
     } else if (input.exerciseId === 'lighting-ldr') {
-      nextChallengeEn = 'All Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
-      nextChallengeId = 'Semua latihan penerangan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
+      nextChallengeEn = 'All Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Distribution Panel (R-S-T).'
+      nextChallengeId = 'Semua latihan penerangan Modul 1 dikuasai! Lanjut ke Modul 2: Panel PHB 3-Phase ke 1-Phase (R-S-T).'
+      nextExerciseId = 'motor-phb-3p'
+    } else if (input.exerciseId === 'motor-phb-3p') {
+      nextChallengeEn = '3-Phase load balancing mastered! Level up to 3-Phase Motor DOL Starter (400V).'
+      nextChallengeId = 'Pembagian beban 3-Phase lulus! Lanjut ke Starter Motor 3-Phase DOL (400V).'
       nextExerciseId = 'motor-dol'
     } else if (input.exerciseId === 'motor-dol') {
       nextChallengeEn = '3-Phase DOL Starter mastered! Level up to Forward–Reverse Motor Control.'

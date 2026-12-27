@@ -41,6 +41,18 @@ export function pickExamFaultPreset(
     }
   }
 
+  if (exerciseId === 'motor-phb-3p') {
+    return {
+      preset: 'neutral-switch',
+      titleEn: 'Fault Case: Severe 3-Phase Load Imbalance (All on Phase R)',
+      titleId: 'Kasus Gangguan: Beban 3-Phase Menumpuk di Fasa R',
+      hintEn:
+        'All three 1-phase branch MCBs are connected to Phase R (T1) only! Re-route Q2 to Phase S (T2) and Q3 to Phase T (T3) to achieve 0% imbalance.',
+      hintId:
+        'Ketiga MCB cabang semua terpasang di Fasa R (T1)! Pindahkan masukan Q2 ke Fasa S (T2) dan Q3 ke Fasa T (T3) agar keseimbangan beban 0%.',
+    }
+  }
+
   if (exerciseId === 'motor-dol') {
     return {
       preset: 'neutral-switch',

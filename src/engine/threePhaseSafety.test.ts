@@ -85,4 +85,42 @@ describe('three-phase 400V safety', () => {
     expect(fault?.affectedPins).toContain('motor1:W1')
     expect(res.isSafePass).toBe(false)
   })
+
+  it('balances R/S/T branch loads cleanly on motor-phb-3p (0% imbalance, SAFE)', () => {
+    const layout = LIGHTING_LAYOUTS['motor-phb-3p']
+    const res = solveCircuit(layout.components, toWires(layout.presets.correct), true, {})
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.isSafePass).toBe(true)
+    expect(res.phaseLoads).toEqual({ L1: 60, L2: 60, L3: 60 })
+    expect(res.phaseImbalancePct).toBe(0)
+    expect(res.violations).toHaveLength(0)
+  })
+
+  it('flags PHASE_IMBALANCE_WARNING when motor-phb-3p stacks all loads onto Phase R', () => {
+    const layout = LIGHTING_LAYOUTS['motor-phb-3p']
+    const res = solveCircuit(
+      layout.components,
+      toWires(layout.presets['neutral-switch']),
+      true,
+      {},
+    )
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.phaseLoads).toEqual({ L1: 180, L2: 0, L3: 0 })
+    expect(res.phaseImbalancePct).toBe(200)
+    expect(
+      res.violations.some((v) => v.code === 'PHASE_IMBALANCE_WARNING'),
+    ).toBe(true)
+    expect(res.isSafePass).toBe(false)
+  })
+
+  it('trips MCB 3P on 400V phase-to-phase short in motor-phb-3p', () => {
+    const layout = LIGHTING_LAYOUTS['motor-phb-3p']
+    const res = solveCircuit(layout.components, toWires(layout.presets.short), true, {})
+
+    expect(res.shortCircuit).toBe(true)
+    expect(res.mcbTripped).toBe(true)
+    expect(res.isSafePass).toBe(false)
+  })
 })

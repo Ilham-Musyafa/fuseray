@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   Award,
+  BookOpen,
   Box,
   Compass,
   Copy,
@@ -45,6 +46,7 @@ import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
   BoardComponentDef,
+  ExerciseId,
   SimulationResult,
   WireConnection,
   WirePoint,
@@ -75,6 +77,7 @@ import {
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import { Component25D } from './Component25D'
 import { HardwarePickerModal } from './HardwarePickerModal'
+import { ThreePhaseGuideModal } from './ThreePhaseGuideModal'
 
 const WIRE_COLORS: Record<WireType, string> = {
   L1: '#DC2626',
@@ -381,6 +384,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     regionalStandard,
     skillTier,
     snapRulerEnabled,
+    activeModule,
     activeExercise,
     selectedWireType,
     wireColorOverrides,
@@ -448,7 +452,43 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     setMomentarySwitch,
     cycleDimmer,
     selectComponent,
+    setActiveExercise,
+    loadPreset,
+    clearWires,
   } = useLabStore()
+
+  const [academyOpen, setAcademyOpen] = useState(false)
+
+  const handleStartThreePhaseTutorial = (
+    exerciseId: ExerciseId,
+    loadDemo: boolean,
+  ) => {
+    setActiveExercise(exerciseId, 'motor3p')
+    if (loadDemo) {
+      loadPreset('correct')
+      if (useLabStore.getState().guidedMode) {
+        toggleGuidedMode()
+      }
+      pushToast(
+        locale === 'en'
+          ? '▶ Live 3-Phase Demo loaded! Inspect wire flow, AVO 400V L–L, or press START.'
+          : '▶ Demo 3-Phase dimuat! Amati aliran arus, ukur 400V L–L pakai AVO, atau tekan START.',
+        'info',
+      )
+    } else {
+      clearWires()
+      if (!useLabStore.getState().guidedMode) {
+        toggleGuidedMode()
+      }
+      pushToast(
+        locale === 'en'
+          ? '📘 Guided 3-Phase Tutorial active — follow the highlighted pins step by step!'
+          : '📘 Tutorial 3-Phase Interaktif aktif — ikuti sorotan pin langkah demi langkah!',
+        'success',
+      )
+    }
+    setAcademyOpen(false)
+  }
 
   // Automatically hide Testpen & AVO probe readouts whenever mode turns off or exercise switches
   const activeTestedPin =
@@ -1325,7 +1365,42 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   return (
     <div className="board-canvas-wrap">
       <div className="board-hud">
-        <span className={statusPillClass}>{statusPillText}</span>
+        <div className="board-hud-status-group">
+          <span className={statusPillClass}>{statusPillText}</span>
+          <button
+            id="btn-3p-academy"
+            type="button"
+            className="academy-trigger-btn"
+            onClick={() => setAcademyOpen(true)}
+            title={
+              locale === 'en'
+                ? 'Open 3-Phase Starter Academy (400V basics, hardware guide & interactive tutorials)'
+                : 'Buka Akademi Starter 3-Phase (dasar 400V, alat starter & tutorial interaktif)'
+            }
+          >
+            <BookOpen size={13} />
+            <span>{locale === 'en' ? '3Φ Academy' : 'Belajar 3Φ'}</span>
+          </button>
+          {activeModule === 'motor3p' && (
+            <span
+              id="phase-balance-pill"
+              className={
+                sim.phaseLoads.L1 + sim.phaseLoads.L2 + sim.phaseLoads.L3 === 0
+                  ? 'phase-balance-pill'
+                  : sim.phaseImbalancePct > 50
+                    ? 'phase-balance-pill phase-balance-warn'
+                    : 'phase-balance-pill phase-balance-ok'
+              }
+              title={
+                locale === 'en'
+                  ? `3-Phase Load Balance (${sim.phaseImbalancePct}% imbalance)`
+                  : `Keseimbangan Beban 3-Phase (ketidakseimbangan ${sim.phaseImbalancePct}%)`
+              }
+            >
+              R:{sim.phaseLoads.L1}W · S:{sim.phaseLoads.L2}W · T:{sim.phaseLoads.L3}W
+            </span>
+          )}
+        </div>
         <span className="board-hint">{boardHintText}</span>
         <div className="board-hud-right">
           <button
@@ -1701,11 +1776,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   ? `STEP ${guidedStep.stepNumber}/${guidedStep.totalSteps}`
                   : `LANGKAH ${guidedStep.stepNumber}/${guidedStep.totalSteps}`}
             </span>
-            <span className="guided-step-text">
-              {locale === 'en'
-                ? guidedStep.instructionEn
-                : guidedStep.instructionId}
-            </span>
+            {!guidedStep.isComplete &&
+              (guidedStep.stageEn || guidedStep.stageId) && (
+                <span className="guided-stage-pill">
+                  {locale === 'en' ? guidedStep.stageEn : guidedStep.stageId}
+                </span>
+              )}
+            <div className="guided-step-stack">
+              <span className="guided-step-text">
+                {locale === 'en'
+                  ? guidedStep.instructionEn
+                  : guidedStep.instructionId}
+              </span>
+              {!guidedStep.isComplete &&
+                (guidedStep.tipEn || guidedStep.tipId) && (
+                  <span className="guided-step-tip">
+                    💡 {locale === 'en' ? guidedStep.tipEn : guidedStep.tipId}
+                  </span>
+                )}
+            </div>
           </div>
           {guidedStep.wireType && selectedWireType !== guidedStep.wireType && (
             <button
@@ -3544,6 +3633,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           }
         }}
         onClose={() => setPickerMode(null)}
+      />
+      <ThreePhaseGuideModal
+        open={academyOpen}
+        locale={locale}
+        activeExercise={activeExercise}
+        onStartTutorial={handleStartThreePhaseTutorial}
+        onClose={() => setAcademyOpen(false)}
       />
     </div>
   )

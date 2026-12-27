@@ -150,9 +150,22 @@ export const EXERCISES: ExerciseMeta[] = [
     ready: true,
   },
   {
-    id: 'motor-dol',
+    id: 'motor-phb-3p',
     moduleId: 'motor3p',
     level: 1,
+    titleEn: '3-Phase Distribution Panel (R–N / S–N / T–N)',
+    titleId: 'Panel PHB 3-Phase ke 1-Phase (Bagi Beban R–S–T)',
+    summaryEn:
+      'Beginner 3-phase bridge: split 400V/230V R-S-T supply via MCB 3P into 3 balanced 1-phase branch groups (R, S, T).',
+    summaryId:
+      'Jembatan pemula 3-phase: bagi suplai R-S-T 400V/230V lewat MCB 3P ke 3 grup MCB 1-phase secara seimbang.',
+    standardRef: 'IEC 60364 / PUIL §314',
+    ready: true,
+  },
+  {
+    id: 'motor-dol',
+    moduleId: 'motor3p',
+    level: 2,
     titleEn: '3-Phase Motor DOL Starter (400V R-S-T)',
     titleId: 'Kontrol Motor 3-Phase DOL Starter (400V R-S-T)',
     summaryEn:
@@ -165,7 +178,7 @@ export const EXERCISES: ExerciseMeta[] = [
   {
     id: 'motor-fwd-rev',
     moduleId: 'motor3p',
-    level: 2,
+    level: 3,
     titleEn: '3-Phase Motor Forward–Reverse (400V Interlock)',
     titleId: 'Kontrol Motor 3-Phase Forward–Reverse (Interlock 400V)',
     summaryEn:
