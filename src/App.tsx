@@ -346,6 +346,15 @@ export function App() {
   const t = TRANSLATIONS[locale]
   const currentLayout = LIGHTING_LAYOUTS[activeExercise]
   const activeComponents = useMemo(() => {
+    const isFullCustomBoard = customComponents.some(
+      (c) => c.kind === 'supply' || c.kind === 'supply-3p',
+    )
+    if (isFullCustomBoard) {
+      return customComponents.map((c) => {
+        const w = wattageOverrides[c.id]
+        return w !== undefined ? { ...c, watts: w } : c
+      })
+    }
     const base = currentLayout.components.map((c) => {
       const swapId = componentSwaps[c.id]
       const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c

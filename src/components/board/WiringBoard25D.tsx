@@ -6,6 +6,7 @@ import {
   Box,
   Compass,
   Copy,
+  FileCode2,
   Gauge,
   LayoutGrid,
   Maximize2,
@@ -46,6 +47,7 @@ import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
 import type {
   BoardComponentDef,
+  CircuitLoadoutJson,
   ExerciseId,
   SimulationResult,
   WireConnection,
@@ -75,6 +77,7 @@ import {
   playTestpenBeep,
 } from '../../utils/soundFx'
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
+import { BlueprintImportModal } from './BlueprintImportModal'
 import { Component25D } from './Component25D'
 import { HardwarePickerModal } from './HardwarePickerModal'
 import { ThreePhaseGuideModal } from './ThreePhaseGuideModal'
@@ -454,10 +457,31 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     selectComponent,
     setActiveExercise,
     loadPreset,
+    loadCustomLoadout,
     clearWires,
   } = useLabStore()
 
   const [academyOpen, setAcademyOpen] = useState(false)
+  const [blueprintOpen, setBlueprintOpen] = useState(false)
+
+  const handleApplyBlueprint = (
+    loadout: CircuitLoadoutJson,
+    summaryLabel: string,
+  ) => {
+    const meta = EXERCISES.find((ex) => ex.id === loadout.exerciseId)
+    loadCustomLoadout(
+      loadout.exerciseId,
+      meta?.moduleId ?? 'lighting',
+      loadout.wires,
+      loadout.mcbClosed,
+      loadout.positionOverrides ?? {},
+      loadout.customComponents ?? [],
+    )
+    if (useLabStore.getState().guidedMode) {
+      toggleGuidedMode()
+    }
+    pushToast(summaryLabel, 'success')
+  }
 
   const handleStartThreePhaseTutorial = (
     exerciseId: ExerciseId,
@@ -523,15 +547,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const layout = LIGHTING_LAYOUTS[activeExercise]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
 
-  const effectiveComponents: BoardComponentDef[] = [
-    ...layout.components.map((c) => {
-      const swapId = componentSwaps[c.id]
-      const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
-      const w = wattageOverrides[c.id]
-      return w !== undefined ? { ...swapped, watts: w } : swapped
-    }),
-    ...customComponents,
-  ].map((c) =>
+  const isFullCustomBoard = customComponents.some(
+    (c) => c.kind === 'supply' || c.kind === 'supply-3p',
+  )
+  const effectiveComponents: BoardComponentDef[] = (
+    isFullCustomBoard
+      ? customComponents.map((c) => {
+          const w = wattageOverrides[c.id]
+          return w !== undefined ? { ...c, watts: w } : c
+        })
+      : [
+          ...layout.components.map((c) => {
+            const swapId = componentSwaps[c.id]
+            const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
+            const w = wattageOverrides[c.id]
+            return w !== undefined ? { ...swapped, watts: w } : swapped
+          }),
+          ...customComponents,
+        ]
+  ).map((c) =>
     positionOverrides[c.id]
       ? { ...c, x: positionOverrides[c.id].x, y: positionOverrides[c.id].y }
       : c,
@@ -555,7 +589,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     ? getWattageOptionsForKind(selectedComp.kind)
     : []
 
-  const customCompIds = new Set(customComponents.map((c) => c.id))
+  const customCompIds = new Set(
+    customComponents
+      .filter((c) => c.kind !== 'supply' && c.kind !== 'supply-3p')
+      .map((c) => c.id),
+  )
 
   const guidedStep = guidedMode
     ? getNextGuidedStep(effectiveComponents, wires, layout.presets.correct)
@@ -916,6 +954,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       } else if (
         (e.key === 'Delete' || e.key === 'Backspace') &&
         selectedComp &&
+        selectedComp.kind !== 'supply' &&
+        selectedComp.kind !== 'supply-3p' &&
         customComponents.some((c) => c.id === selectedComp.id)
       ) {
         e.preventDefault()
@@ -1380,6 +1420,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <BookOpen size={13} />
             <span>{locale === 'en' ? '3Φ Academy' : 'Belajar 3Φ'}</span>
+          </button>
+          <button
+            id="btn-blueprint-studio"
+            type="button"
+            className="blueprint-trigger-btn"
+            onClick={() => setBlueprintOpen(true)}
+            title={
+              locale === 'en'
+                ? 'Offline Blueprint & Diagram Importer (Text BOM, SVG, DXF, JSON, Image Trace — Zero API)'
+                : 'Import Diagram & Rakit Cepat Offline (Teks BOM, SVG, DXF, JSON, Referensi Gambar — Tanpa API)'
+            }
+          >
+            <FileCode2 size={13} />
+            <span>{locale === 'en' ? 'Import / Build' : 'Import / Rakit'}</span>
           </button>
           {activeModule === 'motor3p' && (
             <span
@@ -3640,6 +3694,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         activeExercise={activeExercise}
         onStartTutorial={handleStartThreePhaseTutorial}
         onClose={() => setAcademyOpen(false)}
+      />
+      <BlueprintImportModal
+        open={blueprintOpen}
+        locale={locale}
+        onApplyLoadout={handleApplyBlueprint}
+        onClose={() => setBlueprintOpen(false)}
       />
     </div>
   )

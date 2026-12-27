@@ -987,12 +987,29 @@ export const useLabStore = create<LabState>((set, get) => ({
     }))
     const isMotorExercise =
       exerciseId === 'motor-dol' || exerciseId === 'motor-fwd-rev'
+    const customSwitchDefaults: Record<string, boolean> = {}
+    for (const comp of customComponents) {
+      if (comp.kind === 'switch-series') {
+        customSwitchDefaults[`${comp.id}:1`] = true
+        customSwitchDefaults[`${comp.id}:2`] = true
+      } else if (comp.kind === 'switch-triple') {
+        customSwitchDefaults[`${comp.id}:1`] = true
+        customSwitchDefaults[`${comp.id}:2`] = true
+        customSwitchDefaults[`${comp.id}:3`] = true
+      } else if (comp.kind === 'switch-hotel' || comp.kind === 'switch-cross') {
+        customSwitchDefaults[comp.id] = false
+      } else if (comp.kind.startsWith('switch-')) {
+        customSwitchDefaults[comp.id] = true
+      }
+    }
+    const hasLdr = customComponents.some((c) => c.kind === 'ldr')
     set((state) => ({
       activeExercise: exerciseId,
       activeModule: moduleId,
       wires: loadedWires,
       positionOverrides,
       customComponents,
+      componentSwaps: {},
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed,
@@ -1000,6 +1017,8 @@ export const useLabStore = create<LabState>((set, get) => ({
       latchedContactorIds: isMotorExercise && mcbClosed ? ['km1'] : [],
       dimmerLevels: {},
       torTripped: false,
+      elcbTripped: false,
+      ...(hasLdr ? { ldrNightMode: true } : {}),
       highlightedPins: [],
       selectedComponentId: null,
       switchStates: {
@@ -1011,6 +1030,7 @@ export const useLabStore = create<LabState>((set, get) => ({
         'pb-start': false,
         'pb-rev': false,
         'pb-stop': false,
+        ...customSwitchDefaults,
       },
     }))
   },
