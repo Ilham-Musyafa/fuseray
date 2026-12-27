@@ -394,15 +394,15 @@ export function Component25D({
             <circle cx={width - 10} cy={10} r={2.2} fill="#94A3B8" stroke="#0F172A" strokeWidth={0.7} />
             {/* Top PHB feeder micro-header + live emerald LED */}
             <text
-              x={20}
-              y={13.5}
-              fill="#94A3B8"
+              x={18}
+              y={14}
+              fill="#CBD5E1"
               fontFamily="JetBrains Mono, monospace"
-              fontSize={7}
+              fontSize={8.5}
               fontWeight={700}
-              letterSpacing={0.6}
+              letterSpacing={0.4}
             >
-              PHB · kWh FEEDER
+              {locale === 'en' ? 'MAIN AC SUPPLY' : 'SUMBER LISTRIK'}
             </text>
             <circle cx={width - 21} cy={11} r={2.8} fill="#22C55E" stroke="#86EFAC" strokeWidth={0.7} />
 
@@ -1758,13 +1758,15 @@ export function Component25D({
                   : '#475569'
               }
               fontFamily="JetBrains Mono, monospace"
-              fontSize={8}
+              fontSize={9.5}
               fontWeight={700}
             >
               {isSocketLive
                 ? isSocketGrounded
                   ? `${tag} · ${standardSpec.voltage}V PE✓`
-                  : `${tag} · NO PE!`
+                  : locale === 'en'
+                    ? `${tag} · NO GROUND!`
+                    : `${tag} · BELUM GROUND!`
                 : `${tag} · ${standardSpec.socketRating}`}
             </text>
           </>
@@ -2510,14 +2512,14 @@ export function Component25D({
         const isMcb = kind === 'mcb'
         const isDensePins = pins.length >= 10
         const badgeW = isDensePins
-          ? Math.max(20, Math.min(34, Math.ceil(pin.label.length * 5.2 + 5)))
-          : Math.max(22, Math.min(42, Math.ceil(pin.label.length * 6 + 8)))
+          ? Math.max(22, Math.min(38, Math.ceil(pin.label.length * 5.8 + 6)))
+          : Math.max(26, Math.min(50, Math.ceil(pin.label.length * 7.2 + 10)))
         const labelX = isMcb
           ? pin.id === 'PE'
-            ? 23
-            : -(badgeW / 2 + 11)
+            ? 26
+            : -(badgeW / 2 + 12)
           : 0
-        const labelY = isMcb ? 3 : isTopPin ? 20 : -13
+        const labelY = isMcb ? 4 : isTopPin ? 23 : -14
 
         return (
           <g
@@ -2583,13 +2585,13 @@ export function Component25D({
             {/* High-contrast inward pin label badge */}
             <rect
               x={labelX - badgeW / 2}
-              y={labelY - 9.5}
+              y={labelY - 12}
               width={badgeW}
-              height={12.5}
-              rx={3.5}
-              fill={isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(11, 14, 19, 0.92)'}
-              stroke={isLight ? '#CBD5E1' : '#334155'}
-              strokeWidth={0.75}
+              height={16}
+              rx={4}
+              fill={isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(11, 14, 19, 0.94)'}
+              stroke={isLight ? '#94A3B8' : '#475569'}
+              strokeWidth={0.9}
               pointerEvents="none"
             />
             <text
@@ -2601,11 +2603,11 @@ export function Component25D({
                   ? '#D97706'
                   : isLight
                     ? '#0F172A'
-                    : '#F1F5F9'
+                    : '#F8FAFC'
               }
               fontFamily="JetBrains Mono, monospace"
-              fontSize={isDensePins ? 7.5 : 8.5}
-              fontWeight={700}
+              fontSize={isDensePins ? 8.5 : 11}
+              fontWeight={800}
               pointerEvents="none"
             >
               {pin.label}
@@ -2679,9 +2681,9 @@ export function Component25D({
             : height + 24
         }
         textAnchor="middle"
-        fill={isLight ? '#334155' : '#CBD5E1'}
-        fontSize={11.5}
-        fontWeight={600}
+        fill={isLight ? '#1E293B' : '#E2E8F0'}
+        fontSize={13.5}
+        fontWeight={700}
       >
         {label}
       </text>

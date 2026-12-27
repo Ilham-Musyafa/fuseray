@@ -7851,6 +7851,429 @@
       justify-content: center;
     }
   }
+
+  /* =====================================================================
+     AUDIT UX OVERHAUL (P0 / P1 / P2):
+     - Docked Guide/Challenge banners (never cover MCB / Lamp titles)
+     - Top-center Component Action Bar (never collides with Zoom rail)
+     - Non-overlapping Wire Color Studio + full-width Sorot Pin CTA
+     - Wider desktop exercise dropdown + no-clip 1280px toolbar
+     - Labeled Zoom Rail Lock/Rotate pills
+     - Lab Report Preview Modal + Mobile Quick Tools + >=40px touch targets
+     ===================================================================== */
+
+  /* 1. Wider exercise dropdown on desktop + Starter Guide button */
+  @media (min-width: 1025px) {
+    .exercise-select {
+      max-inline-size: 365px;
+      min-inline-size: 250px;
+    }
+  }
+
+  .onboarding-topbar-btn {
+    border-color: color-mix(in srgb, var(--accent-primary) 35%, var(--border-subtle));
+    color: var(--accent-primary);
+    font-weight: 700;
+  }
+
+  .onboarding-topbar-btn:hover {
+    background-color: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface));
+  }
+
+  /* 2. Dock Guide / Challenge / Move banners cleanly above SVG board (never overlapping row 1 components) */
+  .board-top-overlays {
+    position: static;
+    inset: auto;
+    inline-size: 100%;
+    padding: 0.25rem 0.65rem 0.15rem;
+    flex-shrink: 0;
+    pointer-events: auto;
+    z-index: 12;
+  }
+
+  .board-top-overlays > * {
+    flex: 1 1 auto;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+
+  /* 3. Move Selected Component Action Bar to top-center of stage so it NEVER collides with bottom-right Zoom Rail */
+  .board-floating-bar {
+    inset-block-start: 0.65rem;
+    inset-block-end: auto;
+    z-index: 32;
+    max-inline-size: calc(100% - 1.5rem);
+  }
+
+  /* 4. Labeled Zoom Rail pills (Lock / Rotate) replacing confusing duplicate lock icons */
+  .zoom-rail-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    block-size: 28px;
+    padding: 0 0.55rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  }
+
+  .zoom-rail-pill:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+  }
+
+  .zoom-rail-pill.zoom-rail-lock-active,
+  .zoom-rail-pill.zoom-rail-btn-active {
+    background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface));
+    color: var(--accent-primary);
+    border-color: color-mix(in srgb, var(--accent-primary) 45%, var(--border-subtle));
+  }
+
+  /* 5. Wire Color Studio: normal scroll flow (never overlapping Inspector/Troubleshooter cards) */
+  .mentor-core-wrap {
+    flex: 0 0 auto;
+  }
+
+  .wire-color-panel {
+    position: static;
+    margin-block-start: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .wire-color-panel .wire-swatch-grid,
+  .wire-color-panel .wire-color-swatches {
+    flex-wrap: wrap;
+    padding-inline-end: 0.2rem;
+  }
+
+  .custom-color-wheel {
+    flex-shrink: 0;
+    margin-inline-end: 2px;
+  }
+
+  /* 6. Full-width block Sorot Pin button on its own line below error text */
+  .diag-pin-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
+    margin-block-start: 0.48rem;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  /* 7. Desktop Canvas Toolbar ergonomics (32px height, 12.5px text, zero right-edge clip at 1280px) */
+  @media (min-width: 769px) {
+    .board-hud-right {
+      flex-wrap: wrap;
+      row-gap: 0.35rem;
+    }
+
+    .board-hud-right .board-tool-btn,
+    .board-hud-status-group .guidebook-trigger-btn,
+    .board-hud-status-group .schematic-trigger-btn,
+    .board-hud-status-group .academy-trigger-btn,
+    .board-hud-status-group .blueprint-trigger-btn {
+      min-block-size: 31px;
+      font-size: 0.77rem;
+      padding-inline: 0.56rem;
+    }
+  }
+
+  @media (min-width: 769px) and (max-width: 1380px) {
+    .board-hud-right {
+      gap: 0.28rem;
+    }
+
+    .board-hud-right .board-tool-btn {
+      padding-inline: 0.46rem;
+      font-size: 0.74rem;
+    }
+  }
+
+  /* 8. Mobile Quick Electrical Tools card inside Tools & Wire tab */
+  .mobile-tools-quick-card {
+    padding: 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .mobile-tools-quick-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .mobile-tools-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  .mobile-tool-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    padding: 0.72rem 0.78rem;
+    min-block-size: 64px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .mobile-tool-tile span {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .mobile-tool-tile small {
+    font-size: 0.71rem;
+    color: var(--text-muted);
+    line-height: 1.25;
+  }
+
+  .mobile-tool-tile-active {
+    border-color: var(--accent-primary);
+    background: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface));
+    color: var(--accent-primary);
+  }
+
+  /* 9. Lab Report Preview Modal */
+  .report-preview-card {
+    inline-size: min(540px, calc(100vw - 1.5rem));
+    max-block-size: min(86vh, 680px);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .report-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .report-preview-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .report-preview-icon {
+    inline-size: 34px;
+    block-size: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface));
+    color: var(--accent-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .report-preview-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .report-preview-sub {
+    margin: 0.15rem 0 0;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .report-preview-body {
+    padding: 1rem 1.15rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+  }
+
+  .report-preview-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .report-metric-box {
+    padding: 0.68rem 0.78rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.18rem;
+  }
+
+  .report-metric-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .report-metric-val {
+    font-size: 0.88rem;
+    color: var(--text-primary);
+  }
+
+  .report-metric-val.metric-safe {
+    color: #16a34a;
+  }
+
+  .report-metric-val.metric-warn {
+    color: #d97706;
+  }
+
+  .report-metric-val.metric-danger {
+    color: #dc2626;
+  }
+
+  .report-preview-section h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .report-ok-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.72rem 0.85rem;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, #16a34a 11%, var(--bg-surface));
+    border: 1px solid color-mix(in srgb, #16a34a 35%, var(--border-subtle));
+    color: #15803d;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .report-violation-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .report-violation-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.62rem 0.75rem;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, #dc2626 8%, var(--bg-surface));
+    border: 1px solid color-mix(in srgb, #dc2626 28%, var(--border-subtle));
+    color: var(--text-primary);
+    font-size: 0.78rem;
+  }
+
+  .report-violation-item svg {
+    color: #dc2626;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .report-violation-item p {
+    margin: 0.15rem 0 0;
+    color: var(--text-secondary);
+    line-height: 1.35;
+  }
+
+  .report-preview-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    padding: 0.85rem 1.15rem;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-elevated);
+  }
+
+  .report-btn-secondary {
+    padding: 0.52rem 0.9rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .report-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.54rem 1.05rem;
+    border-radius: var(--radius-md);
+    border: none;
+    background: var(--accent-primary);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* 10. Mobile (<= 640px) touch ergonomics, bottom tab clearance & no clipped swatches */
+  @media (max-width: 640px) {
+    .floating-mentor[data-mobile-view='mentor'] .mentor-content,
+    .floating-mentor[data-mobile-view='tools'] .mentor-content {
+      padding-block-end: 5.5rem;
+    }
+
+    .floating-dock .wire-pill,
+    .floating-dock .mcb-dock-btn,
+    .floating-dock .clear-dock-btn,
+    .floating-dock .save-dock-btn,
+    .floating-dock .dock-more-btn {
+      min-block-size: 40px;
+    }
+
+    .locale-btn,
+    .mobile-settings-trigger {
+      min-block-size: 36px;
+      min-inline-size: 36px;
+    }
+
+    .zoom-rail-btn,
+    .zoom-rail-pill {
+      min-block-size: 36px;
+    }
+
+    .zoom-rail-pill span {
+      display: none;
+    }
+  }
 }
 
 

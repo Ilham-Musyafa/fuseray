@@ -882,13 +882,13 @@ export function IecSchematicModal({
                 IEC 60617 / PUIL · {exerciseTitle.toUpperCase()}
               </text>
               <text x={24} y={114} fontSize={9} fontWeight={700} fill="#94A3B8" fontFamily="JetBrains Mono, monospace">
-                SUPPLY / PROT
+                {locale === 'en' ? 'SUPPLY / PROT' : 'SUMBER / PENGAMAN'}
               </text>
               <text x={24} y={312} fontSize={9} fontWeight={700} fill="#94A3B8" fontFamily="JetBrains Mono, monospace">
-                CONTROL
+                {locale === 'en' ? 'CONTROL' : 'KONTROL'}
               </text>
               <text x={24} y={507} fontSize={9} fontWeight={700} fill="#94A3B8" fontFamily="JetBrains Mono, monospace">
-                LOADS
+                {locale === 'en' ? 'LOADS' : 'BEBAN'}
               </text>
 
               {/* Live Status Stamp (Top-Right) */}
@@ -928,10 +928,16 @@ export function IecSchematicModal({
                   fontFamily="JetBrains Mono, monospace"
                 >
                   {sim.isSafePass
-                    ? `✓ IEC PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+                    ? locale === 'en'
+                      ? `✓ SAFE PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
+                      : `✓ AMAN · ${sim.loadWatts}W (${sim.loadAmps}A)`
                     : sim.shortCircuit
-                      ? '⚡ SHORT CIRCUIT TRIP'
-                      : `${wires.length} WIRES · ${sim.loadWatts}W`}
+                      ? locale === 'en'
+                        ? '⚡ SHORT CIRCUIT TRIP'
+                        : '⚡ MCB TRIP · KORSLETING'
+                      : locale === 'en'
+                        ? `${wires.length} WIRES · ${sim.loadWatts}W`
+                        : `${wires.length} KABEL · ${sim.loadWatts}W`}
                 </text>
               </g>
 

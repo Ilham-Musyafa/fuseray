@@ -601,7 +601,7 @@ export function HardwarePickerModal({
       className="hw-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={locale === 'en' ? 'Lighting Hardware Catalog' : 'Katalog Komponen Penerangan'}
+      aria-label={locale === 'en' ? 'Electrical Parts Catalog' : 'Katalog Alat Listrik'}
       onClick={onClose}
     >
       <div className="hw-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -614,20 +614,20 @@ export function HardwarePickerModal({
               <h2 className="hw-modal-title">
                 {mode === 'swap'
                   ? locale === 'en'
-                    ? `Swap Hardware${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
+                    ? `Swap Part${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                     : `Ganti Komponen${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                   : locale === 'en'
-                    ? `Lighting Hardware Library (${LIGHTING_HARDWARE_CATALOG.length} Components)`
-                    : `Katalog Komponen Penerangan (${LIGHTING_HARDWARE_CATALOG.length} Alat)`}
+                    ? `Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} Parts)`
+                    : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} Komponen)`}
               </h2>
               <p className="hw-modal-sub">
                 {mode === 'swap'
                   ? locale === 'en'
-                    ? 'Choose any switch, lamp, and standard wattage to replace the selected unit in-place.'
-                    : 'Pilih saklar, lampu, dan ukuran Watt standar untuk mengganti komponen terpilih.'
+                    ? 'Pick any compatible switch, lamp, socket, or breaker to replace the selected part.'
+                    : 'Pilih saklar, lampu, stop kontak, atau MCB untuk mengganti komponen terpilih.'
                   : locale === 'en'
-                    ? 'Hover any card to inspect real-world specs & terminals, pick wattage, then click to place.'
-                    : 'Arahkan kursor untuk melihat detail & terminal kabel, pilih Watt, lalu klik untuk memasang.'}
+                    ? 'Hover any card to inspect specs & terminals, pick wattage if applicable, then click to place.'
+                    : 'Arahkan kursor untuk melihat detail & terminal kabel, lalu klik untuk memasang ke papan.'}
               </p>
             </div>
           </div>

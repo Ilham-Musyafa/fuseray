@@ -401,8 +401,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [showStudioZoom, setShowStudioZoom] = useState(false)
+  const [brokenStudioCompId, setBrokenStudioCompId] = useState<string | null>(null)
   const [boardZoomed, setBoardZoomed] = useState(false)
-  const [zoomLevel, setZoomLevel] = useState(1)
+  const [zoomLevel, setZoomLevel] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 640 ? 1.08 : 1,
+  )
   const [zoomLocked, setZoomLocked] = useState(false)
   const zoomRailRef = useRef<HTMLElement | null>(null)
   const lastZoomLockToastRef = useRef(0)
@@ -1713,34 +1716,40 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           : '🔥 TOR 95–96 TRIP · BEBAN LEBIH'
         : sim.violations.length > 0
           ? locale === 'en'
-            ? `⚠ ${sim.violations.length} PUIL ISSUE`
-            : `⚠ ${sim.violations.length} PELANGGARAN PUIL`
+            ? `⚠ ${sim.violations.length} Wiring Issue${sim.violations.length > 1 ? 's' : ''}`
+            : `⚠ ${sim.violations.length} Masalah Kabel`
           : sim.motorRunning
-            ? `✓ 3Φ MOTOR RUNNING · ${sim.loadWatts}W (${sim.loadAmps}A)`
+            ? locale === 'en'
+              ? `✓ 3-Phase Motor ON · ${sim.loadWatts}W (${sim.loadAmps}A)`
+              : `✓ Motor 3-Fasa Aktif · ${sim.loadWatts}W (${sim.loadAmps}A)`
             : sim.isSafePass
-              ? `✓ ${standardSpec.shortLabel.split(' ')[0]} PASS · ${sim.loadWatts}W (${sim.loadAmps}A)`
-              : `${t.workbenchReadyBadge} · ${sim.loadWatts}W`
+              ? locale === 'en'
+                ? `✓ Circuit Safe · ${sim.loadWatts}W`
+                : `✓ Rangkaian Aman · ${sim.loadWatts}W`
+              : locale === 'en'
+                ? `Power: ${sim.loadWatts}W`
+                : `Daya: ${sim.loadWatts}W`
 
   const boardHintText = editLayoutMode
     ? locale === 'en'
-      ? '✋ Edit Layout Active — Drag any component to reposition · Add new hardware above'
-      : '✋ Mode Edit Tata Letak — Geser komponen mana saja di papan · Tambah komponen baru di atas'
+      ? '✋ Move Mode Active — Drag any part on the board to reposition'
+      : '✋ Mode Geser Aktif — Tarik komponen mana saja di papan untuk merapikan posisi'
     : multimeterMode
       ? locale === 'en'
-        ? '📟 AVO Meter Active — Click Pin 1 (Red +) then Pin 2 (Black COM) to measure Volt AC or Ohm/Beep'
-        : '📟 Multimeter Aktif — Klik Pin 1 (Merah +) lalu Pin 2 (Hitam COM) untuk ukur Volt AC / Ohm'
+        ? '📟 Multimeter (AVO) Active — Click Pin 1 (Red +) then Pin 2 (Black COM) to measure Volt AC or Ohm'
+        : '📟 Multimeter (AVO) Aktif — Klik Pin 1 (Merah +) lalu Pin 2 (Hitam COM) untuk ukur Volt AC / Ohm'
       : testpenMode
         ? locale === 'en'
-          ? `⚡ Testpen ${standardSpec.voltage}V Active — Click any brass terminal pin to probe live voltage`
-          : `⚡ Testpen ${standardSpec.voltage}V Aktif — Klik baut terminal mana saja untuk cek tegangan fase`
+          ? `⚡ Testpen ${standardSpec.voltage}V Active — Click any brass terminal pin to check live power`
+          : `⚡ Tespen ${standardSpec.voltage}V Aktif — Klik baut terminal mana saja untuk cek tegangan listrik`
         : paintMode
           ? locale === 'en'
             ? '🎨 Paint Mode Active — Click any wire to repaint it with your chosen color'
             : '🎨 Mode Cat Aktif — Klik kabel mana saja untuk mengganti warnanya'
           : pendingPin
             ? locale === 'en'
-              ? 'Click empty board to add 90° bend point · Click destination pin to finish · Esc to cancel'
-              : 'Klik area papan untuk menambah tekukan kabel · Klik pin tujuan untuk selesai · Esc untuk batal'
+              ? 'Click empty board to add 90° bend · Click destination pin to finish · Esc to cancel'
+              : 'Klik area papan untuk tekukan siku · Klik pin tujuan untuk selesai · Esc untuk batal'
             : t.wiringHint
 
   const spawnOptions: { kind: SpawnableComponentKind; labelEn: string; labelId: string }[] = [
@@ -1949,7 +1958,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             }
           >
             <GitBranch size={13} />
-            <span>{locale === 'en' ? 'IEC Schematic' : 'Skema IEC'}</span>
+            <span>{locale === 'en' ? 'Schematic' : 'Diagram Skema'}</span>
           </button>
           <button
             id="btn-3p-academy"
@@ -1959,11 +1968,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             title={
               locale === 'en'
                 ? 'Open 3-Phase Starter Academy (400V basics, hardware guide & interactive tutorials)'
-                : 'Buka Akademi Starter 3-Phase (dasar 400V, alat starter & tutorial interaktif)'
+                : 'Buka Panduan Dasar 3-Fasa (dasar 400V, alat starter & tutorial interaktif)'
             }
           >
             <BookOpen size={13} />
-            <span>{locale === 'en' ? '3Φ Academy' : 'Belajar 3Φ'}</span>
+            <span>{locale === 'en' ? '3-Phase Guide' : 'Dasar 3-Fasa'}</span>
           </button>
           <button
             id="btn-blueprint-studio"
@@ -1973,11 +1982,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             title={
               locale === 'en'
                 ? 'Offline Blueprint & Diagram Importer (Text BOM, SVG, DXF, JSON, Image Trace — Zero API)'
-                : 'Import Diagram & Rakit Cepat Offline (Teks BOM, SVG, DXF, JSON, Referensi Gambar — Tanpa API)'
+                : 'Impor Diagram & Susun Cepat Offline (Teks, SVG, DXF, JSON, Referensi Gambar — Tanpa API)'
             }
           >
             <FileCode2 size={13} />
-            <span>{locale === 'en' ? 'Import / Build' : 'Import / Rakit'}</span>
+            <span>{locale === 'en' ? 'Import / Build' : 'Impor / Susun'}</span>
           </button>
           {activeModule === 'motor3p' && (
             <span
@@ -1992,7 +2001,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               title={
                 locale === 'en'
                   ? `3-Phase Load Balance (${sim.phaseImbalancePct}% imbalance)`
-                  : `Keseimbangan Beban 3-Phase (ketidakseimbangan ${sim.phaseImbalancePct}%)`
+                  : `Keseimbangan Beban 3-Fasa (selisih ${sim.phaseImbalancePct}%)`
               }
             >
               R:{sim.phaseLoads.L1}W · S:{sim.phaseLoads.L2}W · T:{sim.phaseLoads.L3}W
@@ -2004,19 +2013,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               className={`thermal-load-pill thermal-${thermalState}`}
               title={
                 locale === 'en'
-                  ? `MCB C${mcbRatingAmps} Thermal Load: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
-                  : `Beban Termal MCB C${mcbRatingAmps}: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+                  ? `MCB C${mcbRatingAmps} Load: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+                  : `Beban MCB C${mcbRatingAmps}: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
               }
             >
               <Flame size={12} />
               <span>
                 {thermalState === 'critical'
                   ? locale === 'en'
-                    ? `TRIP · C${mcbRatingAmps}`
-                    : `TRIP · C${mcbRatingAmps}`
+                    ? `MCB TRIP`
+                    : `MCB TRIP`
                   : thermalState === 'warm'
-                    ? `${thermalLoadPct}% 🔥 C${mcbRatingAmps}`
-                    : `${thermalLoadPct}% · C${mcbRatingAmps}`}
+                    ? locale === 'en'
+                      ? `MCB Load: ${thermalLoadPct}% 🔥`
+                      : `Beban MCB: ${thermalLoadPct}% 🔥`
+                    : locale === 'en'
+                      ? `MCB Load: ${thermalLoadPct}% (Safe)`
+                      : `Beban MCB: ${thermalLoadPct}% (Aman)`}
               </span>
             </span>
           )}
@@ -2030,8 +2043,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={() => setPickerMode('add')}
             title={
               locale === 'en'
-                ? `Open Visual Lighting Hardware Library (${LIGHTING_HARDWARE_CATALOG.length} components)`
-                : `Buka Katalog Visual Komponen Penerangan (${LIGHTING_HARDWARE_CATALOG.length} alat)`
+                ? `Open Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
+                : `Buka Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
             }
           >
             <LayoutGrid size={13} />
@@ -2087,11 +2100,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             title={
               locale === 'en'
                 ? 'Toggle Testpen phase detector (T)'
-                : 'Aktifkan Testpen cek fasa 230V (T)'
+                : 'Aktifkan Tespen cek listrik 230V (T)'
             }
           >
             <Zap size={13} />
-            <span>Testpen</span>
+            <span>{locale === 'en' ? 'Testpen' : 'Tespen'}</span>
           </button>
           <button
             id="btn-hud-avo"
@@ -2105,12 +2118,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={toggleMultimeterMode}
             title={
               locale === 'en'
-                ? 'Toggle Digital AVO Meter (A)'
-                : 'Aktifkan AVO Meter Digital (A)'
+                ? 'Toggle Digital Multimeter / AVO (A)'
+                : 'Aktifkan Multimeter (AVO) Digital (A)'
             }
           >
             <Gauge size={13} />
-            <span>AVO</span>
+            <span>{locale === 'en' ? 'Multimeter' : 'Multimeter'}</span>
           </button>
           <button
             id="btn-hud-move"
@@ -2171,12 +2184,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={handleToggleView3d}
             title={
               locale === 'en'
-                ? 'Toggle Semi-3D Tiltable Tabletop Workbench View'
-                : 'Aktifkan Tampilan Meja Praktik Semi-3D (bisa diputar & dimiringkan)'
+                ? 'Toggle Semi-3D Tiltable Tabletop View'
+                : 'Aktifkan Tampilan 3D Meja Praktik (bisa diputar & dimiringkan)'
             }
           >
             <Box size={14} />
-            <span>{view3dMode ? '2D Flat' : '3D Desk'}</span>
+            <span>
+              {locale === 'en'
+                ? view3dMode
+                  ? '2D View'
+                  : '3D View'
+                : view3dMode
+                  ? 'Tampilan 2D'
+                  : 'Tampilan 3D'}
+            </span>
           </button>
           <button
             id="btn-undo"
@@ -3354,10 +3375,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           textAnchor="middle"
           fill={isLight ? '#94A3B8' : '#334155'}
           fontFamily="JetBrains Mono, monospace"
-          fontSize={10}
-          letterSpacing="0.16em"
+          fontSize={10.5}
+          fontWeight={600}
+          letterSpacing="0.14em"
         >
-          IEC 60364 / PUIL CONDUIT CHANNEL
+          {locale === 'en' ? 'CABLE CONDUIT CHANNEL' : 'JALUR PIPA KABEL'}
         </text>
 
         {/* Volumetric 3D / 2.5D Hardware Components */}
@@ -4453,7 +4475,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           role="region"
           aria-label={locale === 'en' ? 'Selected Component Actions' : 'Aksi Komponen Terpilih'}
         >
-          {getHardwareStudioPreview(selectedComp.kind) && (
+          {getHardwareStudioPreview(selectedComp.kind) &&
+            brokenStudioCompId !== selectedComp.id && (
             <div className="floating-studio-wrap">
               <button
                 id="btn-studio-photo-zoom"
@@ -4469,8 +4492,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               >
                 <img
                   src={getHardwareStudioPreview(selectedComp.kind)}
-                  alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+                  alt=""
                   className="floating-studio-thumb"
+                  onError={() => {
+                    setBrokenStudioCompId(selectedComp.id)
+                    setShowStudioZoom(false)
+                  }}
                 />
               </button>
               {showStudioZoom && (
@@ -4484,6 +4511,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     src={getHardwareStudioPreview(selectedComp.kind)}
                     alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
                     className="studio-photo-zoom-img"
+                    onError={() => {
+                      setBrokenStudioCompId(selectedComp.id)
+                      setShowStudioZoom(false)
+                    }}
                   />
                   <div className="studio-photo-zoom-caption">
                     <span>{locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}</span>
@@ -4835,8 +4866,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           type="button"
           className={
             zoomLocked
-              ? 'zoom-rail-btn zoom-rail-lock-active'
-              : 'zoom-rail-btn'
+              ? 'zoom-rail-pill zoom-rail-lock-active'
+              : 'zoom-rail-pill'
           }
           aria-pressed={zoomLocked}
           onClick={handleToggleZoomLock}
@@ -4851,7 +4882,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           }
           aria-label={locale === 'en' ? 'Lock zoom' : 'Kunci zoom'}
         >
-          {zoomLocked ? <Lock size={14} /> : <Unlock size={14} />}
+          {zoomLocked ? <Lock size={13} /> : <Unlock size={13} />}
+          <span>{locale === 'en' ? 'Lock' : 'Kunci'}</span>
         </button>
 
         <div className="zoom-rail-divider" />
@@ -4861,8 +4893,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           type="button"
           className={
             boardOrientation === 'horizontal'
-              ? 'zoom-rail-btn zoom-rail-btn-active'
-              : 'zoom-rail-btn'
+              ? 'zoom-rail-pill zoom-rail-btn-active'
+              : 'zoom-rail-pill'
           }
           aria-pressed={boardOrientation === 'horizontal'}
           onClick={handleRotateBoard}
@@ -4879,39 +4911,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             locale === 'en' ? 'Rotate board horizontal' : 'Putar papan horizontal'
           }
         >
-          <RotateCw size={14} />
-        </button>
-
-        <button
-          id="btn-orientation-lock"
-          type="button"
-          className={
-            orientationLocked
-              ? 'zoom-rail-btn zoom-rail-lock-active'
-              : 'zoom-rail-btn'
-          }
-          aria-pressed={orientationLocked}
-          onClick={handleToggleOrientationLock}
-          title={
-            orientationLocked
-              ? locale === 'en'
-                ? 'Orientation Locked — click to unlock'
-                : 'Orientasi Dikunci — klik untuk membuka kunci'
-              : locale === 'en'
-                ? 'Lock board orientation'
-                : 'Kunci orientasi papan'
-          }
-          aria-label={
-            orientationLocked
-              ? locale === 'en'
-                ? 'Unlock orientation'
-                : 'Buka kunci orientasi'
-              : locale === 'en'
-                ? 'Lock orientation'
-                : 'Kunci orientasi'
-          }
-        >
-          {orientationLocked ? <Lock size={14} /> : <Unlock size={14} />}
+          <RotateCw size={13} />
+          <span>{locale === 'en' ? 'Rotate' : 'Putar'}</span>
         </button>
       </aside>
       <Suspense fallback={null}>
