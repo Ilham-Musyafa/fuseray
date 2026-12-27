@@ -109,7 +109,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 116,
         height: 116,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 16, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 16, role: 'common' },
           { id: 'L1', label: 'OUT', dx: 82, dy: 16, role: 'switched' },
         ],
         coachEn:
@@ -202,7 +202,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 148,
         height: 136,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 18, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 18, role: 'common' },
           { id: 'L1', label: 'OUT 1', dx: 74, dy: 18, role: 'switched' },
           { id: 'L2', label: 'OUT 2', dx: 114, dy: 18, role: 'switched' },
         ],
@@ -290,7 +290,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 146,
         height: 136,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 18, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 18, role: 'common' },
           { id: 'T1', label: 'T1', dx: 73, dy: 18, role: 'traveler' },
           { id: 'T2', label: 'T2', dx: 112, dy: 18, role: 'traveler' },
         ],
@@ -312,12 +312,12 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         pins: [
           { id: 'T1', label: 'T1', dx: 34, dy: 18, role: 'traveler' },
           { id: 'T2', label: 'T2', dx: 73, dy: 18, role: 'traveler' },
-          { id: 'COM', label: 'COM', dx: 112, dy: 18, role: 'common' },
+          { id: 'COM', label: 'OUT', dx: 112, dy: 18, role: 'common' },
         ],
         coachEn:
-          'Second SPDT two-way switch. Receives travelers T1 & T2 from Switch A; its COM terminal feeds switched Phase to the corridor lamp.',
+          'Second SPDT two-way switch. Receives travelers T1 & T2 from Switch A; its OUT terminal feeds switched Phase to the corridor lamp.',
         coachId:
-          'Saklar tukar kedua (SPDT). Menerima traveler T1 & T2 dari Saklar A; terminal COM-nya mengirim Fase ke lampu koridor.',
+          'Saklar tukar kedua (SPDT). Menerima traveler T1 & T2 dari Saklar A; terminal OUT-nya mengirim Fasa ke lampu koridor.',
       },
       {
         id: 'lamp1',
@@ -403,7 +403,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 146,
         height: 136,
         pins: [
-          { id: 'COM', label: 'COM', dx: 30, dy: 18, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 30, dy: 18, role: 'common' },
           { id: 'T1', label: 'T1', dx: 73, dy: 18, role: 'traveler' },
           { id: 'T2', label: 'T2', dx: 116, dy: 18, role: 'traveler' },
         ],
@@ -446,12 +446,12 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         pins: [
           { id: 'T1', label: 'T1', dx: 30, dy: 18, role: 'traveler' },
           { id: 'T2', label: 'T2', dx: 73, dy: 18, role: 'traveler' },
-          { id: 'COM', label: 'COM', dx: 116, dy: 18, role: 'switched' },
+          { id: 'COM', label: 'OUT', dx: 116, dy: 18, role: 'switched' },
         ],
         coachEn:
-          'Final SPDT switch. Receives travelers from Cross Switch S2 (B1, B2) and sends switched Phase from COM to Lamp H1.',
+          'Final SPDT switch. Receives travelers from Cross Switch S2 (B1, B2) and sends switched Phase from OUT to Lamp H1.',
         coachId:
-          'Saklar tukar akhir. Menerima traveler dari Saklar Silang S2 (B1, B2) dan meneruskan Fase dari COM ke Lampu H1.',
+          'Saklar tukar akhir. Menerima traveler dari Saklar Silang S2 (B1, B2) dan meneruskan Fasa dari OUT ke Lampu H1.',
       },
     ],
     presets: {
@@ -538,7 +538,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 116,
         height: 116,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 16, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 16, role: 'common' },
           { id: 'L1', label: 'OUT', dx: 82, dy: 16, role: 'switched' },
         ],
         coachEn: 'Controls Group 1 Ceiling Lamp from MCB Q1 (6A) Phase output.',
@@ -628,7 +628,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 116,
         height: 116,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 16, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 16, role: 'common' },
           { id: 'L1', label: 'OUT', dx: 82, dy: 16, role: 'switched' },
         ],
         coachEn:
@@ -716,7 +716,7 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
         width: 116,
         height: 116,
         pins: [
-          { id: 'COM', label: 'COM', dx: 34, dy: 16, role: 'common' },
+          { id: 'COM', label: 'IN', dx: 34, dy: 16, role: 'common' },
           { id: 'L1', label: 'OUT', dx: 82, dy: 16, role: 'switched' },
         ],
         coachEn: 'Phase-interrupting switch downstream of ELCB and MCB.',
@@ -1466,7 +1466,7 @@ export function createCustomComponent(
       width: 146,
       height: 136,
       pins: [
-        { id: 'COM', label: 'COM', dx: 30, dy: 18, role: 'common' },
+        { id: 'COM', label: 'IN', dx: 30, dy: 18, role: 'common' },
         { id: 'T1', label: 'T1', dx: 73, dy: 18, role: 'traveler' },
         { id: 'T2', label: 'T2', dx: 116, dy: 18, role: 'traveler' },
       ],
@@ -1506,7 +1506,7 @@ export function createCustomComponent(
     width: 116,
     height: 116,
     pins: [
-      { id: 'COM', label: 'COM', dx: 34, dy: 16, role: 'common' },
+      { id: 'COM', label: 'IN', dx: 34, dy: 16, role: 'common' },
       { id: 'L1', label: 'OUT', dx: 82, dy: 16, role: 'switched' },
     ],
     coachEn: 'Custom Single-Pole switch added in Edit/Sandbox mode.',

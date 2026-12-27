@@ -63,4 +63,15 @@ describe('Canva-style Smart Alignment Guides & Magnetic Snap', () => {
     expect(snap.guides).toHaveLength(0)
     expect(snap.spacings).toHaveLength(0)
   })
+
+  it('catches horizontal and vertical alignments reliably within the widened 16px magnetic threshold', () => {
+    // lamp1 centerX = 576 -> sock1 aligned x = 518; offset by +14px -> x = 532 should still snap cleanly
+    // lamp1 centerY = 137 -> sock1 aligned y = 79; offset by +13px -> y = 92 should still snap cleanly
+    const snap = computeSmartSnap(sock1, 532, 92, singleComponents, true)
+    expect(snap.snappedX).toBe(true)
+    expect(snap.snappedY).toBe(true)
+    expect(snap.guides.some((g) => g.axis === 'x')).toBe(true)
+    expect(snap.guides.some((g) => g.axis === 'y')).toBe(true)
+  })
 })
+

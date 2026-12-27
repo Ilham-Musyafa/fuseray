@@ -275,12 +275,12 @@ export function describePinRole(
         id: 'Kabel Ground / Arde (PE — pelindung anti-kesetrum)',
       },
       common: {
-        en: 'Switch Input (COM — receives power from MCB)',
-        id: 'Masukan Saklar (COM — terima fasa dari MCB)',
+        en: 'Input (IN) — receives Phase power from MCB',
+        id: 'Input (IN) — masukan Fasa dari MCB',
       },
       switched: {
-        en: 'Switched Output (sends power to Lamp when switch is ON)',
-        id: 'Keluaran Saklar (kirim listrik ke Lampu saat saklar ON)',
+        en: 'Output (OUT) — sends switched Phase to Lamp when ON',
+        id: 'Output (OUT) — keluaran Fasa menuju Lampu saat ON',
       },
       traveler: {
         en: '2-Way Link Wire (connects two switches together)',
@@ -292,11 +292,11 @@ export function describePinRole(
   }
 
   const roleMap: Record<PinDef['role'], { en: string; id: string }> = {
-    phase: { en: `Live Phase (${voltage}V~)`, id: `Fase Bertegangan (${voltage}V~)` },
+    phase: { en: `Live Phase (${voltage}V~)`, id: `Fasa Bertegangan (${voltage}V~)` },
     neutral: { en: 'Neutral Return (0V)', id: 'Netral Balik (0V)' },
     earth: { en: 'Protective Earth (PE Ground)', id: 'Pembumian / Ground (PE)' },
-    common: { en: 'Common Terminal (COM / Input)', id: 'Terminal Umum (COM / Masuk)' },
-    switched: { en: 'Switched Output / Load Feed', id: 'Keluaran Saklar / Beban' },
+    common: { en: 'Input Terminal (IN / COM)', id: 'Terminal Input (IN / Masuk)' },
+    switched: { en: 'Output Terminal (OUT / Load Feed)', id: 'Terminal Output (OUT / Keluar)' },
     traveler: { en: 'Traveler Jumper (2-Way / Cross)', id: 'Kabel Penghubung (Tukar / Silang)' },
   }
   const base = roleMap[pin.role]?.[locale] ?? pin.role

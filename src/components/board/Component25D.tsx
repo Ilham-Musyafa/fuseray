@@ -54,7 +54,7 @@ interface Component25DProps {
   onMomentarySwitch?: (switchKey: string, pressed: boolean) => void
   onCycleDimmer?: (componentId: string) => void
   onSelectComponent: (componentId: string) => void
-  onStartDrag?: (componentId: string, e: React.PointerEvent<SVGGElement>) => void
+  onStartDrag?: (componentId: string, e: React.PointerEvent<SVGElement>) => void
   onRemoveCustom?: (componentId: string) => void
 }
 
@@ -2623,11 +2623,18 @@ export function Component25D({
             width={width + 8}
             height={height + 8}
             rx={14}
-            fill="rgba(37, 99, 235, 0.06)"
+            fill="rgba(37, 99, 235, 0.08)"
             stroke="#2563EB"
             strokeWidth={1.8}
             strokeDasharray="6 4"
-            pointerEvents="none"
+            pointerEvents="all"
+            style={{ cursor: 'grab' }}
+            onPointerDown={(e) => {
+              if (onStartDrag) {
+                e.stopPropagation()
+                onStartDrag(id, e)
+              }
+            }}
           />
           {isCustom && onRemoveCustom && (
             <g
