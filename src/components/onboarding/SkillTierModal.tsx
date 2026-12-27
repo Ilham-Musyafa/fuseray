@@ -150,7 +150,7 @@ export function SkillTierModal({
           >
             <div className="skill-tier-badge tier-amber">
               <GraduationCap size={13} />
-              <span>{isEn ? 'VOCATIONAL / SMK' : 'PELAJAR / SMK'}</span>
+              <span>{isEn ? 'INTERMEDIATE' : 'MENENGAH'}</span>
             </div>
             <h3>{isEn ? 'PUIL / IEC Lighting Lab' : 'Praktikum Instalasi PUIL'}</h3>
             <p>

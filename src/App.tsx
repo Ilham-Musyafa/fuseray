@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   Download,
   Moon,
@@ -10,8 +11,10 @@ import {
   Power,
   Printer,
   Save,
+  Settings,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   Trash2,
   Upload,
@@ -101,6 +104,12 @@ export function App() {
   const dockMoreBtnRef = useRef<HTMLButtonElement | null>(null)
   const dockMenuRef = useRef<HTMLDivElement | null>(null)
   const [dockMenuOpen, setDockMenuOpen] = useState(false)
+  const mobilePresetsBtnRef = useRef<HTMLButtonElement | null>(null)
+  const mobilePresetsMenuRef = useRef<HTMLDivElement | null>(null)
+  const [mobilePresetsOpen, setMobilePresetsOpen] = useState(false)
+  const mobileSettingsBtnRef = useRef<HTMLButtonElement | null>(null)
+  const mobileSettingsMenuRef = useRef<HTMLDivElement | null>(null)
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
   const [mentorReport, setMentorReport] = useState<MentorPipelineResult | null>(
     null,
   )
@@ -152,6 +161,61 @@ export function App() {
 
     menuEl.addEventListener('toggle', onToggle)
     return () => menuEl.removeEventListener('toggle', onToggle)
+  }, [])
+
+  useEffect(() => {
+    const pairs: Array<{
+      menu: HTMLDivElement | null
+      trigger: HTMLButtonElement | null
+      setOpen: (v: boolean) => void
+    }> = [
+      {
+        menu: mobilePresetsMenuRef.current,
+        trigger: mobilePresetsBtnRef.current,
+        setOpen: setMobilePresetsOpen,
+      },
+      {
+        menu: mobileSettingsMenuRef.current,
+        trigger: mobileSettingsBtnRef.current,
+        setOpen: setMobileSettingsOpen,
+      },
+    ]
+
+    const cleanups: Array<() => void> = []
+    for (const { menu, trigger, setOpen } of pairs) {
+      if (!menu) continue
+      const onToggle = (event: Event) => {
+        const toggleEvent = event as Event & { newState?: string }
+        const isOpen = toggleEvent.newState === 'open'
+        setOpen(isOpen)
+        if (!isOpen) return
+
+        const supportsAnchor =
+          typeof CSS !== 'undefined' &&
+          typeof CSS.supports === 'function' &&
+          CSS.supports('position-area', 'block-end')
+
+        if (!supportsAnchor && trigger) {
+          const rect = trigger.getBoundingClientRect()
+          menu.style.position = 'fixed'
+          menu.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 6)}px`
+          menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
+          menu.style.left = 'auto'
+          menu.style.bottom = 'auto'
+        } else {
+          menu.style.top = ''
+          menu.style.left = ''
+          menu.style.right = ''
+          menu.style.bottom = ''
+        }
+      }
+      menu.addEventListener('toggle', onToggle)
+      cleanups.push(() => menu.removeEventListener('toggle', onToggle))
+    }
+
+    return () => {
+      for (const cleanup of cleanups) cleanup()
+    }
   }, [])
 
   const handleDockMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -346,6 +410,15 @@ export function App() {
   const t = TRANSLATIONS[locale]
   const currentLayout = LIGHTING_LAYOUTS[activeExercise]
   const activeComponents = useMemo(() => {
+    const isFullCustomBoard = customComponents.some(
+      (c) => c.kind === 'supply' || c.kind === 'supply-3p',
+    )
+    if (isFullCustomBoard) {
+      return customComponents.map((c) => {
+        const w = wattageOverrides[c.id]
+        return w !== undefined ? { ...c, watts: w } : c
+      })
+    }
     const base = currentLayout.components.map((c) => {
       const swapId = componentSwaps[c.id]
       const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
@@ -527,20 +600,13 @@ export function App() {
             ? 'Neutral Fault'
             : 'Salah Netral'
 
-  const skillTierBadge =
-    skillTier === 'beginner'
-      ? { dot: '#16A34A', label: locale === 'en' ? 'Beginner' : 'Awam' }
-      : skillTier === 'technician'
-        ? { dot: '#DC2626', label: locale === 'en' ? 'Pro' : 'Teknisi' }
-        : { dot: '#D97706', label: locale === 'en' ? 'SMK' : 'SMK' }
-
   const visibleWireSpecs = WIRE_SPECS.filter(
     (wire) => activeModule === 'motor3p' || wire.availableInLighting,
   )
 
   return (
     <div className="pro-shell" data-theme={theme} data-mobile-view={mobileView}>
-      {/* Style 3 Floating Top Toolbar (Crisp 1-Row on Desktop) */}
+      {/* Style 3 Floating Top Toolbar (Crisp 1-Row on Desktop, 2-Row Compact on Mobile) */}
       <header className="floating-topbar">
         <div className="brand-group">
           <div className="brand-logo" aria-hidden="true">
@@ -577,7 +643,72 @@ export function App() {
             ))}
           </select>
 
-          <div className="preset-group" aria-label={t.presetsHeading}>
+          <button
+            ref={mobilePresetsBtnRef}
+            id="btn-mobile-presets"
+            type="button"
+            className="mobile-only-control mobile-presets-trigger"
+            popoverTarget="mobile-presets-menu"
+            popoverTargetAction="toggle"
+            aria-haspopup="menu"
+            aria-expanded={mobilePresetsOpen}
+            aria-controls="mobile-presets-menu"
+            title={t.presetsHeading}
+          >
+            <span>Preset</span>
+            <ChevronDown size={13} />
+          </button>
+
+          <div
+            ref={mobilePresetsMenuRef}
+            id="mobile-presets-menu"
+            popover="auto"
+            role="menu"
+            aria-labelledby="btn-mobile-presets"
+            className="top-popover-menu mobile-presets-menu"
+          >
+            <button
+              id="mobile-preset-correct"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                mobilePresetsMenuRef.current?.hidePopover()
+                loadPreset('correct')
+              }}
+            >
+              <CheckCircle2 size={15} color="#16A34A" />
+              <span>{locale === 'en' ? 'Correct Circuit' : 'Rangkaian Benar'}</span>
+            </button>
+            <button
+              id="mobile-preset-short"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                mobilePresetsMenuRef.current?.hidePopover()
+                loadPreset('short')
+              }}
+            >
+              <AlertTriangle size={15} color="#DC2626" />
+              <span>{locale === 'en' ? 'Short Circuit' : 'Korsleting'}</span>
+            </button>
+            <button
+              id="mobile-preset-neutral"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                mobilePresetsMenuRef.current?.hidePopover()
+                loadPreset('neutral-switch')
+              }}
+            >
+              <ShieldAlert size={15} color="#D97706" />
+              <span>{thirdPresetShort}</span>
+            </button>
+          </div>
+
+          <div className="preset-group desktop-only-control" aria-label={t.presetsHeading}>
             <button
               id="preset-correct"
               type="button"
@@ -612,28 +743,9 @@ export function App() {
         </div>
 
         <div className="topbar-right">
-          <button
-            id="btn-skill-tier"
-            type="button"
-            className="tier-badge-topbar-btn"
-            onClick={() => setShowOnboarding(true)}
-            title={
-              locale === 'en'
-                ? 'Switch experience level & view quick electrical primer'
-                : 'Ubah tingkat pengalaman & lihat panduan singkat kelistrikan'
-            }
-          >
-            <span
-              className="tier-badge-dot"
-              style={{ backgroundColor: skillTierBadge.dot }}
-              aria-hidden="true"
-            />
-            <span>{skillTierBadge.label}</span>
-          </button>
-
           <select
             id="standard-selector"
-            className="standard-select"
+            className="standard-select desktop-only-control"
             aria-label={locale === 'en' ? 'Regional electrical standard' : 'Standar listrik negara'}
             value={regionalStandard}
             onChange={(e) =>
@@ -675,7 +787,7 @@ export function App() {
           <button
             id="sound-toggle-btn"
             type="button"
-            className="theme-toggle-btn"
+            className="theme-toggle-btn desktop-only-control"
             onClick={toggleSound}
             aria-pressed={soundEnabled}
             aria-label={soundEnabled ? 'Mute lab sound effects' : 'Enable lab sound effects'}
@@ -687,7 +799,7 @@ export function App() {
           <button
             id="theme-toggle-btn"
             type="button"
-            className="theme-toggle-btn"
+            className="theme-toggle-btn desktop-only-control"
             onClick={toggleTheme}
             aria-label={
               theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
@@ -696,6 +808,103 @@ export function App() {
           >
             {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
           </button>
+
+          <button
+            ref={mobileSettingsBtnRef}
+            id="btn-mobile-settings"
+            type="button"
+            className="theme-toggle-btn mobile-only-control mobile-settings-trigger"
+            popoverTarget="mobile-settings-menu"
+            popoverTargetAction="toggle"
+            aria-haspopup="menu"
+            aria-expanded={mobileSettingsOpen}
+            aria-controls="mobile-settings-menu"
+            aria-label={locale === 'en' ? 'Settings & Preferences' : 'Pengaturan & Preferensi'}
+            title={locale === 'en' ? 'Settings' : 'Pengaturan'}
+          >
+            <Settings size={16} />
+          </button>
+
+          <div
+            ref={mobileSettingsMenuRef}
+            id="mobile-settings-menu"
+            popover="auto"
+            role="menu"
+            aria-labelledby="btn-mobile-settings"
+            className="top-popover-menu mobile-settings-menu"
+          >
+            <div className="top-popover-field">
+              <label htmlFor="mobile-standard-selector" className="top-popover-label">
+                {locale === 'en' ? 'Electrical Standard' : 'Standar Listrik'}
+              </label>
+              <select
+                id="mobile-standard-selector"
+                className="standard-select mobile-popover-select"
+                value={regionalStandard}
+                onChange={(e) =>
+                  setRegionalStandard(e.target.value as RegionalStandardId)
+                }
+              >
+                {REGIONAL_STANDARD_LIST.map((std) => (
+                  <option key={std.id} value={std.id}>
+                    {std.shortLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="top-popover-divider" />
+
+            <button
+              id="mobile-sound-toggle"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={toggleSound}
+            >
+              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              <span>
+                {locale === 'en'
+                  ? `Lab Sound: ${soundEnabled ? 'ON' : 'OFF'}`
+                  : `Suara Lab: ${soundEnabled ? 'Aktif' : 'Mati'}`}
+              </span>
+            </button>
+
+            <button
+              id="mobile-theme-toggle"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={toggleTheme}
+            >
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+              <span>
+                {theme === 'light'
+                  ? locale === 'en'
+                    ? 'Switch to Dark Mode'
+                    : 'Mode Gelap'
+                  : locale === 'en'
+                    ? 'Switch to Light Mode'
+                    : 'Mode Terang'}
+              </span>
+            </button>
+
+            <button
+              id="mobile-primer-btn"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                mobileSettingsMenuRef.current?.hidePopover()
+                setShowOnboarding(true)
+              }}
+            >
+              <Sparkles size={15} />
+              <span>
+                {locale === 'en' ? 'Quick Electrical Primer' : 'Panduan Dasar Listrik'}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
 
