@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   Maximize2,
   Moon,
+  MoreHorizontal,
   Move,
   Paintbrush,
   Plus,
@@ -463,6 +464,41 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   const [academyOpen, setAcademyOpen] = useState(false)
   const [blueprintOpen, setBlueprintOpen] = useState(false)
+  const hudMoreBtnRef = useRef<HTMLButtonElement | null>(null)
+  const hudMoreMenuRef = useRef<HTMLDivElement | null>(null)
+  const [hudMoreOpen, setHudMoreOpen] = useState(false)
+
+  useEffect(() => {
+    const menuEl = hudMoreMenuRef.current
+    if (!menuEl) return
+    const onToggle = (event: Event) => {
+      const toggleEvent = event as Event & { newState?: string }
+      const isOpen = toggleEvent.newState === 'open'
+      setHudMoreOpen(isOpen)
+      if (!isOpen) return
+
+      const supportsAnchor =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('position-area', 'block-end')
+
+      if (!supportsAnchor && hudMoreBtnRef.current) {
+        const rect = hudMoreBtnRef.current.getBoundingClientRect()
+        menuEl.style.position = 'fixed'
+        menuEl.style.top = `${Math.min(window.innerHeight - 240, rect.bottom + 6)}px`
+        menuEl.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
+        menuEl.style.left = 'auto'
+        menuEl.style.bottom = 'auto'
+      } else {
+        menuEl.style.top = ''
+        menuEl.style.left = ''
+        menuEl.style.right = ''
+        menuEl.style.bottom = ''
+      }
+    }
+    menuEl.addEventListener('toggle', onToggle)
+    return () => menuEl.removeEventListener('toggle', onToggle)
+  }, [])
 
   const handleApplyBlueprint = (
     loadout: CircuitLoadoutJson,
@@ -1402,15 +1438,72 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     { kind: 'socket', labelEn: 'Socket', labelId: 'Stop Kontak' },
   ]
 
+  const hasSecondaryHudActive =
+    editLayoutMode || roomNightMode || view3dMode || examMode
+
+  const handleToggleExamMode = () => {
+    if (examMode) {
+      exitExamMode()
+      setShowExamHint(false)
+      return
+    }
+    if (wires.length > 0) {
+      const ok = window.confirm(
+        locale === 'en'
+          ? 'Start Fault-Finding Challenge? Your current wiring will be replaced (you can press Undo / Ctrl+Z to restore it).'
+          : 'Mulai Tantangan Cari Gangguan? Kabel saat ini akan diganti dengan soal gangguan (Anda bisa klik Undo / Ctrl+Z untuk mengembalikannya).',
+      )
+      if (!ok) return
+    }
+    setShowExamHint(false)
+    startExamMode(false)
+  }
+
+  const handleToggleNightMode = () => {
+    const next = !roomNightMode
+    setRoomNightMode(next)
+    pushToast(
+      next
+        ? locale === 'en'
+          ? '🌙 Night Room View — Lamps now cast reactive Watt/Lux light pools!'
+          : '🌙 Mode Ruang Gelap — Lampu memancarkan cahaya reaktif sesuai Watt & Lux!'
+        : locale === 'en'
+          ? '☀️ Daylight Workbench View restored'
+          : '☀️ Mode Siang Papan Praktik dikembalikan',
+      'info',
+    )
+  }
+
+  const handleToggleView3d = () => {
+    const next = !view3dMode
+    setView3dMode(next)
+    if (!next) {
+      setYawDeg(0)
+    }
+    pushToast(
+      next
+        ? locale === 'en'
+          ? '📐 Semi-3D Tabletop Workbench active — adjust tilt & angle anytime!'
+          : '📐 Meja Praktik Semi-3D aktif — atur kemiringan & rotasi papan sesuka hati!'
+        : locale === 'en'
+          ? '📋 Flat 2D Technical Panel view restored'
+          : '📋 Tampilan Panel Datar 2D dikembalikan',
+      'info',
+    )
+  }
+
   return (
     <div className="board-canvas-wrap">
       <div className="board-hud">
         <div className="board-hud-status-group">
           <span className={statusPillClass}>{statusPillText}</span>
+          <span className="board-wire-count mobile-only-control mobile-wire-count">
+            {t.wireCountLabel}: <strong>{wires.length}</strong>
+          </span>
           <button
             id="btn-3p-academy"
             type="button"
-            className="academy-trigger-btn"
+            className="academy-trigger-btn mobile-hud-secondary"
             onClick={() => setAcademyOpen(true)}
             title={
               locale === 'en'
@@ -1424,7 +1517,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <button
             id="btn-blueprint-studio"
             type="button"
-            className="blueprint-trigger-btn"
+            className="blueprint-trigger-btn mobile-hud-secondary"
             onClick={() => setBlueprintOpen(true)}
             title={
               locale === 'en'
@@ -1492,26 +1585,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="btn-exam-mode"
             type="button"
             className={
-              examMode ? 'board-tool-btn exam-btn-active' : 'board-tool-btn'
+              examMode
+                ? 'board-tool-btn exam-btn-active mobile-hud-secondary'
+                : 'board-tool-btn mobile-hud-secondary'
             }
             aria-pressed={examMode}
-            onClick={() => {
-              if (examMode) {
-                exitExamMode()
-                setShowExamHint(false)
-                return
-              }
-              if (wires.length > 0) {
-                const ok = window.confirm(
-                  locale === 'en'
-                    ? 'Start Fault-Finding Challenge? Your current wiring will be replaced (you can press Undo / Ctrl+Z to restore it).'
-                    : 'Mulai Tantangan Cari Gangguan? Kabel saat ini akan diganti dengan soal gangguan (Anda bisa klik Undo / Ctrl+Z untuk mengembalikannya).',
-                )
-                if (!ok) return
-              }
-              setShowExamHint(false)
-              startExamMode(false)
-            }}
+            onClick={handleToggleExamMode}
             title={
               locale === 'en'
                 ? 'Timed Fault-Finding Challenge'
@@ -1521,7 +1600,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
           </button>
-          <span className="hud-sep" aria-hidden="true" />
+          <span className="hud-sep mobile-hud-secondary" aria-hidden="true" />
           <button
             id="btn-hud-testpen"
             type="button"
@@ -1565,8 +1644,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             type="button"
             className={
               editLayoutMode
-                ? 'board-tool-btn hud-tool-move-active'
-                : 'board-tool-btn'
+                ? 'board-tool-btn hud-tool-move-active mobile-hud-secondary'
+                : 'board-tool-btn mobile-hud-secondary'
             }
             aria-pressed={editLayoutMode}
             onClick={toggleEditLayoutMode}
@@ -1579,30 +1658,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Move size={13} />
             <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
           </button>
-          <span className="hud-sep" aria-hidden="true" />
+          <span className="hud-sep mobile-hud-secondary" aria-hidden="true" />
           <button
             id="btn-room-night-mode"
             type="button"
             className={
               roomNightMode
-                ? 'board-tool-btn night-room-btn-active'
-                : 'board-tool-btn'
+                ? 'board-tool-btn night-room-btn-active mobile-hud-secondary'
+                : 'board-tool-btn mobile-hud-secondary'
             }
             aria-pressed={roomNightMode}
-            onClick={() => {
-              const next = !roomNightMode
-              setRoomNightMode(next)
-              pushToast(
-                next
-                  ? locale === 'en'
-                    ? '🌙 Night Room View — Lamps now cast reactive Watt/Lux light pools!'
-                    : '🌙 Mode Ruang Gelap — Lampu memancarkan cahaya reaktif sesuai Watt & Lux!'
-                  : locale === 'en'
-                    ? '☀️ Daylight Workbench View restored'
-                    : '☀️ Mode Siang Papan Praktik dikembalikan',
-                'info',
-              )
-            }}
+            onClick={handleToggleNightMode}
             title={
               locale === 'en'
                 ? 'Toggle Night Room Lighting to preview real lamp illumination & Lux'
@@ -1625,27 +1691,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             type="button"
             className={
               view3dMode
-                ? 'board-tool-btn view3d-btn-active'
-                : 'board-tool-btn'
+                ? 'board-tool-btn view3d-btn-active mobile-hud-secondary'
+                : 'board-tool-btn mobile-hud-secondary'
             }
             aria-pressed={view3dMode}
-            onClick={() => {
-              const next = !view3dMode
-              setView3dMode(next)
-              if (!next) {
-                setYawDeg(0)
-              }
-              pushToast(
-                next
-                  ? locale === 'en'
-                    ? '📐 Semi-3D Tabletop Workbench active — adjust tilt & angle anytime!'
-                    : '📐 Meja Praktik Semi-3D aktif — atur kemiringan & rotasi papan sesuka hati!'
-                  : locale === 'en'
-                    ? '📋 Flat 2D Technical Panel view restored'
-                    : '📋 Tampilan Panel Datar 2D dikembalikan',
-                'info',
-              )
-            }}
+            onClick={handleToggleView3d}
             title={
               locale === 'en'
                 ? 'Toggle Semi-3D Tiltable Tabletop Workbench View'
@@ -1658,7 +1708,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <button
             id="btn-undo"
             type="button"
-            className="board-tool-icon-btn"
+            className="board-tool-icon-btn mobile-hud-secondary"
             disabled={historyPast.length === 0}
             onClick={undo}
             title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
@@ -1669,7 +1719,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <button
             id="btn-redo"
             type="button"
-            className="board-tool-icon-btn"
+            className="board-tool-icon-btn mobile-hud-secondary"
             disabled={historyFuture.length === 0}
             onClick={redo}
             title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
@@ -1678,7 +1728,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Redo2 size={13} />
           </button>
           <span
-            className="board-progress-pill"
+            className="board-progress-pill mobile-hud-secondary"
             title={
               locale === 'en'
                 ? 'Completed modules on this device (100% SAFE)'
@@ -1693,7 +1743,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <button
             id="btn-board-zoom"
             type="button"
-            className="board-zoom-btn"
+            className="board-zoom-btn mobile-hud-secondary"
             aria-pressed={boardZoomed}
             onClick={() => setBoardZoomed((z) => !z)}
             title={
@@ -1709,9 +1759,202 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             {boardZoomed ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
             <span>{boardZoomed ? 'Fit' : '1.6×'}</span>
           </button>
-          <span className="board-wire-count">
+          <span className="board-wire-count mobile-hud-secondary">
             {t.wireCountLabel}: <strong>{wires.length}</strong>
           </span>
+
+          <button
+            ref={hudMoreBtnRef}
+            id="btn-hud-more-mobile"
+            type="button"
+            className={
+              hasSecondaryHudActive
+                ? 'board-tool-btn mobile-only-control hud-more-btn hud-more-btn-active'
+                : 'board-tool-btn mobile-only-control hud-more-btn'
+            }
+            popoverTarget="hud-more-menu"
+            popoverTargetAction="toggle"
+            aria-haspopup="menu"
+            aria-expanded={hudMoreOpen}
+            aria-controls="hud-more-menu"
+            aria-label={locale === 'en' ? 'More board tools' : 'Alat papan lainnya'}
+            title={locale === 'en' ? 'More Tools' : 'Lainnya'}
+          >
+            <MoreHorizontal size={15} />
+            {hasSecondaryHudActive && (
+              <span className="hud-more-active-dot" aria-hidden="true" />
+            )}
+          </button>
+
+          <div
+            ref={hudMoreMenuRef}
+            id="hud-more-menu"
+            popover="auto"
+            role="menu"
+            aria-labelledby="btn-hud-more-mobile"
+            className="top-popover-menu hud-more-menu"
+          >
+            <div className="hud-more-quick-row">
+              <button
+                id="hud-more-undo"
+                type="button"
+                className="hud-more-quick-btn"
+                disabled={historyPast.length === 0}
+                onClick={undo}
+              >
+                <Undo2 size={14} />
+                <span>Undo</span>
+              </button>
+              <button
+                id="hud-more-redo"
+                type="button"
+                className="hud-more-quick-btn"
+                disabled={historyFuture.length === 0}
+                onClick={redo}
+              >
+                <Redo2 size={14} />
+                <span>Redo</span>
+              </button>
+              <span className="hud-more-progress-badge">
+                <Award size={12} />
+                <span>
+                  {completedExercises.length}/{EXERCISES.length}
+                </span>
+              </span>
+            </div>
+
+            <div className="top-popover-divider" />
+
+            <button
+              id="hud-more-move"
+              type="button"
+              role="menuitem"
+              className={
+                editLayoutMode
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                toggleEditLayoutMode()
+              }}
+            >
+              <Move size={15} />
+              <span>{locale === 'en' ? 'Move Components' : 'Geser Komponen'}</span>
+            </button>
+
+            <button
+              id="hud-more-night"
+              type="button"
+              role="menuitem"
+              className={
+                roomNightMode
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                handleToggleNightMode()
+              }}
+            >
+              {roomNightMode ? <Sun size={15} /> : <Moon size={15} />}
+              <span>
+                {roomNightMode
+                  ? locale === 'en'
+                    ? 'Daylight Workbench'
+                    : 'Mode Siang'
+                  : locale === 'en'
+                    ? 'Night Room View'
+                    : 'Mode Ruang Gelap'}
+              </span>
+            </button>
+
+            <button
+              id="hud-more-3d"
+              type="button"
+              role="menuitem"
+              className={
+                view3dMode
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                handleToggleView3d()
+              }}
+            >
+              <Box size={15} />
+              <span>
+                {view3dMode
+                  ? locale === 'en'
+                    ? 'Switch to 2D Flat'
+                    : 'Kembali ke 2D Datar'
+                  : locale === 'en'
+                    ? '3D Desk Workbench'
+                    : 'Meja Praktik 3D'}
+              </span>
+            </button>
+
+            <button
+              id="hud-more-exam"
+              type="button"
+              role="menuitem"
+              className={
+                examMode
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                handleToggleExamMode()
+              }}
+            >
+              <Target size={15} />
+              <span>
+                {examMode
+                  ? locale === 'en'
+                    ? 'Exit Challenge'
+                    : 'Keluar Tantangan'
+                  : locale === 'en'
+                    ? 'Fault Challenge'
+                    : 'Tantangan Gangguan'}
+              </span>
+            </button>
+
+            <div className="top-popover-divider" />
+
+            <button
+              id="hud-more-3p-academy"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                setAcademyOpen(true)
+              }}
+            >
+              <BookOpen size={15} />
+              <span>
+                {locale === 'en' ? '3Φ Starter Academy' : 'Belajar 3-Phase (3Φ)'}
+              </span>
+            </button>
+
+            <button
+              id="hud-more-blueprint"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                setBlueprintOpen(true)
+              }}
+            >
+              <FileCode2 size={15} />
+              <span>
+                {locale === 'en' ? 'Import / Build Diagram' : 'Import / Rakit Diagram'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
