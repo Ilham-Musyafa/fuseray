@@ -2,6 +2,7 @@ import { getDefaultWattsForKind } from '../data/lightingCatalog'
 import type {
   BoardComponentDef,
   CircuitViolation,
+  SimulationDiagnostic,
   SimulationResult,
   SolveCircuitOptions,
   WireConnection,
@@ -1649,6 +1650,237 @@ export function solveCircuit(
     !shortCircuit &&
     (neutralNodes.has(earthSeedKey) || effectiveElcbTripped)
 
+  // 8. Real-World Electrical Diagnostics ("Why is the lamp/socket not working?")
+  const diagnostics: SimulationDiagnostic[] = []
+  const wiredPinSet = new Set<string>()
+  for (const w of wires) {
+    wiredPinSet.add(pinKey(w.fromComponentId, w.fromPinId))
+    wiredPinSet.add(pinKey(w.toComponentId, w.toPinId))
+  }
+
+  if (!shortCircuit && !mcbTripped && !effectiveElcbTripped && !torTripped) {
+    if (wires.length > 0 && !anyMcbStillClosed) {
+      diagnostics.push({
+        code: 'MCB_OFF',
+        severity: 'info',
+        componentId: 'mcb',
+        titleEn: 'Breaker (MCB) Is Currently OFF',
+        titleId: 'MCB Masih Posisi OFF (Simulasi Belum Aktif)',
+        detailEn:
+          'Your wires are placed, but the MCB is still open (OFF). Flip the MCB lever ON or press "Start Simulation" to test live power.',
+        detailId:
+          'Kabel sudah terpasang, tetapi tuas MCB masih dalam posisi OFF. Klik tombol "Mulai Simulasi" atau naikkan tuas MCB ke posisi ON (I) untuk menguji aliran listrik.',
+      })
+    } else if (anyMcbStillClosed) {
+      // Check individual branch MCBs that are still switched OFF despite having incoming phase
+      for (const comp of components) {
+        if (comp.kind !== 'mcb') continue
+        const isBranchOff = mcbStates?.[comp.id] === false
+        if (
+          isBranchOff &&
+          phaseNodes.has(pinKey(comp.id, 'IN')) &&
+          wiredPinSet.has(pinKey(comp.id, 'OUT'))
+        ) {
+          diagnostics.push({
+            code: 'MCB_OFF',
+            severity: 'info',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn} Is Turned OFF`,
+            titleId: `${comp.labelId} Masih Posisi OFF`,
+            detailEn: `${comp.labelEn} has live Phase at its IN terminal, but its breaker lever is OFF. Click the breaker to turn it ON (I).`,
+            detailId: `Terminal IN pada ${comp.labelId} sudah mendapat Fasa, tetapi tuas MCB masih OFF. Klik tuas ${comp.labelId} ke posisi ON (I) agar beban grup ini menyala.`,
+          })
+        }
+      }
+
+      // Build hypothetical graph with all switches/sensors closed to tell apart "Switch is OFF" vs "Phase wire missing"
+      const allOnSwitchStates: Record<string, boolean> = { ...switchStates }
+      const allOnDimmerLevels: Record<string, number> = { ...(dimmerLevels ?? {}) }
+      const allOnImpulseStates: Record<string, boolean> = { ...(impulseStates ?? {}) }
+      const sensorKinds = new Set(['ldr', 'switch-pir', 'switch-timer'])
+      let hasStandbySensor = false
+
+      for (const comp of components) {
+        if (comp.kind === 'switch-series' || comp.kind === 'switch-triple') {
+          allOnSwitchStates[comp.id] = true
+          allOnSwitchStates[`${comp.id}:1`] = true
+          allOnSwitchStates[`${comp.id}:2`] = true
+          allOnSwitchStates[`${comp.id}:3`] = true
+        } else if (
+          comp.kind.startsWith('switch-') &&
+          comp.kind !== 'switch-hotel' &&
+          comp.kind !== 'switch-cross'
+        ) {
+          allOnSwitchStates[comp.id] = true
+        }
+        if (comp.kind === 'switch-dimmer') {
+          allOnDimmerLevels[comp.id] = Math.max(allOnDimmerLevels[comp.id] ?? 0, 100)
+        }
+        if (comp.kind === 'impulse-relay') {
+          allOnImpulseStates[comp.id] = true
+        }
+        if (comp.kind === 'ldr' && !ldrNightMode) {
+          hasStandbySensor = true
+        }
+        if (
+          (comp.kind === 'switch-pir' || comp.kind === 'switch-timer') &&
+          !switchStates[comp.id]
+        ) {
+          hasStandbySensor = true
+        }
+      }
+
+      const closedSwitchAdj = buildConductiveGraph(
+        components,
+        wires,
+        true,
+        allOnSwitchStates,
+        false,
+        latchedContactorIds,
+        false,
+        true,
+        poweredSmartIds,
+        mcbStates,
+        trippedMcbSet,
+        allOnDimmerLevels,
+        undefined,
+        allOnImpulseStates,
+      )
+      const closedSwitchPhaseNodes = computePhaseSets(closedSwitchAdj).phaseNodes
+
+      const energizedLampSet = new Set(energizedLampIds)
+      const energizedSocketSet = new Set(energizedSocketIds)
+      const groundedSocketSet = new Set(groundedSocketIds)
+
+      for (const comp of components) {
+        const isLamp = LIGHTING_LOAD_KINDS.has(comp.kind)
+        const isSocket = comp.kind === 'socket'
+        if (!isLamp && !isSocket) continue
+
+        if (isLamp && energizedLampSet.has(comp.id)) continue
+        if (isSocket && energizedSocketSet.has(comp.id)) {
+          if (!groundedSocketSet.has(comp.id)) {
+            diagnostics.push({
+              code: 'SOCKET_UNGROUNDED',
+              severity: 'warning',
+              componentId: comp.id,
+              titleEn: `${comp.labelEn}: Powered Without Earth (PE)`,
+              titleId: `${comp.labelId}: Aktif Tanpa Kabel Ground (PE)`,
+              detailEn: `${comp.labelEn} has 230V live power, but its PE earth pin is unconnected. Connect a Green-Yellow PE wire to the PE busbar to protect against electric shock.`,
+              detailId: `${comp.labelId} sudah bertegangan 230V tetapi pin Ground (PE) belum tersambung. Hubungkan kabel Hijau-Kuning (PE) ke busbar Ground agar aman dari kebocoran arus.`,
+            })
+          }
+          continue
+        }
+
+        const lKey = pinKey(comp.id, 'L')
+        const nKey = pinKey(comp.id, 'N')
+        const lPhase = phaseNodes.has(lKey)
+        const nPhase = phaseNodes.has(nKey)
+        const lNeutral = neutralNodes.has(lKey)
+        const nNeutral = neutralNodes.has(nKey)
+        const lWired = wiredPinSet.has(lKey)
+        const nWired = wiredPinSet.has(nKey)
+
+        if (lPhase && nPhase) {
+          diagnostics.push({
+            code: 'SAME_POTENTIAL_PHASE',
+            severity: 'warning',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn}: Both Pins Connected to Phase (0V Diff)`,
+            titleId: `${comp.labelId}: Kedua Pin Terhubung Fasa (Beda Potensial 0V)`,
+            detailEn: `Both L and N on ${comp.labelEn} carry live Phase (${supplyVoltage}V − ${supplyVoltage}V = 0V), so no current flows. Move the N wire to the Neutral (blue) busbar.`,
+            detailId: `Kedua pin L dan N pada ${comp.labelId} sama-sama mendapat tegangan Fasa (${supplyVoltage}V − ${supplyVoltage}V = 0V), sehingga arus tidak mengalir. Pindahkan kabel pin N ke jalur Netral (biru).`,
+          })
+        } else if (lNeutral && nNeutral) {
+          diagnostics.push({
+            code: 'SAME_POTENTIAL_NEUTRAL',
+            severity: 'warning',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn}: Both Pins Connected to Neutral (0V)`,
+            titleId: `${comp.labelId}: Kedua Pin Terhubung ke Netral (0V)`,
+            detailEn: `Both terminals of ${comp.labelEn} only connect to Neutral (0V) with no live Phase feed. Route pin L from your Switch OUT or MCB OUT.`,
+            detailId: `Kedua terminal ${comp.labelId} hanya tersambung ke Netral (0V) tanpa suplai Fasa. Hubungkan pin L dari terminal OUT Saklar atau MCB.`,
+          })
+        } else if ((lPhase || nPhase) && !(lNeutral || nNeutral)) {
+          diagnostics.push({
+            code: 'OPEN_NEUTRAL',
+            severity: 'warning',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn}: Phase Present, Neutral (N) Open!`,
+            titleId: `${comp.labelId}: Fasa Masuk, Kabel Netral (N) Belum Tersambung!`,
+            detailEn: `Live Phase (${supplyVoltage}V) reaches ${comp.labelEn}, but the Neutral (N) return path back to the supply is open. Connect a blue Neutral wire from pin N to the Neutral bus to complete the circuit.`,
+            detailId: `Tegangan Fasa (${supplyVoltage}V) sudah masuk ke ${comp.labelId}, tetapi kabel Netral (N) belum tersambung balik ke sumber PLN sehingga rangkaian masih terbuka. Pasang kabel biru (N) dari pin N ke jalur Netral!`,
+          })
+        } else if (!(lPhase || nPhase) && (lNeutral || nNeutral)) {
+          const wouldPowerIfSwitchesClosed =
+            closedSwitchPhaseNodes.has(lKey) || closedSwitchPhaseNodes.has(nKey)
+          if (wouldPowerIfSwitchesClosed) {
+            const sensorComp = components.find(
+              (c) =>
+                sensorKinds.has(c.kind) &&
+                ((c.kind === 'ldr' && !ldrNightMode) ||
+                  (c.kind !== 'ldr' && !switchStates[c.id])),
+            )
+            if (hasStandbySensor && sensorComp) {
+              diagnostics.push({
+                code: 'SENSOR_STANDBY',
+                severity: 'info',
+                componentId: comp.id,
+                titleEn: `${comp.labelEn}: Waiting for ${sensorComp.labelEn} Trigger`,
+                titleId: `${comp.labelId}: Menunggu Sensor ${sensorComp.labelId} Aktif`,
+                detailEn: `Wiring is complete! ${sensorComp.labelEn} is currently in Daylight / Standby mode. Click the sensor on the board to trigger Night / Motion detection.`,
+                detailId: `Kabel sudah tersambung dengan benar! ${sensorComp.labelId} sedang dalam mode Siang / Standby. Klik sensor di papan untuk menguji deteksi Malam / Gerakan.`,
+              })
+            } else {
+              diagnostics.push({
+                code: 'SWITCH_IS_OFF',
+                severity: 'info',
+                componentId: comp.id,
+                titleEn: `${comp.labelEn}: Controlling Switch Is OFF`,
+                titleId: `${comp.labelId}: Saklar Pengendali Masih Posisi OFF`,
+                detailEn: `Neutral and switch wiring reach ${comp.labelEn}, but the controlling switch is currently OFF. Click the switch on the board to close the circuit and light it up!`,
+                detailId: `Kabel Netral dan jalur saklar ke ${comp.labelId} sudah terhubung, tetapi saklarnya masih dalam posisi OFF. Klik saklar pada papan untuk menyalakannya!`,
+              })
+            }
+          } else {
+            diagnostics.push({
+              code: 'OPEN_PHASE',
+              severity: 'warning',
+              componentId: comp.id,
+              titleEn: `${comp.labelEn}: Neutral OK, Live Phase (L) Missing`,
+              titleId: `${comp.labelId}: Netral Sudah Masuk, Jalur Fasa (L) Terputus`,
+              detailEn: `${comp.labelEn} is connected to Neutral (N), but no live Phase reaches pin L. Check your Phase wire path: Supply L1 → MCB → Switch → pin L.`,
+              detailId: `Kabel Netral (N) pada ${comp.labelId} sudah tersambung, tetapi pin Fasa (L) belum menerima aliran Fasa. Periksa jalur kabel Fasa: Sumber L1 → MCB → Saklar → pin L.`,
+            })
+          }
+        } else if (!lWired && !nWired) {
+          diagnostics.push({
+            code: 'UNWIRED_LOAD',
+            severity: 'info',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn}: Not Wired Yet`,
+            titleId: `${comp.labelId}: Belum Terhubung Kabel`,
+            detailEn: `Neither L nor N on ${comp.labelEn} is wired yet. Connect pin L to switched/MCB Phase and pin N to Neutral.`,
+            detailId: `Pin L dan N pada ${comp.labelId} masih kosong. Sambungkan pin L ke keluaran Saklar/MCB dan pin N ke jalur Netral (biru).`,
+          })
+        } else if (lWired || nWired) {
+          diagnostics.push({
+            code: 'OPEN_PHASE',
+            severity: 'warning',
+            componentId: comp.id,
+            titleEn: `${comp.labelEn}: Incomplete Supply Path (L & N)`,
+            titleId: `${comp.labelId}: Jalur Sumber (Fasa & Netral) Belum Tersambung Penuh`,
+            detailEn: `${comp.labelEn} has local wires attached, but neither live Phase nor Neutral reaches it from the main supply/MCB. Trace the circuit back to PLN L1/N.`,
+            detailId: `${comp.labelId} sudah dipasangi kabel, tetapi baik Fasa maupun Netral belum tersambung sampai ke Sumber PLN / MCB. Telusuri kembali jalur dari sumber L1 dan N.`,
+          })
+        }
+      }
+    }
+  }
+
+  const trimmedDiagnostics = diagnostics.slice(0, 4)
+
   const hasErrors = violations.some((v) => v.severity === 'error')
   const isSafePass =
     anyMcbStillClosed &&
@@ -1691,6 +1923,7 @@ export function solveCircuit(
     phaseLoads,
     phaseImbalancePct,
     violations,
+    diagnostics: trimmedDiagnostics,
     isSafePass,
   }
 }

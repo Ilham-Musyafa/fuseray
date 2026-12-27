@@ -40,6 +40,26 @@ interface HistorySnapshot {
 
 const COMPLETED_STORAGE_KEY = 'fuseray_completed_v1'
 const SKILL_TIER_STORAGE_KEY = 'fuseray_skill_tier_v1'
+const SCENARIOS_STORAGE_KEY = 'fuseray_beginner_scenarios_v1'
+
+function loadCompletedScenarios(): string[] {
+  try {
+    const raw = window.localStorage.getItem(SCENARIOS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as string[]) : []
+  } catch {
+    return []
+  }
+}
+
+function saveCompletedScenarios(list: string[]) {
+  try {
+    window.localStorage.setItem(SCENARIOS_STORAGE_KEY, JSON.stringify(list))
+  } catch {
+    // Ignore storage quota / SSR errors
+  }
+}
 
 function loadCompletedExercises(): ExerciseId[] {
   try {
@@ -131,6 +151,10 @@ interface LabState {
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
   completedExercises: ExerciseId[]
+  boardOrientation: 'normal' | 'horizontal'
+  orientationLocked: boolean
+  activeScenarioId: string | null
+  completedScenarioIds: string[]
   pendingPin: PinRef | null
   pendingWaypoints: WirePoint[]
   switchStates: Record<string, boolean>
@@ -144,6 +168,10 @@ interface LabState {
   selectSkillTier: (tier: SkillTier | 'skip') => void
   setShowOnboarding: (open: boolean) => void
   toggleSnapRuler: () => void
+  toggleBoardOrientation: () => boolean
+  toggleOrientationLock: () => void
+  setActiveScenario: (scenarioId: string | null) => void
+  markScenarioCompleted: (scenarioId: string) => void
   setRegionalStandard: (standard: RegionalStandardId) => void
   setActiveExercise: (exerciseId: ExerciseId, moduleId: ModuleId) => void
   setSelectedWireType: (wireType: WireType) => void
@@ -222,6 +250,10 @@ export const useLabStore = create<LabState>((set, get) => ({
   skillTier: initialSavedTier ?? 'student',
   showOnboarding: initialSavedTier === null,
   snapRulerEnabled: true,
+  boardOrientation: 'normal',
+  orientationLocked: false,
+  activeScenarioId: null,
+  completedScenarioIds: loadCompletedScenarios(),
   regionalStandard: 'iec-puil',
   activeModule: 'lighting',
   activeExercise: 'lighting-single',
@@ -314,6 +346,48 @@ export const useLabStore = create<LabState>((set, get) => ({
       return { snapRulerEnabled: !state.snapRulerEnabled }
     }),
 
+  toggleBoardOrientation: () => {
+    const state = get()
+    if (state.orientationLocked) {
+      return false
+    }
+    const next = state.boardOrientation === 'horizontal' ? 'normal' : 'horizontal'
+    playSwitchClick(state.soundEnabled)
+    set({ boardOrientation: next })
+    return true
+  },
+
+  toggleOrientationLock: () =>
+    set((state) => {
+      const nextLocked = !state.orientationLocked
+      playSwitchClick(state.soundEnabled)
+      try {
+        const orientationApi = window.screen?.orientation as
+          | (ScreenOrientation & { lock?: (orientation: string) => Promise<void> })
+          | undefined
+        if (orientationApi) {
+          if (nextLocked && state.boardOrientation === 'horizontal') {
+            void orientationApi.lock?.('landscape').catch(() => {})
+          } else if (!nextLocked) {
+            orientationApi.unlock?.()
+          }
+        }
+      } catch {
+        // Screen Orientation API unsupported in some desktop/embedded browsers
+      }
+      return { orientationLocked: nextLocked }
+    }),
+
+  setActiveScenario: (activeScenarioId) => set({ activeScenarioId }),
+
+  markScenarioCompleted: (scenarioId) =>
+    set((state) => {
+      if (state.completedScenarioIds.includes(scenarioId)) return state
+      const next = [...state.completedScenarioIds, scenarioId]
+      saveCompletedScenarios(next)
+      return { completedScenarioIds: next }
+    }),
+
   setRegionalStandard: (regionalStandard) =>
     set({
       regionalStandard,
@@ -324,6 +398,7 @@ export const useLabStore = create<LabState>((set, get) => ({
     set((state) => ({
       activeExercise,
       activeModule,
+      activeScenarioId: null,
       mcbClosed: false,
       mcbStates: {},
       latchedContactorIds: [],

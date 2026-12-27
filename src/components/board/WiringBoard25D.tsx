@@ -2,13 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   Award,
+  BookMarked,
   BookOpen,
   Box,
+  CheckCircle2,
+  ClipboardCheck,
   Compass,
   Copy,
   FileCode2,
   Gauge,
+  HelpCircle,
   LayoutGrid,
+  Lightbulb,
+  Lock,
   Maximize2,
   Moon,
   MoreHorizontal,
@@ -24,11 +30,16 @@ import {
   Target,
   Trash2,
   Undo2,
+  Unlock,
   X,
   Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import {
+  BEGINNER_SCENARIOS,
+  type BeginnerScenario,
+} from '../../data/beginnerScenarios'
 import {
   getDefaultWattsForKind,
   getWattageOptionsForKind,
@@ -81,6 +92,10 @@ import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import { BlueprintImportModal } from './BlueprintImportModal'
 import { Component25D } from './Component25D'
 import { HardwarePickerModal } from './HardwarePickerModal'
+import {
+  type GuidebookTab,
+  LightingGuidebookModal,
+} from './LightingGuidebookModal'
 import { ThreePhaseGuideModal } from './ThreePhaseGuideModal'
 
 const WIRE_COLORS: Record<WireType, string> = {
@@ -418,6 +433,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     historyPast,
     historyFuture,
     completedExercises,
+    boardOrientation,
+    orientationLocked,
+    activeScenarioId,
+    completedScenarioIds,
     pendingPin,
     pendingWaypoints,
     switchStates,
@@ -429,6 +448,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     toggleMultimeterMode,
     toggleEditLayoutMode,
     toggleSnapRuler,
+    toggleBoardOrientation,
+    toggleOrientationLock,
+    setActiveScenario,
+    markScenarioCompleted,
     toggleGuidedMode,
     startExamMode,
     exitExamMode,
@@ -464,9 +487,83 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   const [academyOpen, setAcademyOpen] = useState(false)
   const [blueprintOpen, setBlueprintOpen] = useState(false)
+  const [guidebookOpen, setGuidebookOpen] = useState(false)
+  const [guidebookTab, setGuidebookTab] = useState<GuidebookTab>('roadmap')
+  const [scenarioHintOpen, setScenarioHintOpen] = useState(false)
+  const [dismissedDiagSig, setDismissedDiagSig] = useState<string | null>(null)
   const hudMoreBtnRef = useRef<HTMLButtonElement | null>(null)
   const hudMoreMenuRef = useRef<HTMLDivElement | null>(null)
   const [hudMoreOpen, setHudMoreOpen] = useState(false)
+
+  const openGuidebook = (tab: GuidebookTab = 'roadmap') => {
+    setGuidebookTab(tab)
+    setGuidebookOpen(true)
+  }
+
+  const handleStartBeginnerScenario = (scenario: BeginnerScenario) => {
+    const loadout = scenario.buildLoadout()
+    loadCustomLoadout(
+      loadout.exerciseId,
+      'lighting',
+      loadout.wires,
+      false,
+      loadout.positionOverrides ?? {},
+      loadout.customComponents ?? [],
+    )
+    setActiveScenario(scenario.id)
+    setScenarioHintOpen(false)
+    setDismissedDiagSig(null)
+    if (useLabStore.getState().guidedMode) {
+      toggleGuidedMode()
+    }
+    pushToast(
+      locale === 'en'
+        ? `📋 Exercise #${scenario.number} loaded — wire safely, then press Start Simulation!`
+        : `📋 Soal #${scenario.number} dimuat — rakit kabel sesuai logika dasar lalu klik Mulai Simulasi!`,
+      'info',
+    )
+  }
+
+  const handleRotateBoard = () => {
+    if (orientationLocked) {
+      pushToast(
+        locale === 'en'
+          ? '🔒 Board orientation is locked — unlock first to rotate.'
+          : '🔒 Orientasi papan sedang dikunci — klik ikon gembok untuk membuka kunci.',
+        'info',
+      )
+      return
+    }
+    const ok = toggleBoardOrientation()
+    if (ok) {
+      const nextHorizontal = boardOrientation !== 'horizontal'
+      pushToast(
+        nextHorizontal
+          ? locale === 'en'
+            ? '🔄 Horizontal Board View (90°) active — wider panel layout!'
+            : '🔄 Orientasi Horizontal (90°) aktif — papan lebih luas & lega!'
+          : locale === 'en'
+            ? '🔄 Standard Board Orientation (0°) restored.'
+            : '🔄 Orientasi Papan Standar (0°) dikembalikan.',
+        'info',
+      )
+    }
+  }
+
+  const handleToggleOrientationLock = () => {
+    const nextLocked = !orientationLocked
+    toggleOrientationLock()
+    pushToast(
+      nextLocked
+        ? locale === 'en'
+          ? '🔒 Orientation Locked — board angle & rotation fixed while wiring.'
+          : '🔒 Orientasi Dikunci — posisi & sudut papan tidak berubah saat merakit kabel.'
+        : locale === 'en'
+          ? '🔓 Orientation Unlocked — you can rotate the board freely.'
+          : '🔓 Kunci Orientasi Dibuka — papan dapat diputar kembali.',
+      'info',
+    )
+  }
 
   useEffect(() => {
     const menuEl = hudMoreMenuRef.current
@@ -1438,8 +1535,51 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     { kind: 'socket', labelEn: 'Socket', labelId: 'Stop Kontak' },
   ]
 
+  const activeScenario = activeScenarioId
+    ? BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId) ?? null
+    : null
+  const scenarioEval = activeScenario
+    ? activeScenario.evaluate(effectiveComponents, wires, sim, mcbClosed)
+    : null
+
+  useEffect(() => {
+    if (
+      activeScenario &&
+      scenarioEval?.passed &&
+      !completedScenarioIds.includes(activeScenario.id)
+    ) {
+      markScenarioCompleted(activeScenario.id)
+      pushToast(
+        locale === 'en'
+          ? `🎉 Exercise #${activeScenario.number} PASSED! 100% PUIL Safe.`
+          : `🎉 Soal #${activeScenario.number} LULUS! Rangkaian 100% aman sesuai PUIL.`,
+        'success',
+      )
+    }
+  }, [
+    activeScenario,
+    scenarioEval?.passed,
+    completedScenarioIds,
+    markScenarioCompleted,
+    locale,
+  ])
+
+  const diagSignature = sim.diagnostics
+    .map((d) => `${d.code}:${d.componentId}`)
+    .join('|')
+  const showLiveDiagnostics =
+    mcbClosed &&
+    sim.violations.length === 0 &&
+    sim.diagnostics.length > 0 &&
+    dismissedDiagSig !== diagSignature
+
   const hasSecondaryHudActive =
-    editLayoutMode || roomNightMode || view3dMode || examMode
+    editLayoutMode ||
+    roomNightMode ||
+    view3dMode ||
+    examMode ||
+    boardOrientation === 'horizontal' ||
+    orientationLocked
 
   const handleToggleExamMode = () => {
     if (examMode) {
@@ -1500,6 +1640,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <span className="board-wire-count mobile-only-control mobile-wire-count">
             {t.wireCountLabel}: <strong>{wires.length}</strong>
           </span>
+          <button
+            id="btn-lighting-guidebook"
+            type="button"
+            className="guidebook-trigger-btn mobile-hud-secondary"
+            onClick={() => openGuidebook('roadmap')}
+            title={
+              locale === 'en'
+                ? 'Lighting Guidebook (6 Steps from Zero), Glossary & 10 Beginner Exercises'
+                : 'Buku Panduan Pemula (6 Tahap dari Nol), Glosarium & 10 Latihan Soal'
+            }
+          >
+            <BookMarked size={13} />
+            <span>{locale === 'en' ? 'Guide & 10 Ex' : 'Buku & Soal'}</span>
+          </button>
           <button
             id="btn-3p-academy"
             type="button"
@@ -1924,6 +2078,96 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <div className="top-popover-divider" />
 
             <button
+              id="hud-more-rotate"
+              type="button"
+              role="menuitem"
+              className={
+                boardOrientation === 'horizontal'
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                handleRotateBoard()
+              }}
+            >
+              <RotateCw size={15} />
+              <span>
+                {boardOrientation === 'horizontal'
+                  ? locale === 'en'
+                    ? 'Normal Orientation (0°)'
+                    : 'Orientasi Normal (0°)'
+                  : locale === 'en'
+                    ? 'Rotate Horizontal (90°)'
+                    : 'Putar Horizontal (90°)'}
+              </span>
+            </button>
+
+            <button
+              id="hud-more-lock-orient"
+              type="button"
+              role="menuitem"
+              className={
+                orientationLocked
+                  ? 'dock-menu-item dock-menu-item-active'
+                  : 'dock-menu-item'
+              }
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                handleToggleOrientationLock()
+              }}
+            >
+              {orientationLocked ? <Lock size={15} /> : <Unlock size={15} />}
+              <span>
+                {orientationLocked
+                  ? locale === 'en'
+                    ? 'Unlock Orientation'
+                    : 'Buka Kunci Orientasi'
+                  : locale === 'en'
+                    ? 'Lock Orientation'
+                    : 'Kunci Orientasi Papan'}
+              </span>
+            </button>
+
+            <div className="top-popover-divider" />
+
+            <button
+              id="hud-more-guidebook"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                openGuidebook('roadmap')
+              }}
+            >
+              <BookMarked size={15} />
+              <span>
+                {locale === 'en'
+                  ? 'Guidebook & Glossary'
+                  : 'Buku Panduan & Glosarium'}
+              </span>
+            </button>
+
+            <button
+              id="hud-more-scenarios"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                openGuidebook('exercises')
+              }}
+            >
+              <ClipboardCheck size={15} />
+              <span>
+                {locale === 'en'
+                  ? `10 Beginner Exercises (${completedScenarioIds.length}/10)`
+                  : `Latihan 10 Soal (${completedScenarioIds.length}/10)`}
+              </span>
+            </button>
+
+            <button
               id="hud-more-3p-academy"
               type="button"
               role="menuitem"
@@ -1958,8 +2202,138 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       </div>
 
+      {/* Non-overlapping Scenario Mission & Live Diagnostic Strip (never occludes board hardware) */}
+      {(activeScenario !== null || showLiveDiagnostics) && (
+        <div className="board-info-strip">
+          {activeScenario && scenarioEval && (
+            <div
+              id="active-scenario-banner"
+              className={
+                scenarioEval.passed
+                  ? 'scenario-mission-banner scenario-mission-passed'
+                  : 'scenario-mission-banner'
+              }
+              role="status"
+            >
+              <div className="scenario-mission-head">
+                <div className="scenario-mission-title-wrap">
+                  <span className="scenario-mission-badge">
+                    {scenarioEval.passed
+                      ? locale === 'en'
+                        ? `✓ EX #${activeScenario.number} PASSED`
+                        : `✓ SOAL #${activeScenario.number} LULUS`
+                      : locale === 'en'
+                        ? `📋 EXERCISE #${activeScenario.number}`
+                        : `📋 SOAL #${activeScenario.number}`}
+                  </span>
+                  <strong>
+                    {locale === 'en' ? activeScenario.titleEn : activeScenario.titleId}
+                  </strong>
+                </div>
+                <div className="scenario-mission-actions">
+                  <button
+                    type="button"
+                    className="exam-action-btn"
+                    onClick={() => setScenarioHintOpen((h) => !h)}
+                  >
+                    <HelpCircle size={12} />
+                    <span>
+                      {scenarioHintOpen
+                        ? locale === 'en'
+                          ? 'Hide Hint'
+                          : 'Tutup Hint'
+                        : locale === 'en'
+                          ? 'Hint'
+                          : 'Petunjuk'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="exam-action-btn"
+                    onClick={() => openGuidebook('exercises')}
+                  >
+                    <ClipboardCheck size={12} />
+                    <span>{locale === 'en' ? 'All 10' : 'Daftar Soal'}</span>
+                  </button>
+                  <button
+                    id="btn-close-active-scenario"
+                    type="button"
+                    className="exam-close-btn"
+                    onClick={() => setActiveScenario(null)}
+                    aria-label={locale === 'en' ? 'Exit exercise' : 'Keluar soal'}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              </div>
+              <div className="scenario-checks-row">
+                {scenarioEval.checks.map((chk) => (
+                  <span
+                    key={chk.id}
+                    className={
+                      chk.passed
+                        ? 'scenario-check-chip scenario-check-ok'
+                        : 'scenario-check-chip'
+                    }
+                  >
+                    {chk.passed ? <CheckCircle2 size={12} /> : <span className="scenario-check-dot" />}
+                    <span>{locale === 'en' ? chk.labelEn : chk.labelId}</span>
+                  </span>
+                ))}
+              </div>
+              {scenarioHintOpen && (
+                <div className="scenario-mission-hint">
+                  💡 {locale === 'en' ? activeScenario.hintEn : activeScenario.hintId}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showLiveDiagnostics && (
+            <div
+              id="live-diagnostic-banner"
+              className={
+                sim.diagnostics[0].severity === 'warning'
+                  ? 'live-diag-banner live-diag-warn'
+                  : 'live-diag-banner live-diag-info'
+              }
+              role="status"
+            >
+              <div className="live-diag-icon" aria-hidden="true">
+                <Lightbulb size={15} />
+              </div>
+              <div className="live-diag-copy">
+                <strong>
+                  {locale === 'en'
+                    ? sim.diagnostics[0].titleEn
+                    : sim.diagnostics[0].titleId}
+                </strong>
+                <span>
+                  {locale === 'en'
+                    ? sim.diagnostics[0].detailEn
+                    : sim.diagnostics[0].detailId}
+                </span>
+              </div>
+              <button
+                id="btn-dismiss-diagnostic"
+                type="button"
+                className="exam-close-btn"
+                onClick={() => setDismissedDiagSig(diagSignature)}
+                aria-label={locale === 'en' ? 'Dismiss diagnostic' : 'Tutup petunjuk'}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Fixed-height stage frame so floating Guide/Exam/Move overlays cause 0px board zoom-out */}
-      <div className="board-stage-frame">
+      <div
+        className="board-stage-frame"
+        data-board-orientation={boardOrientation}
+        data-orientation-locked={orientationLocked ? 'true' : 'false'}
+      >
       {(examMode || (guidedMode && guidedStep) || editLayoutMode) && (
       <div className="board-top-overlays">
       {/* Fault-Finding Practice Challenge Banner */}
@@ -2144,15 +2518,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       )}
 
       <div
-        className={
-          boardZoomed
-            ? view3dMode
-              ? 'board-svg-scroller board-zoomed board-3d-stage'
-              : 'board-svg-scroller board-zoomed'
-            : view3dMode
-              ? 'board-svg-scroller board-3d-stage'
-              : 'board-svg-scroller'
-        }
+        className={[
+          'board-svg-scroller',
+          boardZoomed ? 'board-zoomed' : '',
+          view3dMode ? 'board-3d-stage' : '',
+          boardOrientation === 'horizontal' ? 'board-rotated-horizontal' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <svg
           ref={svgRef}
@@ -2162,17 +2535,24 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               'wiring-svg',
               panning ? 'wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg-pannable' : '',
               view3dMode ? 'wiring-svg-3d' : '',
+              boardOrientation === 'horizontal' ? 'wiring-svg-horizontal' : '',
             ]
               .filter(Boolean)
               .join(' ')
           }
           style={{
             ...(testpenMode ? { cursor: getTestpenCursorCss() } : {}),
-            ...(view3dMode
+            ...(boardOrientation === 'horizontal'
               ? {
-                  transform: `rotateX(${tiltDeg}deg) rotateZ(${yawDeg}deg)`,
+                  transform: view3dMode
+                    ? `rotate(90deg) rotateX(${tiltDeg}deg) rotateZ(${yawDeg}deg)`
+                    : 'rotate(90deg)',
                 }
-              : {}),
+              : view3dMode
+                ? {
+                    transform: `rotateX(${tiltDeg}deg) rotateZ(${yawDeg}deg)`,
+                  }
+                : {}),
           }}
           onPointerDown={handlePointerDownSvg}
           onPointerMove={handlePointerMove}
@@ -3910,6 +4290,66 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Maximize2 size={12} />
           )}
         </button>
+
+        <div className="zoom-rail-divider" />
+
+        <button
+          id="btn-board-rotate"
+          type="button"
+          className={
+            boardOrientation === 'horizontal'
+              ? 'zoom-rail-btn zoom-rail-btn-active'
+              : 'zoom-rail-btn'
+          }
+          aria-pressed={boardOrientation === 'horizontal'}
+          onClick={handleRotateBoard}
+          title={
+            boardOrientation === 'horizontal'
+              ? locale === 'en'
+                ? 'Return board to normal orientation (0°)'
+                : 'Kembalikan orientasi normal (0°)'
+              : locale === 'en'
+                ? 'Rotate board horizontal (90°)'
+                : 'Putar papan horizontal (90°)'
+          }
+          aria-label={
+            locale === 'en' ? 'Rotate board horizontal' : 'Putar papan horizontal'
+          }
+        >
+          <RotateCw size={14} />
+        </button>
+
+        <button
+          id="btn-orientation-lock"
+          type="button"
+          className={
+            orientationLocked
+              ? 'zoom-rail-btn zoom-rail-lock-active'
+              : 'zoom-rail-btn'
+          }
+          aria-pressed={orientationLocked}
+          onClick={handleToggleOrientationLock}
+          title={
+            orientationLocked
+              ? locale === 'en'
+                ? 'Orientation Locked — click to unlock'
+                : 'Orientasi Dikunci — klik untuk membuka kunci'
+              : locale === 'en'
+                ? 'Lock board orientation'
+                : 'Kunci orientasi papan'
+          }
+          aria-label={
+            orientationLocked
+              ? locale === 'en'
+                ? 'Unlock orientation'
+                : 'Buka kunci orientasi'
+              : locale === 'en'
+                ? 'Lock orientation'
+                : 'Kunci orientasi'
+          }
+        >
+          {orientationLocked ? <Lock size={14} /> : <Unlock size={14} />}
+        </button>
       </aside>
       <HardwarePickerModal
         open={pickerMode !== null}
@@ -3943,6 +4383,16 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         locale={locale}
         onApplyLoadout={handleApplyBlueprint}
         onClose={() => setBlueprintOpen(false)}
+      />
+      <LightingGuidebookModal
+        open={guidebookOpen}
+        activeTab={guidebookTab}
+        onTabChange={setGuidebookTab}
+        locale={locale}
+        activeScenarioId={activeScenarioId}
+        completedScenarioIds={completedScenarioIds}
+        onStartScenario={handleStartBeginnerScenario}
+        onClose={() => setGuidebookOpen(false)}
       />
     </div>
   )

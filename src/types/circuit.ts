@@ -183,6 +183,27 @@ export interface CircuitViolation {
   affectedPins: string[]
 }
 
+export type DiagnosticCode =
+  | 'MCB_OFF'
+  | 'OPEN_NEUTRAL'
+  | 'SWITCH_IS_OFF'
+  | 'OPEN_PHASE'
+  | 'UNWIRED_LOAD'
+  | 'SAME_POTENTIAL_PHASE'
+  | 'SAME_POTENTIAL_NEUTRAL'
+  | 'SENSOR_STANDBY'
+  | 'SOCKET_UNGROUNDED'
+
+export interface SimulationDiagnostic {
+  code: DiagnosticCode
+  severity: 'info' | 'warning'
+  componentId: string
+  titleEn: string
+  titleId: string
+  detailEn: string
+  detailId: string
+}
+
 export interface SolveCircuitOptions {
   mcbStates?: Record<string, boolean>
   prevLatchedContactorIds?: string[]
@@ -222,6 +243,7 @@ export interface SimulationResult {
   phaseLoads: { L1: number; L2: number; L3: number }
   phaseImbalancePct: number
   violations: CircuitViolation[]
+  diagnostics: SimulationDiagnostic[]
   isSafePass: boolean
 }
 

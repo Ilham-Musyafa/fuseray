@@ -296,6 +296,23 @@ export function MentorPanel({
             </div>
           ))}
 
+          {sim.violations.length === 0 &&
+            sim.diagnostics.map((d, idx) => (
+              <div
+                key={`${d.code}-${d.componentId}-${idx}`}
+                className={`violation-item ${
+                  d.severity === 'warning'
+                    ? 'violation-warning'
+                    : 'diagnostic-info-item'
+                }`}
+              >
+                <span className="violation-title">
+                  {locale === 'en' ? d.titleEn : d.titleId}
+                </span>
+                <span>{locale === 'en' ? d.detailEn : d.detailId}</span>
+              </div>
+            ))}
+
           {sim.violations.length > 0 && (
             <button
               type="button"
