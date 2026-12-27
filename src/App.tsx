@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   AlertTriangle,
   Bot,
@@ -26,11 +34,20 @@ import {
   type MentorPipelineResult,
   runMentorPipeline,
 } from './agents/mentorPipeline'
-import { SaveProjectsModal } from './components/board/SaveProjectsModal'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
-import { SkillTierModal } from './components/onboarding/SkillTierModal'
 import { LabReportPrint } from './components/report/LabReportPrint'
+
+const SaveProjectsModal = lazy(() =>
+  import('./components/board/SaveProjectsModal').then((m) => ({
+    default: m.SaveProjectsModal,
+  })),
+)
+const SkillTierModal = lazy(() =>
+  import('./components/onboarding/SkillTierModal').then((m) => ({
+    default: m.SkillTierModal,
+  })),
+)
 import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
@@ -1172,32 +1189,38 @@ export function App() {
         />
       </footer>
 
-      <SkillTierModal
-        open={showOnboarding}
-        locale={locale}
-        currentTier={skillTier}
-        onSelect={selectSkillTier}
-      />
+      <Suspense fallback={null}>
+        {showOnboarding && (
+          <SkillTierModal
+            open={showOnboarding}
+            locale={locale}
+            currentTier={skillTier}
+            onSelect={selectSkillTier}
+          />
+        )}
 
-      <SaveProjectsModal
-        open={saveModalOpen}
-        locale={locale}
-        projects={savedProjects}
-        activeProjectId={activeProjectId}
-        defaultTitle={
-          locale === 'en'
-            ? EXERCISES.find((ex) => ex.id === activeExercise)?.titleEn ?? 'My Circuit'
-            : EXERCISES.find((ex) => ex.id === activeExercise)?.titleId ?? 'Rangkaian Saya'
-        }
-        currentWireCount={wires.length}
-        currentComponentCount={activeComponents.length}
-        onSaveNew={handleSaveNewProject}
-        onUpdateActive={handleUpdateActiveProject}
-        onLoad={handleLoadSavedProject}
-        onRename={handleRenameSavedProject}
-        onDelete={handleDeleteSavedProject}
-        onClose={() => setSaveModalOpen(false)}
-      />
+        {saveModalOpen && (
+          <SaveProjectsModal
+            open={saveModalOpen}
+            locale={locale}
+            projects={savedProjects}
+            activeProjectId={activeProjectId}
+            defaultTitle={
+              locale === 'en'
+                ? EXERCISES.find((ex) => ex.id === activeExercise)?.titleEn ?? 'My Circuit'
+                : EXERCISES.find((ex) => ex.id === activeExercise)?.titleId ?? 'Rangkaian Saya'
+            }
+            currentWireCount={wires.length}
+            currentComponentCount={activeComponents.length}
+            onSaveNew={handleSaveNewProject}
+            onUpdateActive={handleUpdateActiveProject}
+            onLoad={handleLoadSavedProject}
+            onRename={handleRenameSavedProject}
+            onDelete={handleDeleteSavedProject}
+            onClose={() => setSaveModalOpen(false)}
+          />
+        )}
+      </Suspense>
 
       <LabReportPrint
         locale={locale}
