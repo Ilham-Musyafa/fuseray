@@ -12,6 +12,7 @@ import {
   GraduationCap,
   HelpCircle,
   MessageSquare,
+  MoreHorizontal,
   Paintbrush,
   Palette,
   PanelRightClose,
@@ -108,6 +109,7 @@ export function MentorPanel({
 
   const [chatMessages, setChatMessages] = useState<SocraticChatMessage[]>([])
   const [chatInput, setChatInput] = useState('')
+  const [devMenuOpen, setDevMenuOpen] = useState(false)
   const [isChatLoading, setIsChatLoading] = useState(false)
   const [wireStudioOverride, setWireStudioOverride] = useState<{
     tab: MentorTabId
@@ -273,69 +275,106 @@ export function MentorPanel({
       aria-label={t.mentorHeading}
     >
       <div className="mentor-core-wrap">
-        <div className="mentor-header-block">
+        <div className="mentor-header-block mentor-header-calm">
           <div className="mentor-head">
             <h2 className="mentor-title">
-              <Bot size={17} color="var(--accent-primary)" aria-hidden="true" />
+              <Bot size={16} color="var(--accent-primary)" aria-hidden="true" />
               <span>{t.mentorHeading}</span>
             </h2>
             <div className="mentor-head-actions">
-              <button
-                id="btn-run-3agent"
-                type="button"
-                className="run-ai-btn"
-                onClick={onRunAnalysis}
-                disabled={isRunning}
-                title={
-                  locale === 'en'
-                    ? 'Run live 3-Agent AI analysis'
-                    : 'Jalankan analisis ulang AI 3-Agent'
-                }
-              >
-                <Sparkles size={12} />
-                <span>
-                  {isRunning
-                    ? '...'
-                    : locale === 'en'
-                      ? 'Analyze'
-                      : 'Analisis'}
-                </span>
-              </button>
-              <button
-                id="mentor-tab-trace"
-                type="button"
-                className={`mentor-icon-btn ${activeMentorTab === 'trace' ? 'mentor-icon-btn-active' : ''}`}
-                aria-pressed={activeMentorTab === 'trace'}
-                onClick={() =>
-                  setActiveMentorTab(
-                    activeMentorTab === 'trace' ? 'inspector' : 'trace',
-                  )
-                }
-                title={
-                  locale === 'en'
-                    ? '3-Agent Execution Trace (Technical Audit)'
-                    : 'Jejak Eksekusi 3-Agent (Audit Teknis)'
-                }
-                aria-label="3-Agent Trace"
-              >
-                <Activity size={13} />
-              </button>
-              {onOpenAgenticWeb && (
-                <button
-                  id="btn-agentic-web"
-                  type="button"
-                  className="mentor-icon-btn mentor-agentic-btn"
-                  onClick={onOpenAgenticWeb}
-                  title={
-                    locale === 'en'
-                      ? 'Open Agentic Web Runtime (Mozilla Otari / BYOK 3-Agent Network)'
-                      : 'Buka Runtime Open Agentic Web (Mozilla Otari / Jaringan 3-Agent)'
-                  }
-                  aria-label="Open Agentic Web"
+              {report && (
+                <span
+                  className="mentor-inline-score"
+                  style={{
+                    color: scoreColor,
+                    borderColor: `color-mix(in srgb, ${scoreColor} 32%, transparent)`,
+                    backgroundColor: `color-mix(in srgb, ${scoreColor} 10%, transparent)`,
+                  }}
+                  title={locale === 'en' ? 'Safety Compliance Score' : 'Skor Keamanan Listrik'}
                 >
-                  <Globe size={13} />
-                </button>
+                  {score} · {riskLabel}
+                </span>
               )}
+              <div className="mentor-more-wrap">
+                <button
+                  id="btn-mentor-more"
+                  type="button"
+                  className="mentor-icon-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={devMenuOpen}
+                  onClick={() => setDevMenuOpen((v) => !v)}
+                  title={locale === 'en' ? 'More AI & Developer tools' : 'Opsi AI & Pengembang'}
+                  aria-label={locale === 'en' ? 'More AI options' : 'Opsi AI lainnya'}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+                {devMenuOpen && (
+                  <div
+                    className="mentor-more-popover"
+                    role="menu"
+                    onMouseLeave={() => setDevMenuOpen(false)}
+                  >
+                    <button
+                      id="btn-run-3agent"
+                      type="button"
+                      role="menuitem"
+                      className="dock-menu-item"
+                      disabled={isRunning}
+                      onClick={() => {
+                        setDevMenuOpen(false)
+                        onRunAnalysis()
+                      }}
+                    >
+                      <Sparkles size={13} color="var(--accent-primary)" />
+                      <span>
+                        {isRunning
+                          ? '...'
+                          : locale === 'en'
+                            ? 'Re-analyze Circuit'
+                            : 'Analisis Ulang'}
+                      </span>
+                    </button>
+                    <button
+                      id="mentor-tab-trace"
+                      type="button"
+                      role="menuitem"
+                      className="dock-menu-item"
+                      onClick={() => {
+                        setDevMenuOpen(false)
+                        setActiveMentorTab(
+                          activeMentorTab === 'trace' ? 'inspector' : 'trace',
+                        )
+                      }}
+                    >
+                      <Activity size={13} />
+                      <span>
+                        {locale === 'en'
+                          ? 'Developer Trace (3-Agent)'
+                          : 'Trace Pengembang (3-Agent)'}
+                      </span>
+                    </button>
+                    {onOpenAgenticWeb && (
+                      <button
+                        id="btn-agentic-web"
+                        type="button"
+                        role="menuitem"
+                        className="dock-menu-item"
+                        onClick={() => {
+                          setDevMenuOpen(false)
+                          onOpenAgenticWeb()
+                        }}
+                      >
+                        <Globe size={13} color="var(--accent-primary)" />
+                        <span>
+                          {locale === 'en'
+                            ? '3-Agent Network (Agentic Web)'
+                            : 'Jaringan 3-Agent (Agentic Web)'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               {onToggleCollapse && (
                 <button
                   id="btn-collapse-mentor"
@@ -358,30 +397,9 @@ export function MentorPanel({
               )}
             </div>
           </div>
-          <p className="mentor-subtitle">{t.mentorSubtitle}</p>
         </div>
 
-        {/* Compliance Score Bar */}
-        {report && (
-          <div className="score-strip">
-            <div className="score-row">
-              <span className="score-label">
-                {locale === 'en' ? 'PUIL / IEC Score' : 'Skor Keamanan Listrik'}
-              </span>
-              <span className="score-value" style={{ color: scoreColor }}>
-                {score}/100 · {riskLabel}
-              </span>
-            </div>
-            <div className="score-track" aria-hidden="true">
-              <div
-                className="score-fill"
-                style={{ width: `${score}%`, backgroundColor: scoreColor }}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* 3 Spacious Primary Tabs (Trace moved to compact header icon button) */}
+        {/* 3 Clean Primary Tabs */}
         <div
           className="mentor-tabs mentor-tabs-3"
           role="tablist"
@@ -463,10 +481,15 @@ export function MentorPanel({
               </div>
             )}
 
-            <article className="agent-card agent-card-active">
-              <h3 className="agent-card-title">
-                <ShieldAlert size={15} color={scoreColor} aria-hidden="true" />
-                {t.agent1Title}
+            <article
+              className="mentor-calm-status"
+              style={{ borderInlineStartColor: scoreColor }}
+            >
+              <h3 className="mentor-calm-title">
+                <ShieldAlert size={14} color={scoreColor} aria-hidden="true" />
+                <span>
+                  {locale === 'en' ? 'Safety Summary' : 'Ringkasan Keamanan'}
+                </span>
               </h3>
               <p className="agent-card-desc">
                 {locale === 'en'
@@ -1049,7 +1072,75 @@ export function MentorPanel({
         </div>
       )}
 
-      {/* Collapsible Native <details> Accordion for Wire Color Studio (Collapsed by default on desktop) */}
+      {/* Permanent Quick-Ask AI Input at Bottom of Sidebar (Always ready without switching tabs) */}
+      {mobileView !== 'tools' && activeMentorTab !== 'coach' && (
+        <div className="mentor-quick-ask-dock">
+          <div className="mentor-quick-ask-chips">
+            <button
+              type="button"
+              className="mentor-quick-chip"
+              onClick={() => {
+                setActiveMentorTab('coach')
+                void sendSocraticQuestion(
+                  locale === 'en'
+                    ? 'Why does an MCB trip?'
+                    : 'Kenapa MCB bisa trip?',
+                )
+              }}
+            >
+              {locale === 'en' ? 'Why did MCB trip?' : 'Kenapa MCB trip?'}
+            </button>
+            <button
+              type="button"
+              className="mentor-quick-chip"
+              onClick={() => {
+                setActiveMentorTab('coach')
+                void sendSocraticQuestion(
+                  locale === 'en'
+                    ? 'What is the purpose of Ground (PE)?'
+                    : 'Apa fungsi kabel Ground (PE)?',
+                )
+              }}
+            >
+              {locale === 'en' ? 'Role of Ground?' : 'Fungsi Ground?'}
+            </button>
+          </div>
+          <form
+            className="mentor-quick-ask-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!chatInput.trim()) return
+              setActiveMentorTab('coach')
+              void sendSocraticQuestion(chatInput)
+            }}
+          >
+            <input
+              id="mentor-quick-ask-input"
+              type="text"
+              className="mentor-quick-ask-input"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder={
+                locale === 'en'
+                  ? 'Ask AI Electrician...'
+                  : 'Tanya Teknisi AI...'
+              }
+              aria-label={locale === 'en' ? 'Ask AI Electrician' : 'Tanya Teknisi AI'}
+            />
+            <button
+              type="submit"
+              className="mentor-quick-ask-send"
+              disabled={isChatLoading || chatInput.trim().length === 0}
+              aria-label={locale === 'en' ? 'Send question' : 'Kirim pertanyaan'}
+            >
+              <Send size={13} />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Wire Color Studio inside MentorPanel is Mobile "Tools & Wire" tab ONLY (Desktop uses Dock Popover & Settings) */}
+      {mobileView === 'tools' && (
       <details
         className="wire-color-panel wire-color-accordion"
         open={effectiveWireStudioOpen}
@@ -1227,6 +1318,7 @@ export function MentorPanel({
           </button>
         </div>
       </details>
+      )}
     </aside>
   )
 }

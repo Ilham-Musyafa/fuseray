@@ -1369,7 +1369,7 @@ export function Component25D({
                 fontSize={10}
                 fontWeight={700}
               >
-                {switchStates[id] ? 'COM→T2' : 'COM→T1'}
+                {switchStates[id] ? 'COM › T2' : 'COM › T1'}
               </text>
               <text
                 x={73}

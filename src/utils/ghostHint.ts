@@ -82,8 +82,8 @@ export function computeScenarioGhostWire(
           toComponentId: mcb.id,
           toPinId: mcbIn,
           wireType: 'L1',
-          labelEn: `Phase L1 → ${mcb.tag} IN`,
-          labelId: `Fasa L1 → ${mcb.tag} IN`,
+          labelEn: `Phase L1 › ${mcb.tag} IN`,
+          labelId: `Fasa L1 › ${mcb.tag} IN`,
         }
       }
     }
@@ -102,8 +102,8 @@ export function computeScenarioGhostWire(
           toComponentId: sw.id,
           toPinId: swIn,
           wireType: 'L1',
-          labelEn: `${primaryMcb.tag} OUT → ${sw.tag} IN`,
-          labelId: `${primaryMcb.tag} OUT → ${sw.tag} IN`,
+          labelEn: `${primaryMcb.tag} OUT › ${sw.tag} IN`,
+          labelId: `${primaryMcb.tag} OUT › ${sw.tag} IN`,
         }
       }
     }
@@ -120,8 +120,8 @@ export function computeScenarioGhostWire(
           toComponentId: sock.id,
           toPinId: sockL,
           wireType: 'L1',
-          labelEn: `${socketMcb.tag} OUT → ${sock.tag} L`,
-          labelId: `${socketMcb.tag} OUT → ${sock.tag} L`,
+          labelEn: `${socketMcb.tag} OUT › ${sock.tag} L`,
+          labelId: `${socketMcb.tag} OUT › ${sock.tag} L`,
         }
       }
     }
@@ -140,8 +140,8 @@ export function computeScenarioGhostWire(
             toComponentId: lamp.id,
             toPinId: lampL,
             wireType: 'L1',
-            labelEn: `${sw.tag} OUT → ${lamp.tag} L`,
-            labelId: `${sw.tag} OUT → ${lamp.tag} L`,
+            labelEn: `${sw.tag} OUT › ${lamp.tag} L`,
+            labelId: `${sw.tag} OUT › ${lamp.tag} L`,
           }
         }
       }
@@ -159,8 +159,8 @@ export function computeScenarioGhostWire(
           toComponentId: lamp.id,
           toPinId: lampN,
           wireType: 'N',
-          labelEn: `Neutral N → ${lamp.tag} N`,
-          labelId: `Netral N → ${lamp.tag} N`,
+          labelEn: `Neutral N › ${lamp.tag} N`,
+          labelId: `Netral N › ${lamp.tag} N`,
         }
       }
     }
@@ -173,8 +173,8 @@ export function computeScenarioGhostWire(
           toComponentId: sock.id,
           toPinId: sockN,
           wireType: 'N',
-          labelEn: `Neutral N → ${sock.tag} N`,
-          labelId: `Netral N → ${sock.tag} N`,
+          labelEn: `Neutral N › ${sock.tag} N`,
+          labelId: `Netral N › ${sock.tag} N`,
         }
       }
     }
@@ -191,8 +191,8 @@ export function computeScenarioGhostWire(
           toComponentId: sock.id,
           toPinId: sockPE,
           wireType: 'PE',
-          labelEn: `Ground PE → ${sock.tag} PE`,
-          labelId: `Ground PE → ${sock.tag} PE`,
+          labelEn: `Ground PE › ${sock.tag} PE`,
+          labelId: `Ground PE › ${sock.tag} PE`,
         }
       }
     }

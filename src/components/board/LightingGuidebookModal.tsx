@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import {
   BookMarked,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   GraduationCap,
   HelpCircle,
@@ -239,7 +241,8 @@ export function LightingGuidebookModal({
                     disabled={activeStage <= 1}
                     onClick={() => setActiveStage((n) => Math.max(1, n - 1))}
                   >
-                    ← {isEn ? 'Previous Stage' : 'Tahap Sebelumnya'}
+                    <ChevronLeft size={14} />
+                    <span>{isEn ? 'Previous Stage' : 'Tahap Sebelumnya'}</span>
                   </button>
                   {activeStage < LIGHTING_ROADMAP_STEPS.length ? (
                     <button
@@ -251,7 +254,8 @@ export function LightingGuidebookModal({
                         )
                       }
                     >
-                      {isEn ? 'Next Stage →' : 'Tahap Berikutnya →'}
+                      <span>{isEn ? 'Next Stage' : 'Tahap Berikutnya'}</span>
+                      <ChevronRight size={14} />
                     </button>
                   ) : (
                     <button

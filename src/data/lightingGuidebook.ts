@@ -118,16 +118,16 @@ export const LIGHTING_ROADMAP_STEPS: GuidebookRoadmapStep[] = [
     summaryEn:
       'Experienced electricians follow a consistent wiring order so panels stay easy to trace and free of wiring mistakes.',
     bulletsId: [
-      'Langkah 1 — Jalur Sumber ke Proteksi: Tarik Fasa (L1) PLN → MCB IN (dan ELCB L-IN/N-IN jika memakai ELCB).',
-      'Langkah 2 — Jalur Fasa ke Saklar & Stop Kontak: Dari MCB OUT → terminal COM saklar dan pin L stop kontak (di-couple / paralel).',
-      'Langkah 3 — Jalur Balik Saklar ke Lampu: Dari terminal OUT (1/2) saklar → pin L lampu masing-masing.',
+      'Langkah 1 — Jalur Sumber ke Proteksi: Tarik Fasa (L1) PLN › MCB IN (dan ELCB L-IN/N-IN jika memakai ELCB).',
+      'Langkah 2 — Jalur Fasa ke Saklar & Stop Kontak: Dari MCB OUT › terminal COM saklar dan pin L stop kontak (di-couple / paralel).',
+      'Langkah 3 — Jalur Balik Saklar ke Lampu: Dari terminal OUT (1/2) saklar › pin L lampu masing-masing.',
       'Langkah 4 — Jalur Netral (Biru): Hubungkan semua pin N lampu dan stop kontak secara paralel kembali ke terminal N PLN (atau N-OUT ELCB).',
       'Langkah 5 — Jalur Ground (Hijau-Kuning): Hubungkan semua pin PE stop kontak dan bodi panel ke busbar PE PLN.',
     ],
     bulletsEn: [
-      'Step 1 — Supply to Protection: Route PLN Phase (L1) → MCB IN (and ELCB L-IN/N-IN when using ELCB).',
-      'Step 2 — Phase to Switches & Sockets: Route MCB OUT → switch COM terminals and socket L pins in parallel.',
-      'Step 3 — Switched Live to Lamps: Route switch OUT (1/2) → each lamp L pin.',
+      'Step 1 — Supply to Protection: Route PLN Phase (L1) › MCB IN (and ELCB L-IN/N-IN when using ELCB).',
+      'Step 2 — Phase to Switches & Sockets: Route MCB OUT › switch COM terminals and socket L pins in parallel.',
+      'Step 3 — Switched Live to Lamps: Route switch OUT (1/2) › each lamp L pin.',
       'Step 4 — Neutral Return (Blue): Tie all lamp N and socket N pins back to PLN Neutral (or ELCB N-OUT).',
       'Step 5 — Protective Earth (Green-Yellow): Bond all socket PE pins and panel ground lugs to the PE bus.',
     ],
@@ -470,9 +470,9 @@ export const LIGHTING_GLOSSARY: GlossaryItem[] = [
     definitionEn:
       'Spring-return normally-open (NO) push switch that closes only while pressed, paired with an electric door chime.',
     realWorldId:
-      'Cara penyambungannya sama persis dengan saklar tunggal + lampu: Fasa → Tombol Bel → Bel → Netral.',
+      'Cara penyambungannya sama persis dengan saklar tunggal + lampu: Fasa › Tombol Bel › Bel › Netral.',
     realWorldEn:
-      'Wired identically to a single switch + lamp: Phase → Bell Push → Door Chime → Neutral.',
+      'Wired identically to a single switch + lamp: Phase › Bell Push › Door Chime › Neutral.',
   },
   {
     id: 'testpen',
