@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
 import type { WireConnection } from '../types/circuit'
-import { getNextGuidedStep } from './guidedHint'
+import { describePinRole, getNextGuidedStep } from './guidedHint'
 
 describe('getNextGuidedStep beginner wiring guide', () => {
   const layout = LIGHTING_LAYOUTS['lighting-single']
@@ -45,5 +45,33 @@ describe('getNextGuidedStep beginner wiring guide', () => {
     expect(step.isComplete).toBe(true)
     expect(step.nextWire).toBeNull()
     expect(step.completedSteps).toBe(step.totalSteps)
+  })
+
+  it('labels 3-phase DOL starter stages & tips clearly for beginners', () => {
+    const dol = LIGHTING_LAYOUTS['motor-dol']
+    const powerStep = getNextGuidedStep(dol.components, [], dol.presets.correct)
+    expect(powerStep.stageEn).toBe('400V 3Φ POWER')
+    expect(powerStep.stageId).toBe('DAYA 3Φ 400V')
+    expect(powerStep.tipId).toBeTruthy()
+
+    const firstThirteenWires: WireConnection[] = dol.presets.correct
+      .slice(0, 13)
+      .map((w, i) => ({ ...w, id: `dol-${i}` }))
+    const latchStep = getNextGuidedStep(
+      dol.components,
+      firstThirteenWires,
+      dol.presets.correct,
+    )
+    expect(latchStep.stageEn).toBe('SELF-HOLDING 13–14')
+    expect(latchStep.stageId).toBe('PENGUNCI 13–14')
+  })
+
+  it('describes 3-phase starter contactor terminals (A1, 13, 21) in beginner language', () => {
+    const dol = LIGHTING_LAYOUTS['motor-dol']
+    const km1 = dol.components.find((c) => c.id === 'km1')!
+    const pin13 = km1.pins.find((p) => p.id === '13')!
+    const pin21 = km1.pins.find((p) => p.id === '21')!
+    expect(describePinRole(km1, pin13, 'id', 230, true)).toContain('Pengunci')
+    expect(describePinRole(km1, pin21, 'en', 230, true)).toContain('Interlock')
   })
 })

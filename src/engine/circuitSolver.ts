@@ -1235,6 +1235,11 @@ export function solveCircuit(
   let motorPhaseLoss = false
   let computedMotorDirection: 'off' | 'cw' | 'ccw' = 'off'
   let lightingWatts = 0
+  const phaseLoads: { L1: number; L2: number; L3: number } = {
+    L1: 0,
+    L2: 0,
+    L3: 0,
+  }
 
   const getPhaseAtNode = (node: string): 'L1' | 'L2' | 'L3' | null => {
     if (phaseL1Nodes.has(node)) return 'L1'
@@ -1254,7 +1259,13 @@ export function solveCircuit(
           energizedLampIds.push(comp.id)
           const factor = dimmerBrightnessMap[comp.id] ?? 1
           dimmerBrightnessMap[comp.id] = factor
-          lightingWatts += (comp.watts ?? getDefaultWattsForKind(comp.kind)) * factor
+          const watts = (comp.watts ?? getDefaultWattsForKind(comp.kind)) * factor
+          lightingWatts += watts
+          const feedPhase =
+            (lLive
+              ? getPhaseAtNode(pinKey(comp.id, 'L'))
+              : getPhaseAtNode(pinKey(comp.id, 'N'))) ?? 'L1'
+          phaseLoads[feedPhase] += Math.round(watts)
           if (METAL_OUTDOOR_LAMPS.has(comp.kind)) {
             const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
             if (!hasPe) {
@@ -1282,6 +1293,13 @@ export function solveCircuit(
         if (hasPe) groundedSocketIds.push(comp.id)
         if ((lLive && nRet) || (lRev && nRev)) {
           energizedSocketIds.push(comp.id)
+          const feedPhase =
+            (lLive
+              ? getPhaseAtNode(pinKey(comp.id, lPin))
+              : getPhaseAtNode(pinKey(comp.id, 'N'))) ?? 'L1'
+          if (comp.watts && comp.watts > 0) {
+            phaseLoads[feedPhase] += Math.round(comp.watts)
+          }
           if (!hasPe) {
             violations.push({
               code: 'MISSING_EARTH_PE',
@@ -1558,6 +1576,49 @@ export function solveCircuit(
     }
   }
 
+  if (motorRunning) {
+    phaseLoads.L1 += 500
+    phaseLoads.L2 += 500
+    phaseLoads.L3 += 500
+  }
+
+  const hasThreePhaseSupply = components.some((c) => c.kind === 'supply-3p')
+  const totalPhaseWatts = phaseLoads.L1 + phaseLoads.L2 + phaseLoads.L3
+  let phaseImbalancePct = 0
+  if (hasThreePhaseSupply && totalPhaseWatts > 0) {
+    const avgPhaseWatts = totalPhaseWatts / 3
+    const maxPhaseWatts = Math.max(phaseLoads.L1, phaseLoads.L2, phaseLoads.L3)
+    phaseImbalancePct = Math.round(
+      ((maxPhaseWatts - avgPhaseWatts) / avgPhaseWatts) * 100,
+    )
+    const activePhaseCount = [phaseLoads.L1, phaseLoads.L2, phaseLoads.L3].filter(
+      (w) => w > 0,
+    ).length
+    const energizedSinglePhaseCount =
+      energizedLampIds.length + energizedSocketIds.length
+    if (
+      anyMcbStillClosed &&
+      !shortCircuit &&
+      !motorRunning &&
+      energizedSinglePhaseCount >= 2 &&
+      activePhaseCount === 1
+    ) {
+      violations.push({
+        code: 'PHASE_IMBALANCE_WARNING',
+        severity: 'warning',
+        titleEn: 'Unbalanced 3-Phase Load (All Loads on 1 Phase)',
+        titleId: 'Beban 3-Phase Tidak Seimbang (Semua di 1 Fasa)',
+        detailEn: `All ${energizedSinglePhaseCount} active loads are stacked onto a single phase (R: ${phaseLoads.L1}W · S: ${phaseLoads.L2}W · T: ${phaseLoads.L3}W). Per PUIL/IEC 60364, split residential/panel circuits across L1 (R), L2 (S), and L3 (T) to avoid neutral overload.`,
+        detailId: `Seluruh ${energizedSinglePhaseCount} beban aktif menumpuk di satu fasa saja (R: ${phaseLoads.L1}W · S: ${phaseLoads.L2}W · T: ${phaseLoads.L3}W). Sesuai PUIL/IEC 60364, bagi beban ke fasa L1 (R), L2 (S), dan L3 (T) agar kabel Netral tidak kelebihan arus.`,
+        affectedPins: [
+          pinKey(supplyId, 'L1'),
+          pinKey(supplyId, 'L2'),
+          pinKey(supplyId, 'L3'),
+        ],
+      })
+    }
+  }
+
   const roundedLightingWatts = Math.round(lightingWatts)
   const loadWatts = roundedLightingWatts + (motorRunning ? 1500 : 0)
   const loadAmps = Number(
@@ -1627,6 +1688,8 @@ export function solveCircuit(
     openNeutralLiveNodes: Array.from(openNeutralLiveSet),
     loadWatts,
     loadAmps,
+    phaseLoads,
+    phaseImbalancePct,
     violations,
     isSafePass,
   }

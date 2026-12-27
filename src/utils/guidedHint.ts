@@ -16,6 +16,10 @@ export interface GuidedStep {
   toPinKey: string | null
   instructionEn: string
   instructionId: string
+  stageEn?: string
+  stageId?: string
+  tipEn?: string
+  tipId?: string
   wireType: WireType | null
 }
 
@@ -36,6 +40,95 @@ function wireTypeName(wireType: WireType, locale: Locale): string {
   if (wireType === 'L3') return locale === 'en' ? 'Phase T (L3)' : 'Fase T (L3)'
   if (wireType === 'N') return locale === 'en' ? 'Neutral (N)' : 'Netral (N)'
   return locale === 'en' ? 'Earth (PE)' : 'Ground (PE)'
+}
+
+function classifyGuidedStage(
+  wire: Omit<WireConnection, 'id'>,
+  fromComp?: BoardComponentDef,
+  toComp?: BoardComponentDef,
+): {
+  stageEn?: string
+  stageId?: string
+  tipEn?: string
+  tipId?: string
+} {
+  const isThreePhaseContext =
+    fromComp?.kind === 'supply-3p' ||
+    fromComp?.kind === 'mcb-3p' ||
+    fromComp?.kind === 'contactor' ||
+    fromComp?.kind === 'tor' ||
+    fromComp?.kind === 'pb-stop' ||
+    fromComp?.kind === 'pb-start' ||
+    toComp?.kind === 'mcb-3p' ||
+    toComp?.kind === 'contactor' ||
+    toComp?.kind === 'motor3p' ||
+    toComp?.kind === 'tor' ||
+    wire.wireType === 'L2' ||
+    wire.wireType === 'L3'
+
+  if (!isThreePhaseContext) return {}
+
+  if (wire.wireType === 'PE') {
+    return {
+      stageEn: 'PE GROUNDING',
+      stageId: 'GROUNDING PE',
+      tipEn: 'Protective Earth drains leakage current safely from metal frames & MCB.',
+      tipId: 'Kabel Ground PE menyalurkan arus bocor agar bodi motor/panel aman disentuh.',
+    }
+  }
+
+  const pins = [wire.fromPinId, wire.toPinId]
+  if (pins.includes('21') || pins.includes('22')) {
+    return {
+      stageEn: 'INTERLOCK 21–22 NC',
+      stageId: 'INTERLOCK 21–22 NC',
+      tipEn: 'Cross-interlock NC 21–22 blocks FWD & REV from closing together (prevents 400V short!).',
+      tipId: 'Interlock silang NC 21–22 mencegah KM1 & KM2 aktif bersamaan (anti korsleting 400V!).',
+    }
+  }
+
+  if (pins.includes('13') || pins.includes('14')) {
+    return {
+      stageEn: 'SELF-HOLDING 13–14',
+      stageId: 'PENGUNCI 13–14',
+      tipEn: 'Auxiliary NO 13–14 latches the contactor coil so the motor stays ON after Start is released.',
+      tipId: 'Kontak bantu NO 13–14 mengunci koil agar motor tetap berputar setelah tombol Start dilepas.',
+    }
+  }
+
+  if (
+    fromComp?.kind === 'tor' ||
+    toComp?.kind === 'tor' ||
+    fromComp?.kind === 'pb-stop' ||
+    toComp?.kind === 'pb-stop' ||
+    fromComp?.kind === 'pb-start' ||
+    toComp?.kind === 'pb-start' ||
+    pins.includes('A1') ||
+    pins.includes('A2')
+  ) {
+    return {
+      stageEn: '230V CONTROL LOOP',
+      stageId: 'KONTROL 230V',
+      tipEn: 'Control circuit uses 1 Phase (L1) + Neutral (N) = 230V to energize contactor coil A1–A2.',
+      tipId: 'Rangkaian kontrol memakai 1 Fasa (L1) + Netral (N) = 230V untuk mengaktifkan koil A1–A2.',
+    }
+  }
+
+  if (wire.wireType === 'N') {
+    return {
+      stageEn: '230V NEUTRAL RETURN',
+      stageId: 'NETRAL BALIK 230V',
+      tipEn: 'Neutral completes the 230V return path for 1-phase branch loads (motors do not use Neutral).',
+      tipId: 'Netral melengkapi jalur balik 230V beban 1-fasa (motor 3-fasa tidak memakai Netral).',
+    }
+  }
+
+  return {
+    stageEn: '400V 3Φ POWER',
+    stageId: 'DAYA 3Φ 400V',
+    tipEn: 'Power circuit routes all 3 distinct phases R (L1), S (L2), T (L3) through MCB 3P.',
+    tipId: 'Rangkaian daya menyalurkan ketiga fasa berbeda R (L1), S (L2), T (L3) lewat MCB 3P.',
+  }
 }
 
 export function getNextGuidedStep(
@@ -95,6 +188,7 @@ export function getNextGuidedStep(
     nextWire.toPinId
   const fromTag = fromComp?.tag ?? nextWire.fromComponentId
   const toTag = toComp?.tag ?? nextWire.toComponentId
+  const stageMeta = classifyGuidedStage(nextWire, fromComp, toComp)
 
   return {
     stepNumber: completedSteps + 1,
@@ -107,6 +201,7 @@ export function getNextGuidedStep(
     wireType: nextWire.wireType,
     instructionEn: `Connect ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) using ${wireTypeName(nextWire.wireType, 'en')}`,
     instructionId: `Hubungkan ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) pakai kabel ${wireTypeName(nextWire.wireType, 'id')}`,
+    ...stageMeta,
   }
 }
 
@@ -117,6 +212,54 @@ export function describePinRole(
   voltage: number,
   beginnerFriendly = false,
 ): string {
+  // Specialized 3-phase starter terminal descriptions for crystal-clear learning
+  if (comp.kind === 'contactor') {
+    if (pin.id === 'A1') {
+      return `${comp.tag} · ${pin.label} — ${
+        locale === 'en'
+          ? 'Contactor Coil Input (230V Phase from Start PB — pulls in main contacts)'
+          : 'Koil Kontaktor Masuk (Fasa 230V dari tombol Start — menarik kontak utama)'
+      }`
+    }
+    if (pin.id === 'A2') {
+      return `${comp.tag} · ${pin.label} — ${
+        locale === 'en'
+          ? 'Contactor Coil Return (connect directly to Neutral N)'
+          : 'Koil Kontaktor Keluar (sambungkan langsung ke Netral N)'
+      }`
+    }
+    if (pin.id === '13' || pin.id === '14') {
+      return `${comp.tag} · ${pin.label} — ${
+        locale === 'en'
+          ? 'Auxiliary NO Self-Holding Contact (parallel with Start PB to latch motor ON)'
+          : 'Kontak Bantu Pengunci NO 13–14 (diparalel dengan tombol Start agar motor mengunci)'
+      }`
+    }
+    if (pin.id === '21' || pin.id === '22') {
+      return `${comp.tag} · ${pin.label} — ${
+        locale === 'en'
+          ? 'Auxiliary NC Interlock Contact (opens when energized to block opposite contactor)'
+          : 'Kontak Bantu Interlock NC 21–22 (memutus kontaktor lawan agar tidak korslet 400V)'
+      }`
+    }
+  }
+
+  if (comp.kind === 'tor' && (pin.id === '95' || pin.id === '96')) {
+    return `${comp.tag} · ${pin.label} — ${
+      locale === 'en'
+        ? 'Thermal Overload NC Trip Contact (breaks control loop automatically on overload)'
+        : 'Kontak Pengaman Overload NC 95–96 (memutus kontrol otomatis saat motor panas/beban lebih)'
+    }`
+  }
+
+  if (comp.kind === 'motor3p' && (pin.id === 'U1' || pin.id === 'V1' || pin.id === 'W1')) {
+    return `${comp.tag} · ${pin.label} — ${
+      locale === 'en'
+        ? '3-Phase Stator Winding Input (400V R-S-T power — NO Neutral!)'
+        : 'Terminal Stator Motor 3Φ (daya 400V R-S-T — TANPA Netral!)'
+    }`
+  }
+
   if (beginnerFriendly) {
     const simpleMap: Record<PinDef['role'], { en: string; id: string }> = {
       phase: {

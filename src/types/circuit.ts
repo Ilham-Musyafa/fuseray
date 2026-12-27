@@ -15,6 +15,7 @@ export type ExerciseId =
   | 'lighting-sandbox'
   | 'lighting-elcb'
   | 'lighting-ldr'
+  | 'motor-phb-3p'
   | 'motor-dol'
   | 'motor-fwd-rev'
 
@@ -170,6 +171,7 @@ export type ViolationCode =
   | 'TOR_TRIPPED'
   | 'ELCB_TRIPPED'
   | 'SERIES_LOAD_WARNING'
+  | 'PHASE_IMBALANCE_WARNING'
 
 export interface CircuitViolation {
   code: ViolationCode
@@ -217,6 +219,8 @@ export interface SimulationResult {
   openNeutralLiveNodes: string[]
   loadWatts: number
   loadAmps: number
+  phaseLoads: { L1: number; L2: number; L3: number }
+  phaseImbalancePct: number
   violations: CircuitViolation[]
   isSafePass: boolean
 }

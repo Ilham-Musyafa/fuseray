@@ -836,6 +836,181 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
     },
   },
 
+  'motor-phb-3p': {
+    exerciseId: 'motor-phb-3p',
+    components: [
+      SUPPLY_3P,
+      MCB_3P,
+      {
+        id: 'mcb-r',
+        kind: 'mcb',
+        tag: 'Q1 · R (6A)',
+        labelEn: 'Group R Breaker (6A)',
+        labelId: 'MCB Grup R (6A)',
+        x: 452,
+        y: 72,
+        width: 108,
+        height: 162,
+        ratingAmps: 6,
+        pins: [
+          { id: 'IN', label: '1 · IN', dx: 54, dy: 18, role: 'phase' },
+          { id: 'OUT', label: '2 · OUT', dx: 54, dy: 144, role: 'switched' },
+        ],
+        coachEn:
+          'Branch Breaker Q1 (Phase R / L1 · 230V to Neutral). Protects Lighting Group R independently.',
+        coachId:
+          'MCB Cabang Q1 (Fasa R / L1 · 230V ke Netral). Melindungi grup penerangan R secara terpisah.',
+      },
+      {
+        id: 'mcb-s',
+        kind: 'mcb',
+        tag: 'Q2 · S (6A)',
+        labelEn: 'Group S Breaker (6A)',
+        labelId: 'MCB Grup S (6A)',
+        x: 598,
+        y: 72,
+        width: 108,
+        height: 162,
+        ratingAmps: 6,
+        pins: [
+          { id: 'IN', label: '1 · IN', dx: 54, dy: 18, role: 'phase' },
+          { id: 'OUT', label: '2 · OUT', dx: 54, dy: 144, role: 'switched' },
+        ],
+        coachEn:
+          'Branch Breaker Q2 (Phase S / L2 · 230V to Neutral). Feeds Lighting Group S to balance 3-phase current.',
+        coachId:
+          'MCB Cabang Q2 (Fasa S / L2 · 230V ke Netral). Menyuplai grup penerangan S agar beban 3-phase seimbang.',
+      },
+      {
+        id: 'mcb-t',
+        kind: 'mcb',
+        tag: 'Q3 · T (10A)',
+        labelEn: 'Group T Breaker (10A)',
+        labelId: 'MCB Grup T (10A)',
+        x: 744,
+        y: 72,
+        width: 108,
+        height: 162,
+        ratingAmps: 10,
+        pins: [
+          { id: 'IN', label: '1 · IN', dx: 54, dy: 18, role: 'phase' },
+          { id: 'OUT', label: '2 · OUT', dx: 54, dy: 144, role: 'switched' },
+        ],
+        coachEn:
+          'Branch Breaker Q3 (Phase T / L3 · 230V to Neutral). Protects the grounded 16A socket branch.',
+        coachId:
+          'MCB Cabang Q3 (Fasa T / L3 · 230V ke Netral). Melindungi grup stop kontak 16A ber-grounding.',
+      },
+      {
+        id: 'lamp-r',
+        kind: 'lamp',
+        tag: 'H1 · Grup R',
+        labelEn: 'Room Lamp R (60W)',
+        labelId: 'Lampu Ruang R (60W)',
+        x: 170,
+        y: 326,
+        width: 112,
+        height: 118,
+        watts: 60,
+        pins: [
+          { id: 'L', label: 'L', dx: 34, dy: 104, role: 'switched' },
+          { id: 'N', label: 'N', dx: 78, dy: 104, role: 'neutral' },
+        ],
+        coachEn:
+          '230V Ceiling Lamp fed from Phase R (L1) and shared Neutral (N). Measures 230V between L and N.',
+        coachId:
+          'Lampu Plafon 230V disuplai dari Fasa R (L1) dan Netral (N) bersama. Tegangan L–N = 230V.',
+      },
+      {
+        id: 'lamp-s',
+        kind: 'lamp',
+        tag: 'H2 · Grup S',
+        labelEn: 'Room Lamp S (60W)',
+        labelId: 'Lampu Ruang S (60W)',
+        x: 410,
+        y: 326,
+        width: 112,
+        height: 118,
+        watts: 60,
+        pins: [
+          { id: 'L', label: 'L', dx: 34, dy: 104, role: 'switched' },
+          { id: 'N', label: 'N', dx: 78, dy: 104, role: 'neutral' },
+        ],
+        coachEn:
+          '230V Ceiling Lamp fed from Phase S (L2) and Neutral (N). Notice 400V between H1.L (R) and H2.L (S)!',
+        coachId:
+          'Lampu Plafon 230V disuplai dari Fasa S (L2) dan Netral (N). Coba ukur pakai AVO: antara H1.L (R) dan H2.L (S) = 400V!',
+      },
+      {
+        id: 'socket-t',
+        kind: 'socket',
+        tag: 'X1 · Grup T',
+        labelEn: 'Socket Group T (60W Load)',
+        labelId: 'Stop Kontak Grup T (60W)',
+        x: 650,
+        y: 326,
+        width: 116,
+        height: 116,
+        watts: 60,
+        pins: [
+          { id: 'L', label: 'L', dx: 24, dy: 16, role: 'phase' },
+          { id: 'PE', label: 'PE', dx: 58, dy: 16, role: 'earth' },
+          { id: 'N', label: 'N', dx: 92, dy: 16, role: 'neutral' },
+        ],
+        coachEn:
+          'Grounded 16A Wall Socket on Phase T (L3) + Neutral (N) + PE Ground. Completes balanced R–S–T distribution (60W each).',
+        coachId:
+          'Stop Kontak 16A ber-grounding pada Fasa T (L3) + Netral (N) + Ground PE. Menyempurnakan pembagian beban R–S–T seimbang (masing-masing 60W).',
+      },
+    ],
+    presets: {
+      correct: [
+        // Stage 1: 3-Phase Main Feeder (R-S-T -> MCB 3P)
+        { fromComponentId: 'pln', fromPinId: 'L1', toComponentId: 'mcb1', toPinId: 'L1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'L2', toComponentId: 'mcb1', toPinId: 'L2', wireType: 'L2' },
+        { fromComponentId: 'pln', fromPinId: 'L3', toComponentId: 'mcb1', toPinId: 'L3', wireType: 'L3' },
+        // Stage 2: Split R / S / T to 3 Branch 1P MCBs
+        { fromComponentId: 'mcb1', fromPinId: 'T1', toComponentId: 'mcb-r', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'T2', toComponentId: 'mcb-s', toPinId: 'IN', wireType: 'L2' },
+        { fromComponentId: 'mcb1', fromPinId: 'T3', toComponentId: 'mcb-t', toPinId: 'IN', wireType: 'L3' },
+        // Stage 3: Branch Outputs to Loads
+        { fromComponentId: 'mcb-r', fromPinId: 'OUT', toComponentId: 'lamp-r', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'mcb-s', fromPinId: 'OUT', toComponentId: 'lamp-s', toPinId: 'L', wireType: 'L2' },
+        { fromComponentId: 'mcb-t', fromPinId: 'OUT', toComponentId: 'socket-t', toPinId: 'L', wireType: 'L3' },
+        // Stage 4: Shared Neutral (N) & Protective Earth (PE)
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'lamp-r', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'lamp-r', fromPinId: 'N', toComponentId: 'lamp-s', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'lamp-s', fromPinId: 'N', toComponentId: 'socket-t', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'mcb1', toPinId: 'PE', wireType: 'PE' },
+        { fromComponentId: 'mcb1', fromPinId: 'PE', toComponentId: 'socket-t', toPinId: 'PE', wireType: 'PE' },
+      ],
+      short: [
+        // 400V Phase-to-Phase Short (L1 <-> L2)
+        { fromComponentId: 'pln', fromPinId: 'L1', toComponentId: 'mcb1', toPinId: 'L1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'L2', toComponentId: 'mcb1', toPinId: 'L2', wireType: 'L2' },
+        { fromComponentId: 'pln', fromPinId: 'L3', toComponentId: 'mcb1', toPinId: 'L3', wireType: 'L3' },
+        { fromComponentId: 'mcb1', fromPinId: 'T1', toComponentId: 'mcb1', toPinId: 'T2', wireType: 'L1' },
+      ],
+      'neutral-switch': [
+        // Unbalanced 3-Phase Fault: all 3 branch MCBs stacked onto Phase R (L1) only!
+        { fromComponentId: 'pln', fromPinId: 'L1', toComponentId: 'mcb1', toPinId: 'L1', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'L2', toComponentId: 'mcb1', toPinId: 'L2', wireType: 'L2' },
+        { fromComponentId: 'pln', fromPinId: 'L3', toComponentId: 'mcb1', toPinId: 'L3', wireType: 'L3' },
+        { fromComponentId: 'mcb1', fromPinId: 'T1', toComponentId: 'mcb-r', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'T1', toComponentId: 'mcb-s', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb1', fromPinId: 'T1', toComponentId: 'mcb-t', toPinId: 'IN', wireType: 'L1' },
+        { fromComponentId: 'mcb-r', fromPinId: 'OUT', toComponentId: 'lamp-r', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'mcb-s', fromPinId: 'OUT', toComponentId: 'lamp-s', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'mcb-t', fromPinId: 'OUT', toComponentId: 'socket-t', toPinId: 'L', wireType: 'L1' },
+        { fromComponentId: 'pln', fromPinId: 'N', toComponentId: 'lamp-r', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'lamp-r', fromPinId: 'N', toComponentId: 'lamp-s', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'lamp-s', fromPinId: 'N', toComponentId: 'socket-t', toPinId: 'N', wireType: 'N' },
+        { fromComponentId: 'pln', fromPinId: 'PE', toComponentId: 'mcb1', toPinId: 'PE', wireType: 'PE' },
+        { fromComponentId: 'mcb1', fromPinId: 'PE', toComponentId: 'socket-t', toPinId: 'PE', wireType: 'PE' },
+      ],
+    },
+  },
+
   'motor-dol': {
     exerciseId: 'motor-dol',
     components: [
