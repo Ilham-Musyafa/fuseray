@@ -17,7 +17,7 @@ import {
   Moon,
   MoreHorizontal,
   PanelRightOpen,
-  Power,
+  Play,
   Printer,
   Save,
   Settings,
@@ -25,6 +25,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
+  Square,
   Sun,
   Trash2,
   Upload,
@@ -1314,28 +1315,18 @@ export function App() {
                   : 'Aman Merangkai (0V) — klik untuk menyalakan MCB & mulai simulasi'
           }
         >
-          <Power size={14} />
+          {sim.mcbTripped ? (
+            <Zap size={14} />
+          ) : mcbClosed ? (
+            <Square size={12} fill="currentColor" />
+          ) : (
+            <Play size={14} fill="currentColor" />
+          )}
           <span className="dock-label-full">
-            {sim.mcbTripped
-              ? '⚡ MCB TRIP · RESET'
-              : mcbClosed
-                ? locale === 'en'
-                  ? '⏹ Live Sim · ON'
-                  : '⏹ Simulasi Aktif'
-                : locale === 'en'
-                  ? '▶ Start Sim'
-                  : '▶ Mulai Simulasi'}
+            {sim.mcbTripped ? 'Reset' : mcbClosed ? 'Stop' : 'Start'}
           </span>
           <span className="dock-label-short" aria-hidden="true">
-            {sim.mcbTripped
-              ? '⚡ RESET'
-              : mcbClosed
-                ? locale === 'en'
-                  ? '⏹ Live'
-                  : '⏹ Aktif'
-                : locale === 'en'
-                  ? '▶ Sim'
-                  : '▶ Simulasi'}
+            {sim.mcbTripped ? 'Reset' : mcbClosed ? 'Stop' : 'Start'}
           </span>
         </button>
 
