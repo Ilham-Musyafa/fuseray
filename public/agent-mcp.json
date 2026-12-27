@@ -1,0 +1,7 @@
+{
+  "protocol": "neuro-san-agent-mcp/v1",
+  "network": "fuseray_mentor",
+  "front_man": "fuseray_socratic_coach",
+  "available": false,
+  "reason": "This is a static Open Agentic Web bundle; all 3 agents execute directly in the browser."
+}

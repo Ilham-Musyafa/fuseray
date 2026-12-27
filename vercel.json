@@ -9,11 +9,37 @@
           "value": "no-cache, no-store, must-revalidate"
         }
       ]
+    },
+    {
+      "source": "/(agent-manifest\\.json|fuseray_mentor\\.network\\.json|fuseray_mentor\\.hocon|agent-mcp\\.json|links\\.json|site-actions\\.js|agentic-assistant\\.css)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, HEAD, OPTIONS"
+        }
+      ]
+    },
+    {
+      "source": "/(\\.well-known|bridge|runtime)/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET, HEAD, OPTIONS"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|runtime/|bridge/|\\.well-known/|agent-manifest\\.json|fuseray_mentor\\.|agent-mcp\\.json|links\\.json|site-actions\\.js|agentic-assistant\\.css).*)",
       "destination": "/index.html"
     }
   ]

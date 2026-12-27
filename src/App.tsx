@@ -21,6 +21,7 @@ import {
   Printer,
   Save,
   Settings,
+  Share2,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -39,10 +40,19 @@ import {
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
+import {
+  buildShareableCircuitUrl,
+  decodeCircuitShareHash,
+} from './utils/shareLink'
 
 const SaveProjectsModal = lazy(() =>
   import('./components/board/SaveProjectsModal').then((m) => ({
     default: m.SaveProjectsModal,
+  })),
+)
+const AgenticWebModal = lazy(() =>
+  import('./components/mentor/AgenticWebModal').then((m) => ({
+    default: m.AgenticWebModal,
   })),
 )
 const SkillTierModal = lazy(() =>
@@ -378,34 +388,100 @@ export function App() {
     }
   }
 
-  const handleExportLoadout = () => {
-    const payload: CircuitLoadoutJson = {
-      schemaVersion: 'fuseray-loadout/v1',
-      exportedAt: new Date().toISOString(),
-      exerciseId: activeExercise,
-      mcbClosed,
-      wires: wires.map(
-        ({
-          fromComponentId,
-          fromPinId,
-          toComponentId,
-          toPinId,
-          wireType,
-          customColor,
-          waypoints,
-        }) => ({
-          fromComponentId,
-          fromPinId,
-          toComponentId,
-          toPinId,
-          wireType,
-          ...(customColor ? { customColor } : {}),
-          ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
-        }),
-      ),
-      ...(Object.keys(positionOverrides).length > 0 ? { positionOverrides } : {}),
-      ...(customComponents.length > 0 ? { customComponents } : {}),
+  const [shareToast, setShareToast] = useState<string | null>(null)
+  const shareToastTimerRef = useRef<number | null>(null)
+
+  const showShareToast = useCallback((msg: string) => {
+    setShareToast(msg)
+    if (shareToastTimerRef.current) {
+      window.clearTimeout(shareToastTimerRef.current)
     }
+    shareToastTimerRef.current = window.setTimeout(() => {
+      setShareToast(null)
+    }, 3400)
+  }, [])
+
+  // Hydrate circuit snapshot automatically when opening a shared `#circuit=...` link
+  useEffect(() => {
+    const validIds = new Set(Object.keys(LIGHTING_LAYOUTS))
+    const decoded = decodeCircuitShareHash(window.location.hash, validIds)
+    if (!decoded) return
+    const meta = EXERCISES.find((ex) => ex.id === decoded.exerciseId)
+    if (!meta) return
+    loadCustomLoadout(
+      meta.id,
+      meta.moduleId,
+      decoded.wires,
+      decoded.mcbClosed,
+      decoded.positionOverrides ?? {},
+      decoded.customComponents ?? [],
+    )
+    const notifyTimer = window.setTimeout(() => {
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Shared circuit loaded from link!'
+          : '🔗 Rangkaian dari tautan berhasil dimuat!',
+      )
+    }, 50)
+    return () => window.clearTimeout(notifyTimer)
+    // Run only once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const buildCurrentLoadout = (): CircuitLoadoutJson => ({
+    schemaVersion: 'fuseray-loadout/v1',
+    exportedAt: new Date().toISOString(),
+    exerciseId: activeExercise,
+    mcbClosed,
+    wires: wires.map(
+      ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+        customColor,
+        waypoints,
+      }) => ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+        ...(customColor ? { customColor } : {}),
+        ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
+      }),
+    ),
+    ...(Object.keys(positionOverrides).length > 0 ? { positionOverrides } : {}),
+    ...(customComponents.length > 0 ? { customComponents } : {}),
+  })
+
+  const handleShareCircuitLink = async () => {
+    const payload = buildCurrentLoadout()
+    const shareUrl = buildShareableCircuitUrl(payload, window.location.href)
+    try {
+      window.history.replaceState(null, '', shareUrl)
+    } catch {
+      // Ignore history API restrictions in sandboxed iframes
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Shareable circuit link copied to clipboard!'
+          : '🔗 Tautan rangkaian berhasil disalin ke clipboard!',
+      )
+    } catch {
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Circuit link updated in browser address bar!'
+          : '🔗 Tautan rangkaian siap disalin dari address bar!',
+      )
+    }
+  }
+
+  const handleExportLoadout = () => {
+    const payload = buildCurrentLoadout()
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     })
@@ -641,6 +717,123 @@ export function App() {
     sim,
     selectedComponentId,
     activeScenarioContext,
+  ])
+
+  const [agenticWebOpen, setAgenticWebOpen] = useState(false)
+
+  // Live Open Agentic Web site-actions bridge for public/site-actions.js
+  useEffect(() => {
+    const win = window as Window & {
+      __FUSERAY_AGENT_BRIDGE__?: {
+        getCircuitState: () => Record<string, unknown>
+        loadPreset: (
+          preset: 'correct' | 'short' | 'neutral',
+          exerciseId?: string,
+        ) => Record<string, unknown>
+        setSimulationLive: (live: boolean) => Record<string, unknown>
+        clearWires: () => Record<string, unknown>
+      }
+    }
+
+    win.__FUSERAY_AGENT_BRIDGE__ = {
+      getCircuitState: () => ({
+        ok: true,
+        exerciseId: activeExercise,
+        moduleId: activeModule,
+        regionalStandard,
+        supplyVoltage,
+        mcbClosed,
+        wireCount: wires.length,
+        wires: wires.map((w) => ({
+          from: `${w.fromComponentId}:${w.fromPinId}`,
+          to: `${w.toComponentId}:${w.toPinId}`,
+          type: w.wireType,
+        })),
+        components: activeComponents.map((c) => ({
+          id: c.id,
+          tag: c.tag,
+          kind: c.kind,
+          watts: c.watts ?? null,
+          amps: c.ratingAmps ?? null,
+        })),
+        simulation: {
+          loadWatts: sim.loadWatts,
+          loadAmps: Number(sim.loadAmps.toFixed(2)),
+          shortCircuit: sim.shortCircuit,
+          mcbTripped: sim.mcbTripped,
+          elcbTripped: sim.elcbTripped,
+          motorRunning: sim.motorRunning,
+          energizedLampIds: sim.energizedLampIds,
+          isSafePass: sim.isSafePass,
+          violations: sim.violations.map((v) => ({
+            code: v.code,
+            severity: v.severity,
+            title: v.titleEn,
+          })),
+          diagnostics: sim.diagnostics.map((d) => ({
+            code: d.code,
+            componentId: d.componentId,
+            title: d.titleEn,
+          })),
+        },
+        complianceScore: mentorReport?.inspector.complianceScore ?? null,
+        riskLevel: mentorReport?.inspector.riskLevel ?? null,
+      }),
+      loadPreset: (preset, exerciseId) => {
+        if (exerciseId && exerciseId in LIGHTING_LAYOUTS) {
+          const target = EXERCISES.find((ex) => ex.id === exerciseId)
+          if (target) {
+            setActiveExercise(target.id, target.moduleId)
+          }
+        }
+        const mappedPreset = preset === 'neutral' ? 'neutral-switch' : preset
+        loadPreset(mappedPreset)
+        return {
+          ok: true,
+          preset,
+          exerciseId: exerciseId ?? activeExercise,
+          message: `Loaded '${preset}' wiring preset on the FuseRay board.`,
+        }
+      },
+      setSimulationLive: (live) => {
+        if (mcbClosed !== live) {
+          toggleMcb()
+        }
+        return {
+          ok: true,
+          mcbClosed: live,
+          message: live
+            ? 'Live simulation energized (Main MCB ON).'
+            : 'Live simulation turned OFF (Main MCB safe).',
+        }
+      },
+      clearWires: () => {
+        clearWires()
+        return {
+          ok: true,
+          wireCount: 0,
+          message: 'All wires cleared from the FuseRay board (Undo available via Ctrl+Z).',
+        }
+      },
+    }
+
+    return () => {
+      delete win.__FUSERAY_AGENT_BRIDGE__
+    }
+  }, [
+    activeExercise,
+    activeModule,
+    regionalStandard,
+    supplyVoltage,
+    mcbClosed,
+    wires,
+    activeComponents,
+    sim,
+    mentorReport,
+    setActiveExercise,
+    loadPreset,
+    toggleMcb,
+    clearWires,
   ])
 
   const thirdPresetLabel =
@@ -1003,7 +1196,16 @@ export function App() {
           activeScenario={activeScenarioContext}
           isCollapsed={mentorCollapsed}
           onToggleCollapse={() => setMentorCollapsed((v) => !v)}
+          onOpenAgenticWeb={() => setAgenticWebOpen(true)}
         />
+
+        <Suspense fallback={null}>
+          <AgenticWebModal
+            open={agenticWebOpen}
+            locale={locale}
+            onClose={() => setAgenticWebOpen(false)}
+          />
+        </Suspense>
 
         {mentorCollapsed && (
           <button
@@ -1348,6 +1550,25 @@ export function App() {
           onKeyDown={handleDockMenuKeyDown}
         >
           <button
+            id="btn-share-link"
+            type="button"
+            role="menuitem"
+            className="dock-menu-item"
+            onClick={() => {
+              dockMenuRef.current?.hidePopover()
+              void handleShareCircuitLink()
+            }}
+            title={
+              locale === 'en'
+                ? 'Copy a 1-click URL snapshot of this circuit to share'
+                : 'Salin tautan URL rangkaian saat ini untuk dibagikan'
+            }
+          >
+            <Share2 size={14} />
+            <span>{locale === 'en' ? 'Share Link' : 'Bagikan Link'}</span>
+          </button>
+
+          <button
             id="btn-export-json"
             type="button"
             role="menuitem"
@@ -1405,6 +1626,12 @@ export function App() {
             <span>{locale === 'en' ? 'Lab Report (PDF)' : 'Laporan Praktikum'}</span>
           </button>
         </div>
+
+        {shareToast && (
+          <div id="share-link-toast" className="share-link-toast" role="status" aria-live="polite">
+            {shareToast}
+          </div>
+        )}
 
         <input
           ref={fileInputRef}
