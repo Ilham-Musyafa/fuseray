@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import {
   Activity,
-  ArrowRight,
   Bot,
   CheckCircle2,
+  ChevronRight,
   Compass,
   Crosshair,
   Download,
@@ -558,7 +558,7 @@ export function MentorPanel({
                     ? 'Open Step-by-Step Fix Plan'
                     : 'Lihat Langkah Perbaikan Pin'}
                 </span>
-                <ArrowRight size={14} />
+                <ChevronRight size={15} />
               </button>
             )}
 
@@ -568,13 +568,12 @@ export function MentorPanel({
               className="ask-ai-shortcut-btn"
               onClick={() => setActiveMentorTab('coach')}
             >
-              <MessageSquare size={13} />
+              <MessageSquare size={14} />
               <span>
                 {locale === 'en'
                   ? 'Ask AI Electrician (Guided Q&A)'
                   : 'Tanya Teknisi AI (Belajar Bertahap)'}
               </span>
-              <ArrowRight size={13} />
             </button>
           </div>
         )}
@@ -867,7 +866,7 @@ export function MentorPanel({
                       ? 'Start Next Module'
                       : 'Mulai Latihan Berikutnya'}
                   </span>
-                  <ArrowRight size={14} />
+                  <ChevronRight size={15} />
                 </button>
               </article>
             )}
@@ -938,7 +937,7 @@ export function MentorPanel({
                       <span className="trace-node-ms">{step.durationMs}ms</span>
                     </div>
                     {idx < report.trace.length - 1 && (
-                      <ArrowRight size={11} className="trace-pipeline-arrow" />
+                      <ChevronRight size={12} className="trace-pipeline-arrow" />
                     )}
                   </div>
                 ))}

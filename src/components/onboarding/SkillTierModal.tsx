@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft,
-  ArrowRight,
   Bot,
   Cable,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   GraduationCap,
   LayoutGrid,
@@ -68,12 +68,12 @@ const TOUR_STEPS: TourStep[] = [
     id: 'catalog',
     selector: '#btn-open-catalog',
     icon: 'catalog',
-    titleEn: '46 Real-World Components',
-    titleId: 'Katalog 46 Alat Listrik',
+    titleEn: '47 Real-World Components',
+    titleId: 'Katalog 47 Alat Listrik',
     descEn:
-      'Add realistic switches, lamps (with Watt picker), sockets, sensors, and breakers straight to your board.',
+      'Add realistic switches, lamps (with Watt picker), sockets, sensors, timers, and breakers straight to your board.',
     descId:
-      'Tambahkan saklar, lampu (dengan pilihan Watt), stop kontak, sensor, dan MCB langsung ke papan.',
+      'Tambahkan saklar, lampu (dengan pilihan Watt), stop kontak, sensor, timer, dan MCB langsung ke papan.',
     tipEn: 'Tip: Use Move Mode to arrange parts neatly.',
     tipId: 'Tips: Gunakan Mode Geser untuk merapikan posisi alat.',
   },
@@ -82,14 +82,14 @@ const TOUR_STEPS: TourStep[] = [
     selector: '#btn-hud-testpen',
     fallbackSelector: '.board-hud-right',
     icon: 'tools',
-    titleEn: 'Testpen, AVO & 3D View',
-    titleId: 'Testpen, AVO & Mode 3D',
+    titleEn: 'Testpen, Multimeter & 3D View',
+    titleId: 'Tespen, Multimeter & Tampilan 3D',
     descEn:
-      'Probe live 230V voltage with Testpen or AVO Meter, or switch to Night Room & 3D Desk view.',
+      'Probe live 230V voltage with Testpen or Multimeter, or switch to Night Room & 3D View.',
     descId:
-      'Cek tegangan 230V pakai Testpen atau AVO Meter, atau aktifkan Mode Malam & Papan 3D.',
+      'Cek tegangan 230V pakai Tespen atau Multimeter, atau aktifkan Mode Malam & Tampilan 3D.',
     tipEn: 'Tip: Hover or click any terminal in Testpen mode.',
-    tipId: 'Tips: Arahkan & klik terminal saat mode Testpen aktif.',
+    tipId: 'Tips: Arahkan & klik terminal saat mode Tespen aktif.',
   },
   {
     id: 'mentor',
@@ -97,11 +97,11 @@ const TOUR_STEPS: TourStep[] = [
     fallbackSelector: '#mobile-tab-mentor',
     icon: 'mentor',
     titleEn: 'Your 3-Agent AI Mentor',
-    titleId: 'Mentor AI 3-Agent Anda',
+    titleId: 'Mentor AI Anda',
     descEn:
       'Automatically checks PUIL/IEC safety, highlights wiring faults on the board, and guides you step-by-step.',
     descId:
-      'Otomatis mengecek keamanan PUIL/IEC, menyorot kesalahan di papan, dan membimbing Anda bertahap.',
+      'Otomatis mengecek keamanan listrik, menyorot kesalahan di papan, dan membimbing Anda bertahap.',
     tipEn: 'Works 100% offline — plus Open Agentic Web ready!',
     tipId: '100% jalan offline — dan mendukung Open Agentic Web!',
   },
@@ -112,6 +112,7 @@ interface HighlightRect {
   left: number
   width: number
   height: number
+  borderRadius: number
 }
 
 function measureTarget(step: TourStep): HighlightRect | null {
@@ -123,12 +124,18 @@ function measureTarget(step: TourStep): HighlightRect | null {
   if (!el) return null
   const r = el.getBoundingClientRect()
   if (r.width === 0 && r.height === 0) return null
-  const pad = 6
+  const pad = 5
+  const computedRadius = parseFloat(window.getComputedStyle(el).borderRadius) || 12
+  const left = Math.max(4, Math.round(r.left - pad))
+  const top = Math.max(4, Math.round(r.top - pad))
+  const width = Math.min(window.innerWidth - left - 4, Math.round(r.width + pad * 2))
+  const height = Math.min(window.innerHeight - top - 4, Math.round(r.height + pad * 2))
   return {
-    top: Math.max(4, r.top - pad),
-    left: Math.max(4, r.left - pad),
-    width: Math.min(window.innerWidth - 8, r.width + pad * 2),
-    height: Math.min(window.innerHeight - 8, r.height + pad * 2),
+    top,
+    left,
+    width,
+    height,
+    borderRadius: Math.min(Math.round(height / 2), Math.round(computedRadius + pad)),
   }
 }
 
@@ -150,6 +157,8 @@ export function SkillTierModal({
   const [selectedTier, setSelectedTier] = useState<SkillTier>(currentTier)
   const [stepIndex, setStepIndex] = useState(0)
   const [targetRect, setTargetRect] = useState<HighlightRect | null>(null)
+  const [measuredCardH, setMeasuredCardH] = useState(320)
+  const tooltipRef = useRef<HTMLDivElement | null>(null)
 
   const isEn = locale === 'en'
   const currentStep = TOUR_STEPS[stepIndex]
@@ -172,6 +181,16 @@ export function SkillTierModal({
       window.removeEventListener('scroll', refreshRect, true)
     }
   }, [open, phase, stepIndex, refreshRect])
+
+  useLayoutEffect(() => {
+    if (!open || phase !== 'tour') return
+    const el = tooltipRef.current
+    if (!el) return
+    const h = Math.ceil(el.getBoundingClientRect().height)
+    if (h > 0 && Math.abs(h - measuredCardH) > 2) {
+      setMeasuredCardH(h)
+    }
+  }, [open, phase, stepIndex, locale, measuredCardH])
 
   const finishWithTier = useCallback(() => {
     setPhase('welcome')
@@ -212,8 +231,9 @@ export function SkillTierModal({
   /* ── PHASE 2: INTERACTIVE LIVE SPOTLIGHT TOUR ── */
   if (phase === 'tour') {
     const isLast = stepIndex === TOUR_STEPS.length - 1
-    const cardW = Math.min(350, window.innerWidth - 24)
-    const cardH = 268
+    const cardW = Math.min(410, window.innerWidth - 24)
+    const cardH = Math.max(measuredCardH, 290)
+    const gap = 20
 
     let cardStyle: React.CSSProperties = {
       top: '50%',
@@ -228,14 +248,13 @@ export function SkillTierModal({
       const spaceRight = window.innerWidth - (targetRect.left + targetRect.width)
 
       if (targetRect.height > window.innerHeight * 0.45 && spaceLeft >= cardW + 24) {
-        // Tall right-side target (like AI Mentor sidebar) -> place cleanly to its left
         cardStyle = {
           top: Math.max(16, Math.min(window.innerHeight - cardH - 16, targetRect.top + 48)),
-          left: Math.max(12, targetRect.left - cardW - 16),
+          left: Math.max(12, targetRect.left - cardW - gap),
         }
-      } else if (spaceBelow >= cardH + 20) {
+      } else if (spaceBelow >= cardH + gap + 8) {
         cardStyle = {
-          top: targetRect.top + targetRect.height + 14,
+          top: targetRect.top + targetRect.height + gap,
           left: Math.max(
             12,
             Math.min(
@@ -244,9 +263,9 @@ export function SkillTierModal({
             ),
           ),
         }
-      } else if (spaceAbove >= cardH + 20) {
+      } else if (spaceAbove >= cardH + gap + 8) {
         cardStyle = {
-          top: Math.max(12, targetRect.top - cardH - 14),
+          top: Math.max(12, targetRect.top - cardH - gap),
           left: Math.max(
             12,
             Math.min(
@@ -255,10 +274,10 @@ export function SkillTierModal({
             ),
           ),
         }
-      } else if (spaceRight >= cardW + 20) {
+      } else if (spaceRight >= cardW + gap + 8) {
         cardStyle = {
           top: Math.max(16, targetRect.top),
-          left: targetRect.left + targetRect.width + 14,
+          left: targetRect.left + targetRect.width + gap,
         }
       }
     }
@@ -274,7 +293,7 @@ export function SkillTierModal({
         {/* Backdrop click skips cleanly */}
         <div className="tour-click-catcher" onClick={skipAll} />
 
-        {/* Glowing cutout framing the real target button */}
+        {/* Glowing cutout framing the real target button with symmetrical padding */}
         {targetRect ? (
           <div
             className="tour-spotlight-box"
@@ -283,6 +302,7 @@ export function SkillTierModal({
               left: `${targetRect.left}px`,
               width: `${targetRect.width}px`,
               height: `${targetRect.height}px`,
+              borderRadius: `${targetRect.borderRadius}px`,
             }}
           />
         ) : (
@@ -291,6 +311,7 @@ export function SkillTierModal({
 
         {/* Crisp floating tooltip card */}
         <div
+          ref={tooltipRef}
           id="tour-tooltip-card"
           className="tour-tooltip-card"
           style={{ width: `${cardW}px`, ...cardStyle }}
@@ -355,7 +376,7 @@ export function SkillTierModal({
                   className="tour-btn-secondary"
                   onClick={() => setStepIndex((i) => i - 1)}
                 >
-                  <ArrowLeft size={14} />
+                  <ChevronLeft size={15} />
                   <span>{isEn ? 'Back' : 'Kembali'}</span>
                 </button>
               )}
@@ -380,7 +401,7 @@ export function SkillTierModal({
                       ? 'Next'
                       : 'Lanjut'}
                 </span>
-                {isLast ? <Check size={14} /> : <ArrowRight size={14} />}
+                {isLast ? <Check size={15} /> : <ChevronRight size={15} />}
               </button>
             </div>
           </div>
@@ -517,7 +538,6 @@ export function SkillTierModal({
             }}
           >
             <span>{isEn ? 'Quick Tour (5 Steps)' : 'Tur Fitur (5 Langkah)'}</span>
-            <ArrowRight size={15} />
           </button>
         </div>
       </div>
