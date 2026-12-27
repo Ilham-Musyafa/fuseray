@@ -57,6 +57,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'impulse-relay':
     case 'spd-1p':
     case 'supply-3p':
+    case 'timer-h3cr':
       return 36
     case 'supply':
       return 34
