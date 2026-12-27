@@ -16,6 +16,7 @@ import {
   Redo2,
   RotateCcw,
   RotateCw,
+  Ruler,
   Sun,
   Target,
   Trash2,
@@ -62,6 +63,10 @@ import {
 } from '../../utils/extrude3d'
 import { describePinRole, getNextGuidedStep } from '../../utils/guidedHint'
 import { getHardwareStudioPreview } from '../../utils/hardwareStudioAssets'
+import {
+  computeSmartSnap,
+  type SmartSnapResult,
+} from '../../utils/smartSnap'
 import {
   playContactorClack,
   playShortCircuitZap,
@@ -304,11 +309,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     offsetX: number
     offsetY: number
   } | null>(null)
+  const [activeSnap, setActiveSnap] = useState<SmartSnapResult | null>(null)
 
   const {
     locale,
     theme,
     regionalStandard,
+    skillTier,
+    snapRulerEnabled,
     activeExercise,
     selectedWireType,
     wireColorOverrides,
@@ -327,6 +335,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     mcbStates,
     latchedContactorIds,
     dimmerLevels,
+    impulseStates,
     torTripped,
     ldrNightMode,
     wires,
@@ -347,6 +356,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     toggleTestpenMode,
     toggleMultimeterMode,
     toggleEditLayoutMode,
+    toggleSnapRuler,
     toggleGuidedMode,
     startExamMode,
     exitExamMode,
@@ -369,6 +379,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     toggleTorTrip,
     toggleElcbTrip,
     toggleLdrNightMode,
+    toggleImpulseRelay,
     toggleSwitch,
     setMomentarySwitch,
     cycleDimmer,
@@ -384,6 +395,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     multimeterMode && blackProbe?.exerciseId === activeExercise
       ? blackProbe
       : null
+  const visibleSnap = editLayoutMode && dragging ? activeSnap : null
 
   useEffect(() => {
     if (!examMode || !examStartedAt || examPassedSeconds !== null) return
@@ -508,7 +520,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     const comp = effectiveComponents.find((c) => c.id === hoveredPin.componentId)
     const pin = comp?.pins.find((p) => p.id === hoveredPin.pinId)
     if (!comp || !pin) return null
-    const base = describePinRole(comp, pin, locale, standardSpec.voltage)
+    const base = describePinRole(
+      comp,
+      pin,
+      locale,
+      standardSpec.voltage,
+      skillTier === 'beginner',
+    )
     const cnt = pinWireCounts.get(`${comp.id}:${pin.id}`) ?? 0
     if (cnt === 0) return base
     const suffix =
@@ -591,7 +609,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     connectedCompIds.add(w.toComponentId)
   }
   const allMcbIds = effectiveComponents
-    .filter((c) => c.kind === 'mcb')
+    .filter((c) => c.kind === 'mcb' || c.kind === 'rcbo')
     .map((c) => c.id)
 
   // Compute reactive ambient room light pools (warm 2700K, cool 6500K, emergency green)
@@ -756,6 +774,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       } else if (key === 'g') {
         e.preventDefault()
         toggleGuidedMode()
+      } else if (key === 'r' && editLayoutMode) {
+        e.preventDefault()
+        toggleSnapRuler()
+        pushToast(
+          !snapRulerEnabled
+            ? locale === 'en'
+              ? '📏 Smart Alignment Ruler: ON (Canva Magnetic Snap)'
+              : '📏 Penggaris Sejajar Otomatis: AKTIF (Snap Magnetik)'
+            : locale === 'en'
+              ? '📏 Smart Alignment Ruler: OFF (Free Grid Move)'
+              : '📏 Penggaris Sejajar Otomatis: NONAKTIF (Geser Bebas)',
+          'info',
+        )
       } else if (key === 's' && selectedComp && canSwapSelected) {
         e.preventDefault()
         setPickerMode('swap')
@@ -797,6 +828,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     cancelPendingPin,
     editLayoutMode,
     toggleEditLayoutMode,
+    snapRulerEnabled,
+    toggleSnapRuler,
     testpenMode,
     toggleTestpenMode,
     multimeterMode,
@@ -921,6 +954,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     const pt = getSvgCoords(e)
     const comp = effectiveComponents.find((c) => c.id === componentId)
     if (!pt || !comp) return
+    setActiveSnap(null)
     setDragging({
       id: componentId,
       offsetX: pt.x - comp.x,
@@ -960,11 +994,29 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     if (dragging) {
       const pt = getSvgCoords(e)
       if (pt) {
-        moveComponent(
-          dragging.id,
-          pt.x - dragging.offsetX,
-          pt.y - dragging.offsetY,
-        )
+        const draggedComp = effectiveComponents.find((c) => c.id === dragging.id)
+        if (draggedComp) {
+          const snap = computeSmartSnap(
+            draggedComp,
+            pt.x - dragging.offsetX,
+            pt.y - dragging.offsetY,
+            effectiveComponents,
+            snapRulerEnabled && !e.altKey,
+          )
+          moveComponent(
+            dragging.id,
+            snap.x,
+            snap.y,
+            snap.snappedX || snap.snappedY,
+          )
+          setActiveSnap(snap)
+        } else {
+          moveComponent(
+            dragging.id,
+            pt.x - dragging.offsetX,
+            pt.y - dragging.offsetY,
+          )
+        }
       }
       return
     }
@@ -1032,6 +1084,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             {
               mcbStates,
               dimmerLevels,
+              impulseStates,
               prevLatchedContactorIds: latchedContactorIds,
             },
           )
@@ -1060,6 +1113,14 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         })
       }
       return
+    }
+    if (anyLiveBreaker) {
+      pushToast(
+        locale === 'en'
+          ? `⚠️ K3 Safety: Live ${standardSpec.voltage}V! Stop Sim (MCB OFF) before wiring.`
+          : `⚠️ Peringatan K3: Panel bertegangan ${standardSpec.voltage}V! Matikan Simulasi (MCB OFF) sebelum merangkai.`,
+        'danger',
+      )
     }
     setTestedPin(null)
     setSelectedWireId(null)
@@ -1094,6 +1155,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       {
         mcbStates,
         dimmerLevels,
+        impulseStates,
         prevLatchedContactorIds: latchedContactorIds,
       },
     )
@@ -1586,10 +1648,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onPointerMove={handlePointerMove}
           onPointerUp={() => {
             setDragging(null)
+            setActiveSnap(null)
             setPanning(null)
           }}
           onPointerLeave={() => {
             setDragging(null)
+            setActiveSnap(null)
+            setPanning(null)
+          }}
+          onPointerCancel={() => {
+            setDragging(null)
+            setActiveSnap(null)
             setPanning(null)
           }}
           onWheel={handleWheelSvg}
@@ -2016,12 +2085,13 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
         {/* Volumetric 3D / 2.5D Hardware Components */}
         {effectiveComponents.map((comp) => {
-          const isThisMcbClosed =
-            comp.kind === 'mcb' ? (mcbStates[comp.id] ?? mcbClosed) : mcbClosed
-          const isThisMcbTripped =
-            comp.kind === 'mcb'
-              ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
-              : sim.mcbTripped
+          const isBreakerKind = comp.kind === 'mcb' || comp.kind === 'rcbo'
+          const isThisMcbClosed = isBreakerKind
+            ? (mcbStates[comp.id] ?? mcbClosed)
+            : mcbClosed
+          const isThisMcbTripped = isBreakerKind
+            ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
+            : sim.mcbTripped
           return (
             <Component25D
               key={comp.id}
@@ -2039,6 +2109,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               isThisContactorLatched={sim.latchedContactorIds.includes(comp.id)}
               motorRunning={sim.motorRunning}
               motorDirection={sim.motorDirection}
+              loadWatts={sim.loadWatts}
+              loadAmps={sim.loadAmps}
+              kwhTamperAlert={sim.kwhTamperAlert}
+              impulseLatched={Boolean(impulseStates[comp.id])}
+              impulseCoilLive={sim.impulseCoilEnergizedIds.includes(comp.id)}
               switchStates={switchStates}
               pendingPin={pendingPin}
               isSelected={selectedComponentId === comp.id}
@@ -2060,6 +2135,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               onToggleTorTrip={toggleTorTrip}
               onToggleElcbTrip={toggleElcbTrip}
               onToggleLdrNightMode={toggleLdrNightMode}
+              onToggleImpulse={() => toggleImpulseRelay(comp.id)}
               onToggleSwitch={toggleSwitch}
               onMomentarySwitch={setMomentarySwitch}
               onCycleDimmer={cycleDimmer}
@@ -2580,6 +2656,167 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             })}
           </g>
         )}
+
+        {/* Canva-Style Magnetic Smart Alignment Guides & Spacing Ruler Overlay (shown while dragging in Move Mode) */}
+        {visibleSnap &&
+          dragging &&
+          (() => {
+            const draggedComp = effectiveComponents.find((c) => c.id === dragging.id)
+            return (
+              <g
+                id="smart-alignment-guides"
+                className="smart-guides-layer"
+                pointerEvents="none"
+              >
+                {visibleSnap.guides.map((guide, i) => {
+                  const isHoriz = guide.axis === 'y'
+                  const x1 = isHoriz ? guide.start : guide.pos
+                  const y1 = isHoriz ? guide.pos : guide.start
+                  const x2 = isHoriz ? guide.end : guide.pos
+                  const y2 = isHoriz ? guide.pos : guide.end
+                  const pillW = Math.max(66, guide.label.length * 6.5 + 14)
+                  const pillX = isHoriz
+                    ? Math.min(1150 - pillW / 2, Math.max(46 + pillW / 2, (x1 + x2) / 2))
+                    : Math.min(1150 - pillW / 2, Math.max(46 + pillW / 2, x1 + pillW / 2 + 8))
+                  const pillY = isHoriz
+                    ? y1 < 105
+                      ? y1 + 15
+                      : Math.max(30, y1 - 15)
+                    : Math.max(36, Math.min(620, (y1 + y2) / 2))
+
+                  return (
+                    <g key={`guide-${guide.axis}-${guide.pos}-${i}`} data-guide-label={guide.label}>
+                      {/* Crisp white halo for dark & light theme contrast */}
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="#FFFFFF"
+                        strokeOpacity={0.85}
+                        strokeWidth={3.6}
+                      />
+                      {/* Canva-style crimson red dashed alignment ruler line */}
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke="#EF4444"
+                        strokeWidth={1.7}
+                        strokeDasharray="6 4"
+                      />
+                      {/* End anchor dots */}
+                      <circle cx={x1} cy={y1} r={3.4} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.2} />
+                      <circle cx={x2} cy={y2} r={3.4} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.2} />
+                      {/* Red alignment label pill */}
+                      <rect
+                        x={pillX - pillW / 2}
+                        y={pillY - 9.5}
+                        width={pillW}
+                        height={18}
+                        rx={9}
+                        fill="#DC2626"
+                        stroke="#FFFFFF"
+                        strokeWidth={1.2}
+                      />
+                      <text
+                        x={pillX}
+                        y={pillY + 3}
+                        textAnchor="middle"
+                        fill="#FFFFFF"
+                        fontFamily="JetBrains Mono, monospace"
+                        fontSize={8.5}
+                        fontWeight={800}
+                        letterSpacing={0.3}
+                      >
+                        {guide.label}
+                      </text>
+                    </g>
+                  )
+                })}
+
+                {/* Canva-Style Horizontal / Vertical Spacing Gap Pills */}
+                {visibleSnap.spacings.map((sp, i) => {
+                  const isHoriz = sp.axis === 'x'
+                  const x1 = isHoriz ? sp.from : sp.crossPos
+                  const y1 = isHoriz ? sp.crossPos : sp.from
+                  const x2 = isHoriz ? sp.to : sp.crossPos
+                  const y2 = isHoriz ? sp.crossPos : sp.to
+                  const midX = (x1 + x2) / 2
+                  const midY = (y1 + y2) / 2
+                  const text = isHoriz ? `↔ ${sp.distance}px` : `↕ ${sp.distance}px`
+                  const badgeW = Math.max(54, text.length * 6.3 + 12)
+                  return (
+                    <g key={`spacing-${sp.axis}-${i}`}>
+                      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#EF4444" strokeWidth={1.5} />
+                      {isHoriz ? (
+                        <>
+                          <line x1={x1} y1={y1 - 6} x2={x1} y2={y1 + 6} stroke="#EF4444" strokeWidth={1.5} />
+                          <line x1={x2} y1={y2 - 6} x2={x2} y2={y2 + 6} stroke="#EF4444" strokeWidth={1.5} />
+                        </>
+                      ) : (
+                        <>
+                          <line x1={x1 - 6} y1={y1} x2={x1 + 6} y2={y1} stroke="#EF4444" strokeWidth={1.5} />
+                          <line x1={x2 - 6} y1={y2} x2={x2 + 6} y2={y2} stroke="#EF4444" strokeWidth={1.5} />
+                        </>
+                      )}
+                      <rect
+                        x={midX - badgeW / 2}
+                        y={midY - 9.5}
+                        width={badgeW}
+                        height={18}
+                        rx={9}
+                        fill="#FFFFFF"
+                        stroke="#EF4444"
+                        strokeWidth={1.4}
+                      />
+                      <text
+                        x={midX}
+                        y={midY + 3}
+                        textAnchor="middle"
+                        fill="#DC2626"
+                        fontFamily="JetBrains Mono, monospace"
+                        fontSize={8.5}
+                        fontWeight={800}
+                      >
+                        {text}
+                      </text>
+                    </g>
+                  )
+                })}
+
+                {/* Compact Live X / Y Coordinate Chip positioned away from component caption */}
+                {draggedComp && (
+                  <g
+                    transform={`translate(${Math.min(1120, Math.max(80, visibleSnap.x + draggedComp.width / 2))}, ${visibleSnap.y < 180 ? visibleSnap.y + draggedComp.height + 18 : Math.max(28, visibleSnap.y - 16)})`}
+                  >
+                    <rect
+                      x={-54}
+                      y={-11}
+                      width={108}
+                      height={20}
+                      rx={10}
+                      fill="#0F172A"
+                      stroke={visibleSnap.snappedX || visibleSnap.snappedY ? '#EF4444' : '#64748B'}
+                      strokeWidth={1.4}
+                    />
+                    <text
+                      x={0}
+                      y={2.5}
+                      textAnchor="middle"
+                      fill="#F8FAFC"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize={9}
+                      fontWeight={700}
+                    >
+                      X:{Math.round(visibleSnap.x)} · Y:{Math.round(visibleSnap.y)}
+                    </text>
+                  </g>
+                )}
+              </g>
+            )
+          })()}
         </svg>
       </div>
       </div>
@@ -2734,10 +2971,19 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             onClick={() => {
               removeWire(selectedWire.id)
               setSelectedWireId(null)
-              pushToast(
-                locale === 'en' ? '✓ Wire removed' : '✓ Kabel dilepas',
-                'info',
-              )
+              if (anyLiveBreaker) {
+                pushToast(
+                  locale === 'en'
+                    ? `⚠️ K3 Safety: Wire removed under live ${standardSpec.voltage}V! Shut off MCB next time.`
+                    : `⚠️ Peringatan K3: Kabel dilepas saat panel ${standardSpec.voltage}V aktif! Matikan MCB dulu.`,
+                  'danger',
+                )
+              } else {
+                pushToast(
+                  locale === 'en' ? '✓ Wire removed' : '✓ Kabel dilepas',
+                  'info',
+                )
+              }
             }}
           >
             <Trash2 size={12} />
@@ -2938,8 +3184,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               <Move size={13} />
               <strong>{locale === 'en' ? 'MOVE MODE' : 'MODE GESER'}</strong>
               <span className="mode-indicator-hint">
-                {locale === 'en' ? 'Drag any tool' : 'Seret komponen'}
+                {snapRulerEnabled
+                  ? locale === 'en'
+                    ? 'Auto-align red ruler (Hold Alt = free)'
+                    : 'Garis sejajar aktif (Tahan Alt = bebas)'
+                  : locale === 'en'
+                    ? 'Free drag (10px grid)'
+                    : 'Geser bebas (grid 10px)'}
               </span>
+              <button
+                id="btn-toggle-snap-ruler"
+                type="button"
+                className={snapRulerEnabled ? 'mode-ruler-btn mode-ruler-on' : 'mode-ruler-btn'}
+                aria-pressed={snapRulerEnabled}
+                onClick={toggleSnapRuler}
+                title={
+                  locale === 'en'
+                    ? 'Toggle Canva-style Smart Alignment Ruler & Magnetic Snap (Shortcut: R)'
+                    : 'Aktif/nonaktifkan Penggaris Sejajar Otomatis ala Canva (Shortcut: R)'
+                }
+              >
+                <Ruler size={12} />
+                <span>{snapRulerEnabled ? 'Snap ON' : 'Snap OFF'}</span>
+                <kbd className="shortcut-kbd">R</kbd>
+              </button>
               <kbd className="shortcut-kbd">M</kbd>
               <button
                 type="button"

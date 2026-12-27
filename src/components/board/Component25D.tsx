@@ -24,6 +24,11 @@ interface Component25DProps {
   isThisContactorLatched?: boolean
   motorRunning?: boolean
   motorDirection?: 'off' | 'cw' | 'ccw'
+  loadWatts?: number
+  loadAmps?: number
+  kwhTamperAlert?: boolean
+  impulseLatched?: boolean
+  impulseCoilLive?: boolean
   switchStates: Record<string, boolean>
   pendingPin: PinRef | null
   isSelected: boolean
@@ -43,6 +48,7 @@ interface Component25DProps {
   onToggleTorTrip?: () => void
   onToggleElcbTrip?: () => void
   onToggleLdrNightMode?: () => void
+  onToggleImpulse?: () => void
   onToggleSwitch: (switchKey: string) => void
   onMomentarySwitch?: (switchKey: string, pressed: boolean) => void
   onCycleDimmer?: (componentId: string) => void
@@ -75,6 +81,11 @@ export function Component25D({
   isThisContactorLatched,
   motorRunning = false,
   motorDirection = 'off',
+  loadWatts = 0,
+  loadAmps = 0,
+  kwhTamperAlert = false,
+  impulseLatched = false,
+  impulseCoilLive = false,
   switchStates,
   pendingPin,
   isSelected,
@@ -94,6 +105,7 @@ export function Component25D({
   onToggleTorTrip,
   onToggleElcbTrip,
   onToggleLdrNightMode,
+  onToggleImpulse,
   onToggleSwitch,
   onMomentarySwitch,
   onCycleDimmer,
@@ -110,7 +122,20 @@ export function Component25D({
   const depthY = proj.wallY
   const isLight = theme === 'light'
   const isPeBus = kind === 'pe-bus'
-  const cornerRx = kind === 'mcb' ? 6 : 10
+  const isNBus = kind === 'n-bus'
+  const isDinHardware =
+    kind === 'supply' ||
+    kind === 'mcb' ||
+    kind === 'elcb' ||
+    kind === 'rcbo' ||
+    kind === 'kwh-meter' ||
+    kind === 'impulse-relay' ||
+    kind === 'spd-1p' ||
+    kind === 'tor' ||
+    kind === 'contactor' ||
+    isPeBus ||
+    isNBus
+  const cornerRx = kind === 'mcb' || kind === 'rcbo' || kind === 'impulse-relay' || kind === 'spd-1p' ? 6 : 10
   const boxWalls = proj.is3D
     ? buildBox3DWalls(width, height, proj.liftX, proj.liftY, cornerRx)
     : null
@@ -256,12 +281,7 @@ export function Component25D({
             />
           )}
           {/* Visible metallic DIN-rail underside latch clip on bottom wall */}
-          {(kind === 'supply' ||
-            kind === 'mcb' ||
-            kind === 'elcb' ||
-            kind === 'tor' ||
-            kind === 'contactor' ||
-            isPeBus) && (
+          {isDinHardware && (
             <rect
               x={width / 2 - 12}
               y={height - 3}
@@ -281,7 +301,7 @@ export function Component25D({
             y={depthY + 4}
             width={width}
             height={height}
-            rx={kind === 'mcb' ? 7 : 10}
+            rx={cornerRx}
             fill="rgba(0, 0, 0, 0.45)"
             filter="url(#compShadow)"
           />
@@ -296,25 +316,27 @@ export function Component25D({
               L 2 ${height - 5}
               Z
             `}
-            fill={kind === 'supply' ? '#141923' : isPeBus ? '#14532D' : '#94A3B8'}
-            opacity={kind === 'supply' ? 0.95 : isPeBus ? 0.72 : 0.48}
+            fill={
+              kind === 'supply' || kind === 'kwh-meter'
+                ? '#141923'
+                : isPeBus
+                  ? '#14532D'
+                  : isNBus
+                    ? '#0C4A6E'
+                    : '#94A3B8'
+            }
+            opacity={kind === 'supply' || kind === 'kwh-meter' ? 0.95 : isPeBus || isNBus ? 0.78 : 0.48}
           />
         </>
       )}
 
       {/* Metallic DIN-rail mounting locking clips for rail hardware (2D mode) */}
-      {!proj.is3D &&
-        (kind === 'supply' ||
-          kind === 'mcb' ||
-          kind === 'elcb' ||
-          kind === 'tor' ||
-          kind === 'contactor' ||
-          isPeBus) && (
-          <>
-            <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
-            <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
-          </>
-        )}
+      {!proj.is3D && isDinHardware && (
+        <>
+          <rect x={width / 2 - 14} y={-4} width={28} height={6} rx={2} fill="#64748B" />
+          <rect x={width / 2 - 10} y={height - 2} width={20} height={6} rx={2} fill="#475569" />
+        </>
+      )}
 
       {/* Elevated 3D Top Face + Interactive Terminals (lifts smoothly in 3D Desk mode) */}
       <g transform={proj.is3D ? `translate(${proj.liftX}, ${proj.liftY})` : undefined}>
@@ -2036,12 +2058,22 @@ export function Component25D({
           isSocketLive={isSocketLive}
           isSocketGrounded={isSocketGrounded}
           mcbClosed={mcbClosed}
+          mcbTripped={mcbTripped}
+          elcbTripped={elcbTripped}
+          loadWatts={loadWatts}
+          loadAmps={loadAmps}
+          kwhTamperAlert={kwhTamperAlert}
+          impulseLatched={impulseLatched}
+          impulseCoilLive={impulseCoilLive}
           hasWires={hasWires}
           dimmerLevel={dimmerLevel}
           brightnessFactor={brightnessFactor}
           onToggleSwitch={onToggleSwitch}
           onMomentarySwitch={onMomentarySwitch}
           onCycleDimmer={onCycleDimmer}
+          onToggleMcb={onToggleMcb}
+          onToggleElcbTrip={onToggleElcbTrip}
+          onToggleImpulse={onToggleImpulse}
         />
       </g>
 
@@ -2205,10 +2237,14 @@ export function Component25D({
       )}
       </g>
 
-      {/* Component caption placed cleanly away from 3D front walls and center conduit */}
+      {/* Component caption placed cleanly away from 3D front walls and top jumper bus wires */}
       <text
         x={width / 2 + (y < 200 ? proj.liftX : 0)}
-        y={y < 200 ? proj.liftY - 14 : height + 24}
+        y={
+          y < 200
+            ? proj.liftY - (kind === 'mcb' || kind === 'rcbo' ? 22 : 16)
+            : height + 24
+        }
         textAnchor="middle"
         fill={isLight ? '#334155' : '#CBD5E1'}
         fontSize={11.5}

@@ -8,12 +8,22 @@ interface ExtraHardware25DProps {
   isSocketLive: boolean
   isSocketGrounded: boolean
   mcbClosed: boolean
+  mcbTripped?: boolean
+  elcbTripped?: boolean
+  loadWatts?: number
+  loadAmps?: number
+  kwhTamperAlert?: boolean
+  impulseLatched?: boolean
+  impulseCoilLive?: boolean
   hasWires?: boolean
   dimmerLevel?: number
   brightnessFactor?: number
   onToggleSwitch: (switchKey: string) => void
   onMomentarySwitch?: (switchKey: string, pressed: boolean) => void
   onCycleDimmer?: (componentId: string) => void
+  onToggleMcb?: () => void
+  onToggleElcbTrip?: () => void
+  onToggleImpulse?: () => void
 }
 
 export function ExtraHardware25D({
@@ -24,12 +34,22 @@ export function ExtraHardware25D({
   isSocketLive,
   isSocketGrounded,
   mcbClosed,
+  mcbTripped = false,
+  elcbTripped = false,
+  loadWatts = 0,
+  loadAmps = 0,
+  kwhTamperAlert = false,
+  impulseLatched = false,
+  impulseCoilLive = false,
   hasWires = true,
   dimmerLevel,
   brightnessFactor = 1,
   onToggleSwitch,
   onMomentarySwitch,
   onCycleDimmer,
+  onToggleMcb,
+  onToggleElcbTrip,
+  onToggleImpulse,
 }: ExtraHardware25DProps) {
   const { id, kind, tag, width, height } = component
   const active = Boolean(switchStates[id])
@@ -889,6 +909,581 @@ export function ExtraHardware25D({
         {/* Side DIN-rail steel mounting clamp tabs */}
         <rect x={-2} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
         <rect x={width - 3} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+      </>
+    )
+  }
+
+  if (kind === 'n-bus') {
+    const stations =
+      component.pins.length > 0
+        ? component.pins.map((p) => ({ id: p.id, x: p.dx, y: p.dy }))
+        : [0, 1, 2, 3].map((idx) => ({
+            id: `N${idx + 1}`,
+            x: Math.round(24 + idx * ((width - 48) / 3)),
+            y: Math.round(height * 0.76),
+          }))
+    const busY = stations[0]?.y ?? Math.round(height * 0.76)
+    const labelOnBottom = busY < height / 2
+    const plateY = labelOnBottom ? height - 26 : 7
+    const hexPoints = (cx: number, cy: number, r: number) =>
+      [0, 1, 2, 3, 4, 5]
+        .map((i) => {
+          const a = (Math.PI / 3) * i - Math.PI / 6
+          return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`
+        })
+        .join(' ')
+
+    return (
+      <>
+        {/* IEC Blue DIN-rail polyamide Neutral Busbar */}
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="#0284C7"
+          stroke={isSelected ? '#FACC15' : '#0C4A6E'}
+          strokeWidth={isSelected ? 2.4 : 1.5}
+        />
+        <rect
+          x={11}
+          y={4}
+          width={width - 22}
+          height={height - 8}
+          rx={5}
+          fill="#0369A1"
+          stroke="#38BDF8"
+          strokeOpacity={0.55}
+          strokeWidth={0.9}
+        />
+        <rect
+          x={15}
+          y={plateY}
+          width={width - 30}
+          height={18}
+          rx={4}
+          fill="#082F49"
+          stroke="#38BDF8"
+          strokeOpacity={0.65}
+          strokeWidth={0.9}
+        />
+        <text
+          x={width / 2}
+          y={plateY + 12.8}
+          textAnchor="middle"
+          fill="#BAE6FD"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={800}
+          letterSpacing={0.5}
+        >
+          N · NEUTRAL BUS
+        </text>
+        <rect
+          x={12}
+          y={busY - 12}
+          width={width - 24}
+          height={24}
+          rx={3.5}
+          fill="#B45309"
+          stroke="#78350F"
+          strokeWidth={1.1}
+        />
+        <rect
+          x={13.5}
+          y={busY - 10.5}
+          width={width - 27}
+          height={17}
+          rx={2.5}
+          fill="#D97706"
+        />
+        <rect
+          x={15}
+          y={busY - 9.5}
+          width={width - 30}
+          height={4}
+          rx={1.5}
+          fill="#FEF08A"
+          opacity={0.55}
+        />
+        {stations.map((st) => (
+          <g key={st.id}>
+            <polygon
+              points={hexPoints(st.x, st.y, 11.2)}
+              fill="#EAB308"
+              stroke="#78350F"
+              strokeWidth={1.1}
+            />
+            <polygon
+              points={hexPoints(st.x, st.y, 8.8)}
+              fill="#FACC15"
+              opacity={0.45}
+            />
+          </g>
+        ))}
+        <rect x={-2} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+        <rect x={width - 3} y={height / 2 - 8} width={5} height={16} rx={1.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+      </>
+    )
+  }
+
+  if (kind === 'kwh-meter') {
+    const isDrawingPower = mcbClosed && loadWatts > 0 && !mcbTripped
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#supplyBody)"
+          stroke={kwhTamperAlert ? '#F59E0B' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={kwhTamperAlert || isSelected ? 2.2 : 1.5}
+        />
+        {/* Top meter header silkscreen */}
+        <text
+          x={16}
+          y={20}
+          fill="#94A3B8"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8}
+          fontWeight={700}
+        >
+          {tag} · PLN 1Φ
+        </text>
+        {/* Backlit Digital Prepaid LCD Screen */}
+        <rect
+          x={14}
+          y={28}
+          width={width - 28}
+          height={44}
+          rx={5}
+          fill={kwhTamperAlert ? '#FEF3C7' : mcbClosed ? '#DCFCE7' : '#CBD5E1'}
+          stroke={kwhTamperAlert ? '#D97706' : mcbClosed ? '#16A34A' : '#64748B'}
+          strokeWidth={1.5}
+        />
+        <text
+          x={width / 2}
+          y={47}
+          textAnchor="middle"
+          fill={kwhTamperAlert ? '#B45309' : '#0F172A'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={12.5}
+          fontWeight={800}
+        >
+          {kwhTamperAlert ? '⚠ PERIKSA!' : `${loadWatts} W`}
+        </text>
+        <text
+          x={width / 2}
+          y={63}
+          textAnchor="middle"
+          fill={kwhTamperAlert ? '#92400E' : '#15803D'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={700}
+        >
+          {kwhTamperAlert
+            ? 'N-PE TAMPER / LEAK'
+            : `${loadAmps.toFixed(2)} A · 230V~`}
+        </text>
+        {/* Pulse LED (imp/kWh) & Status LEDs */}
+        <circle
+          cx={28}
+          cy={84}
+          r={4.2}
+          fill={isDrawingPower ? '#EF4444' : '#475569'}
+          className={isDrawingPower ? 'kwh-pulse-led' : undefined}
+        />
+        <text x={37} y={87} fill="#CBD5E1" fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={700}>
+          1600 imp/kWh
+        </text>
+        <circle
+          cx={width - 20}
+          cy={84}
+          r={4}
+          fill={kwhTamperAlert ? '#F59E0B' : mcbClosed ? '#22C55E' : '#64748B'}
+        />
+        {/* Prepaid Token Keypad Grid (3x3 compact) */}
+        {[0, 1, 2].map((row) =>
+          [0, 1, 2, 3].map((col) => (
+            <rect
+              key={`${row}-${col}`}
+              x={22 + col * 27}
+              y={94 + row * 11}
+              width={21}
+              height={8}
+              rx={2}
+              fill={col === 3 && row === 2 ? '#16A34A' : col === 3 && row === 0 ? '#DC2626' : '#334155'}
+              stroke="#475569"
+              strokeWidth={0.7}
+            />
+          )),
+        )}
+        {/* Bottom Terminal Shield Lip */}
+        <rect
+          x={10}
+          y={131}
+          width={width - 20}
+          height={25}
+          rx={4}
+          fill="#0F172A"
+          stroke="#334155"
+          strokeWidth={1}
+        />
+      </>
+    )
+  }
+
+  if (kind === 'rcbo') {
+    const isTripped = mcbTripped || elcbTripped
+    const isOn = mcbClosed && !isTripped
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="url(#breakerBody)"
+          stroke={isTripped ? '#DC2626' : isSelected ? '#FACC15' : '#2563EB'}
+          strokeWidth={isTripped || isSelected ? 2.2 : 1.5}
+        />
+        <rect x={8} y={32} width={width - 16} height={18} rx={3} fill="#EFF6FF" stroke="#BFDBFE" strokeWidth={0.9} />
+        <text
+          x={width / 2}
+          y={44}
+          textAnchor="middle"
+          fill="#1E40AF"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={800}
+        >
+          {tag} · C10 30mA
+        </text>
+        {/* Left Pole: MCB Toggle Lever */}
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleMcb?.()
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={14}
+            y={56}
+            width={48}
+            height={14}
+            rx={3}
+            fill={isTripped ? '#DC2626' : isOn ? '#16A34A' : '#64748B'}
+            className={isTripped ? 'trip-flash' : undefined}
+          />
+          <text
+            x={38}
+            y={66}
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={8}
+            fontWeight={800}
+          >
+            {isTripped ? 'TRIP' : isOn ? 'I · ON' : 'O · OFF'}
+          </text>
+          <rect
+            x={14}
+            y={74}
+            width={48}
+            height={36}
+            rx={5}
+            fill="#CBD5E1"
+            stroke="#64748B"
+            strokeWidth={1.1}
+          />
+          <rect
+            x={19}
+            y={isOn ? 78 : 92}
+            width={38}
+            height={14}
+            rx={3.5}
+            fill="#0F172A"
+            stroke="#334155"
+            strokeWidth={1}
+          />
+          <rect
+            x={26}
+            y={isOn ? 83 : 97}
+            width={24}
+            height={4}
+            rx={2}
+            fill={isTripped ? '#EF4444' : isOn ? '#22C55E' : '#FACC15'}
+          />
+        </g>
+        {/* Right Pole: 30mA Residual Test / Reset Button */}
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleElcbTrip?.()
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={70}
+            y={56}
+            width={48}
+            height={54}
+            rx={6}
+            fill={elcbTripped ? '#DC2626' : '#2563EB'}
+            stroke={elcbTripped ? '#991B1B' : '#1D4ED8'}
+            strokeWidth={1.4}
+          />
+          <text
+            x={94}
+            y={78}
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={12}
+            fontWeight={800}
+          >
+            {elcbTripped ? 'RST' : 'T'}
+          </text>
+          <text
+            x={94}
+            y={94}
+            textAnchor="middle"
+            fill="#DBEAFE"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={7.8}
+            fontWeight={700}
+          >
+            {elcbTripped ? '30mA!' : 'TEST'}
+          </text>
+        </g>
+        <text
+          x={width / 2}
+          y={122}
+          textAnchor="middle"
+          fill="#475569"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={7.5}
+          fontWeight={700}
+        >
+          RCBO 1P+N · 6kA
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'impulse-relay') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="url(#breakerBody)"
+          stroke={impulseLatched ? '#16A34A' : isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={impulseLatched || isSelected ? 2 : 1.4}
+        />
+        <text
+          x={width / 2}
+          y={44}
+          textAnchor="middle"
+          fill="#334155"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={800}
+        >
+          {tag} · iTL 16A
+        </text>
+        {/* Coil Pulse LED + Contact Flag */}
+        <rect x={16} y={52} width={width - 32} height={24} rx={5} fill="#0F172A" stroke="#334155" strokeWidth={1.1} />
+        <circle
+          cx={29}
+          cy={64}
+          r={4.5}
+          fill={impulseCoilLive ? '#FACC15' : '#475569'}
+        />
+        <text
+          x={63}
+          y={67.5}
+          textAnchor="middle"
+          fill={impulseLatched ? '#4ADE80' : '#94A3B8'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={800}
+        >
+          {impulseLatched ? '1–2 ON' : '1–2 OFF'}
+        </text>
+        {/* Interactive Manual Override Lever */}
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleImpulse?.()
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={20}
+            y={84}
+            width={width - 40}
+            height={32}
+            rx={6}
+            fill={impulseLatched ? '#16A34A' : '#334155'}
+            stroke={impulseLatched ? '#86EFAC' : '#64748B'}
+            strokeWidth={1.3}
+          />
+          <text
+            x={width / 2}
+            y={104}
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={8.8}
+            fontWeight={800}
+          >
+            {impulseLatched ? 'LATCHED' : 'FLIP 1–2'}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'spd-1p') {
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="url(#breakerBody)"
+          stroke={isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSelected ? 2.2 : 1.5}
+        />
+        {/* Twin Pluggable Varistor Cartridges (L & N) */}
+        {[
+          { x: 14, label: 'L · 275V' },
+          { x: 64, label: 'N · 275V' },
+        ].map((cart) => (
+          <g key={cart.label}>
+            <rect
+              x={cart.x}
+              y={34}
+              width={42}
+              height={76}
+              rx={5}
+              fill="#1E293B"
+              stroke="#475569"
+              strokeWidth={1.3}
+            />
+            {/* Healthy Green Thermal Status Window */}
+            <rect x={cart.x + 9} y={44} width={24} height={11} rx={2.5} fill="#22C55E" stroke="#15803D" strokeWidth={0.9} />
+            <text
+              x={cart.x + 21}
+              y={52}
+              textAnchor="middle"
+              fill="#052E16"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7}
+              fontWeight={800}
+            >
+              OK
+            </text>
+            <text
+              x={cart.x + 21}
+              y={76}
+              textAnchor="middle"
+              fill="#FACC15"
+              fontSize={14}
+            >
+              ⚡
+            </text>
+            <text
+              x={cart.x + 21}
+              y={98}
+              textAnchor="middle"
+              fill="#CBD5E1"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7.2}
+              fontWeight={700}
+            >
+              {cart.label}
+            </text>
+          </g>
+        ))}
+        <text
+          x={width / 2}
+          y={122}
+          textAnchor="middle"
+          fill="#DC2626"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8}
+          fontWeight={800}
+        >
+          {tag} · TYPE 2 · 20kA
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'ceiling-fan') {
+    const w = component.watts ?? 60
+    const spinClass = !isEnergized
+      ? undefined
+      : brightnessFactor >= 0.85
+        ? 'fan-spin-fast'
+        : brightnessFactor >= 0.55
+          ? 'fan-spin-med'
+          : 'fan-spin-slow'
+    const speedLabel = !isEnergized
+      ? 'OFF'
+      : brightnessFactor >= 0.85
+        ? 'MAX'
+        : brightnessFactor >= 0.55
+          ? 'MED'
+          : 'LOW'
+
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#fixtureBody)"
+          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+        />
+        <circle
+          cx={width / 2}
+          cy={50}
+          r={37}
+          fill="#0F172A"
+          stroke={isEnergized ? '#38BDF8' : '#475569'}
+          strokeWidth={1.8}
+        />
+        <g transform={`translate(${width / 2}, 50)`}>
+          <g className={spinClass}>
+            {[0, 120, 240].map((deg) => (
+              <g key={deg} transform={`rotate(${deg})`}>
+                <path
+                  d="M -4 -6 L -7 -31 Q 0 -35 7 -31 L 4 -6 Z"
+                  fill={isEnergized ? '#38BDF8' : '#64748B'}
+                  stroke={isEnergized ? '#BAE6FD' : '#475569'}
+                  strokeWidth={1}
+                />
+              </g>
+            ))}
+            <circle r={9} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.4} />
+            <circle r={3.5} fill={isEnergized ? '#0284C7' : '#475569'} />
+          </g>
+        </g>
+        <text
+          x={width / 2}
+          y={101}
+          textAnchor="middle"
+          fill={isEnergized ? '#7DD3FC' : '#CBD5E1'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={700}
+        >
+          {tag} · {w}W · {speedLabel}
+        </text>
       </>
     )
   }

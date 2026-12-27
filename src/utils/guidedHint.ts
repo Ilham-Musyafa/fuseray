@@ -113,7 +113,39 @@ export function describePinRole(
   pin: PinDef,
   locale: Locale,
   voltage: number,
+  beginnerFriendly = false,
 ): string {
+  if (beginnerFriendly) {
+    const simpleMap: Record<PinDef['role'], { en: string; id: string }> = {
+      phase: {
+        en: `Hot Live Wire (${voltage}V — goes via MCB & Switch)`,
+        id: `Kabel Fasa Bertegangan (${voltage}V — wajib lewat MCB & Saklar)`,
+      },
+      neutral: {
+        en: 'Neutral Return Wire (0V — connects directly to Lamp/Socket)',
+        id: 'Kabel Netral Balik (0V — langsung ke Lampu / Stop Kontak)',
+      },
+      earth: {
+        en: 'Safety Ground Wire (PE — protects metal parts from electric shock)',
+        id: 'Kabel Ground / Arde (PE — pelindung anti-kesetrum)',
+      },
+      common: {
+        en: 'Switch Input (COM — receives power from MCB)',
+        id: 'Masukan Saklar (COM — terima fasa dari MCB)',
+      },
+      switched: {
+        en: 'Switched Output (sends power to Lamp when switch is ON)',
+        id: 'Keluaran Saklar (kirim listrik ke Lampu saat saklar ON)',
+      },
+      traveler: {
+        en: '2-Way Link Wire (connects two switches together)',
+        id: 'Kabel Penghubung (menyambungkan antar saklar tukar/silang)',
+      },
+    }
+    const simple = simpleMap[pin.role]?.[locale] ?? pin.role
+    return `${comp.tag} · ${pin.label} — ${simple}`
+  }
+
   const roleMap: Record<PinDef['role'], { en: string; id: string }> = {
     phase: { en: `Live Phase (${voltage}V~)`, id: `Fase Bertegangan (${voltage}V~)` },
     neutral: { en: 'Neutral Return (0V)', id: 'Netral Balik (0V)' },

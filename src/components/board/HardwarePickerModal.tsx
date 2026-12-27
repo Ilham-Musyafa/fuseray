@@ -423,6 +423,105 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <rect x="46.5" y="47" width="3" height="5" rx="1" fill="#D97706" />
         </>
       )}
+      {kind === 'n-bus' && (
+        <>
+          <rect x="8" y="18" width="80" height="32" rx="6" fill="#0284C7" stroke="#0369A1" strokeWidth="1.5" />
+          <rect x="14" y="23" width="68" height="22" rx="3" fill="#EAB308" stroke="#A16207" strokeWidth="1.2" />
+          {[24, 40, 56, 72].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="34" r="5" fill="#FEF08A" stroke="#854D0E" strokeWidth="1.2" />
+              <line x1={cx - 2.5} y1="34" x2={cx + 2.5} y2="34" stroke="#713F12" strokeWidth="1.2" />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === 'kwh-meter' && (
+        <>
+          <rect x="20" y="4" width="56" height="60" rx="6" fill="#1E293B" stroke="#475569" strokeWidth="1.6" />
+          <rect x="26" y="10" width="44" height="18" rx="3" fill="#DCFCE7" stroke="#22C55E" strokeWidth="1.2" />
+          <text x="48" y="22.5" textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize="8.5" fontWeight="700" fill="#14532D">180W</text>
+          <circle cx="63" cy="33" r="2.6" fill="#EF4444" />
+          {[30, 42, 54].map((x) =>
+            [39, 48].map((y) => (
+              <rect key={`${x}-${y}`} x={x} y={y} width="8" height="6" rx="1.5" fill="#475569" />
+            )),
+          )}
+        </>
+      )}
+      {kind === 'rcbo' && (
+        <>
+          <rect x="18" y="5" width="60" height="58" rx="5" fill="#F8FAFC" stroke="#2563EB" strokeWidth="1.5" />
+          <rect x="23" y="14" width="23" height="9" rx="2.5" fill="#16A34A" />
+          <rect x="24" y="29" width="21" height="12" rx="3" fill="#0F172A" />
+          <rect x="52" y="15" width="20" height="16" rx="3.5" fill="#2563EB" />
+          <text x="62" y="25.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="#FFFFFF">T</text>
+          <text x="48" y="55" textAnchor="middle" fontSize="7.2" fontWeight="700" fill="#1E40AF">C10 · 30mA</text>
+        </>
+      )}
+      {kind === 'impulse-relay' && (
+        <>
+          <rect x="26" y="5" width="44" height="58" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <circle cx="38" cy="18" r="3.5" fill="#F59E0B" />
+          <rect x="46" y="14" width="17" height="8" rx="2" fill="#16A34A" />
+          <rect x="34" y="30" width="28" height="13" rx="3" fill="#334155" />
+          <text x="48" y="55" textAnchor="middle" fontSize="7.2" fontWeight="700" fill="#475569">iTL 16A</text>
+        </>
+      )}
+      {kind === 'spd-1p' && (
+        <>
+          <rect x="20" y="5" width="56" height="58" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="25" y="11" width="20" height="36" rx="3" fill="#334155" stroke="#475569" strokeWidth="1.2" />
+          <rect x="51" y="11" width="20" height="36" rx="3" fill="#334155" stroke="#475569" strokeWidth="1.2" />
+          <rect x="30" y="16" width="10" height="6" rx="1.5" fill="#22C55E" />
+          <rect x="56" y="16" width="10" height="6" rx="1.5" fill="#22C55E" />
+          <text x="48" y="57" textAnchor="middle" fontSize="7.2" fontWeight="700" fill="#DC2626">⚡ SPD 20kA</text>
+        </>
+      )}
+      {kind === 'ceiling-fan' && (
+        <>
+          <circle cx="48" cy="34" r="26" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+          {[0, 120, 240].map((deg) => (
+            <g key={deg} transform={`translate(48, 34) rotate(${deg})`}>
+              <path d="M -3 -4 L -5 -22 Q 0 -25 5 -22 L 3 -4 Z" fill="#38BDF8" stroke="#0284C7" strokeWidth="0.9" />
+            </g>
+          ))}
+          <circle cx="48" cy="34" r="6" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.3" />
+        </>
+      )}
+      {kind === 'contactor' && (
+        <>
+          <rect x="18" y="5" width="60" height="58" rx="5" fill="#1E293B" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="24" y="13" width="48" height="24" rx="4" fill="#334155" stroke="#94A3B8" strokeWidth="1.2" />
+          <rect x="36" y="19" width="24" height="12" rx="2.5" fill="#22C55E" />
+          <text x="48" y="52" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">KM · 13-14</text>
+        </>
+      )}
+      {kind === 'tor' && (
+        <>
+          <rect x="20" y="6" width="56" height="56" rx="5" fill="#1E293B" stroke="#D97706" strokeWidth="1.5" />
+          <circle cx="38" cy="28" r="10" fill="#334155" stroke="#F59E0B" strokeWidth="1.5" />
+          <line x1="38" y1="28" x2="43" y2="23" stroke="#FACC15" strokeWidth="2" strokeLinecap="round" />
+          <rect x="54" y="18" width="14" height="10" rx="2" fill="#2563EB" />
+          <rect x="54" y="32" width="14" height="10" rx="2" fill="#DC2626" />
+          <text x="48" y="54" textAnchor="middle" fontSize="7.2" fontWeight="700" fill="#FDE047">TOR 95-96</text>
+        </>
+      )}
+      {kind === 'pb-stop' && (
+        <>
+          <rect x="22" y="6" width="52" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="48" cy="32" r="16" fill="#DC2626" stroke="#991B1B" strokeWidth="2" />
+          <text x="48" y="35.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FFFFFF">STOP</text>
+          <text x="48" y="56" textAnchor="middle" fontSize="6.8" fontWeight="700" fill="#64748B">NC 1-2</text>
+        </>
+      )}
+      {kind === 'pb-start' && (
+        <>
+          <rect x="22" y="6" width="52" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="48" cy="32" r="16" fill="#16A34A" stroke="#15803D" strokeWidth="2" />
+          <text x="48" y="35.5" textAnchor="middle" fontSize="8" fontWeight="700" fill="#FFFFFF">START</text>
+          <text x="48" y="56" textAnchor="middle" fontSize="6.8" fontWeight="700" fill="#64748B">NO 3-4</text>
+        </>
+      )}
     </svg>
   )
 }

@@ -25,6 +25,7 @@ import {
 import { SaveProjectsModal } from './components/board/SaveProjectsModal'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
+import { SkillTierModal } from './components/onboarding/SkillTierModal'
 import { LabReportPrint } from './components/report/LabReportPrint'
 import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
@@ -50,6 +51,8 @@ export function App() {
     locale,
     theme,
     regionalStandard,
+    skillTier,
+    showOnboarding,
     activeModule,
     activeExercise,
     selectedWireType,
@@ -60,6 +63,7 @@ export function App() {
     mcbStates,
     latchedContactorIds,
     dimmerLevels,
+    impulseStates,
     torTripped,
     elcbTripped,
     ldrNightMode,
@@ -75,11 +79,14 @@ export function App() {
     setLocale,
     toggleTheme,
     setRegionalStandard,
+    selectSkillTier,
+    setShowOnboarding,
     toggleSound,
     setActiveExercise,
     setSelectedWireType,
     toggleMcb,
     syncLatchedContactors,
+    syncImpulsePulses,
     loadPreset,
     loadCustomLoadout,
     loadSavedProject,
@@ -294,6 +301,7 @@ export function App() {
           prevLatchedContactorIds: latchedContactorIds,
           supplyVoltage,
           dimmerLevels,
+          impulseStates,
         },
       ),
     [
@@ -304,6 +312,7 @@ export function App() {
       latchedContactorIds,
       supplyVoltage,
       dimmerLevels,
+      impulseStates,
       switchStates,
       torTripped,
       elcbTripped,
@@ -314,6 +323,10 @@ export function App() {
   useEffect(() => {
     syncLatchedContactors(sim.latchedContactorIds)
   }, [sim.latchedContactorIds, syncLatchedContactors])
+
+  useEffect(() => {
+    syncImpulsePulses(sim.impulseCoilEnergizedIds)
+  }, [sim.impulseCoilEnergizedIds, syncImpulsePulses])
 
   useEffect(() => {
     if (sim.isSafePass) {
@@ -419,6 +432,13 @@ export function App() {
         ? 'Neutral Fault'
         : 'Salah Netral'
 
+  const skillTierBadge =
+    skillTier === 'beginner'
+      ? { dot: '#16A34A', label: locale === 'en' ? 'Beginner' : 'Awam' }
+      : skillTier === 'technician'
+        ? { dot: '#DC2626', label: locale === 'en' ? 'Pro' : 'Teknisi' }
+        : { dot: '#D97706', label: locale === 'en' ? 'SMK' : 'SMK' }
+
   return (
     <div className="pro-shell" data-theme={theme} data-mobile-view={mobileView}>
       {/* Style 3 Floating Top Toolbar (Crisp 1-Row on Desktop) */}
@@ -493,6 +513,25 @@ export function App() {
         </div>
 
         <div className="topbar-right">
+          <button
+            id="btn-skill-tier"
+            type="button"
+            className="tier-badge-topbar-btn"
+            onClick={() => setShowOnboarding(true)}
+            title={
+              locale === 'en'
+                ? 'Switch experience level & view quick electrical primer'
+                : 'Ubah tingkat pengalaman & lihat panduan singkat kelistrikan'
+            }
+          >
+            <span
+              className="tier-badge-dot"
+              style={{ backgroundColor: skillTierBadge.dot }}
+              aria-hidden="true"
+            />
+            <span>{skillTierBadge.label}</span>
+          </button>
+
           <select
             id="standard-selector"
             className="standard-select"
@@ -615,10 +654,33 @@ export function App() {
           className={sim.mcbTripped ? 'mcb-dock-btn mcb-dock-tripped' : 'mcb-dock-btn'}
           aria-pressed={mcbClosed}
           onClick={toggleMcb}
+          title={
+            sim.mcbTripped
+              ? locale === 'en'
+                ? 'MCB Tripped — click to reset breaker'
+                : 'MCB Trip — klik untuk reset pengaman'
+              : mcbClosed
+                ? locale === 'en'
+                  ? 'Live Simulation ON — click to shut off MCB safely before wiring'
+                  : 'Simulasi Aktif — klik untuk matikan MCB sebelum merangkai kabel'
+                : locale === 'en'
+                  ? 'Safe Wiring State (0V) — click to energize MCB & start live simulation'
+                  : 'Aman Merangkai (0V) — klik untuk menyalakan MCB & mulai simulasi'
+          }
         >
           <Power size={14} />
           <span>
-            {t.mcbLabel}: {sim.mcbTripped ? 'TRIP!' : mcbClosed ? t.mcbOn : t.mcbOff}
+            {sim.mcbTripped
+              ? locale === 'en'
+                ? '⚡ MCB TRIP! · RESET'
+                : '⚡ MCB TRIP! · RESET'
+              : mcbClosed
+                ? locale === 'en'
+                  ? '⏹ Live Sim · MCB ON'
+                  : '⏹ Simulasi Aktif · ON'
+                : locale === 'en'
+                  ? '▶ Start Sim · MCB OFF'
+                  : '▶ Mulai Simulasi · OFF'}
           </span>
         </button>
 
@@ -708,6 +770,13 @@ export function App() {
           <span>{locale === 'en' ? 'Report' : 'Laporan'}</span>
         </button>
       </footer>
+
+      <SkillTierModal
+        open={showOnboarding}
+        locale={locale}
+        currentTier={skillTier}
+        onSelect={selectSkillTier}
+      />
 
       <SaveProjectsModal
         open={saveModalOpen}

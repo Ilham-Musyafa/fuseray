@@ -22,12 +22,14 @@ const LIGHTING_LOAD_KINDS = new Set([
   'lamp-emergency',
   'bell',
   'exhaust-fan',
+  'ceiling-fan',
 ])
 
 const METAL_OUTDOOR_LAMPS = new Set([
   'lamp-floodlight',
   'lamp-bollard',
   'lamp-pju',
+  'ceiling-fan',
 ])
 
 const SINGLE_POLE_SWITCH_KINDS = new Set([
@@ -119,6 +121,7 @@ function buildConductiveGraph(
   excludedMcbIds?: Set<string>,
   dimmerLevels?: Record<string, number>,
   excludedDimmerId?: string,
+  impulseStates?: Record<string, boolean>,
 ): Map<string, Set<string>> {
   const adj = new Map<string, Set<string>>()
 
@@ -142,6 +145,21 @@ function buildConductiveGraph(
       // 2-pole ELCB/RCCB 30mA switches both Phase and Neutral simultaneously
       addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
       addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (
+      comp.kind === 'rcbo' &&
+      !elcbTripped &&
+      isMcbBreakerClosed(comp.id, mcbClosed, mcbStates, excludedMcbIds)
+    ) {
+      // RCBO 1P+N combines MCB overcurrent + 30mA residual current protection
+      addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
+      addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (comp.kind === 'kwh-meter') {
+      // 1-Phase utility kWh meter passes L and N straight through metering shunts
+      addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
+      addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (comp.kind === 'impulse-relay' && impulseStates?.[comp.id]) {
+      // Mechanical latching impulse relay closes main contact 1–2 when latched ON
+      addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
     } else if (
       comp.kind === 'ldr' &&
       ldrNightMode &&
@@ -204,6 +222,14 @@ function buildConductiveGraph(
       addEdge(adj, pinKey(comp.id, 'E1'), pinKey(comp.id, 'E3'))
       addEdge(adj, pinKey(comp.id, 'E1'), pinKey(comp.id, 'E4'))
       addEdge(adj, pinKey(comp.id, 'E2'), pinKey(comp.id, 'E4'))
+    } else if (comp.kind === 'n-bus') {
+      // 4-way Insulated Blue Neutral Busbar: N1 ↔ N2 ↔ N3 ↔ N4 all interconnected
+      addEdge(adj, pinKey(comp.id, 'N1'), pinKey(comp.id, 'N2'))
+      addEdge(adj, pinKey(comp.id, 'N2'), pinKey(comp.id, 'N3'))
+      addEdge(adj, pinKey(comp.id, 'N3'), pinKey(comp.id, 'N4'))
+      addEdge(adj, pinKey(comp.id, 'N1'), pinKey(comp.id, 'N3'))
+      addEdge(adj, pinKey(comp.id, 'N1'), pinKey(comp.id, 'N4'))
+      addEdge(adj, pinKey(comp.id, 'N2'), pinKey(comp.id, 'N4'))
     } else if (comp.kind === 'switch-hotel') {
       const targetPin = switchStates[comp.id] ? 'T2' : 'T1'
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, targetPin))
@@ -283,6 +309,8 @@ export function checkBoardContinuity(
     options?.mcbStates,
     undefined,
     options?.dimmerLevels,
+    undefined,
+    options?.impulseStates,
   )
   return bfsReachable(adj, startKey).has(targetKey)
 }
@@ -308,14 +336,15 @@ export function solveCircuit(
   const violations: CircuitViolation[] = []
   const mcbStates = options?.mcbStates
   const dimmerLevels = options?.dimmerLevels
+  const impulseStates = options?.impulseStates
   const supplyVoltage =
     typeof options?.supplyVoltage === 'number' && options.supplyVoltage > 0
       ? options.supplyVoltage
       : 230
 
-  const mcbs = components.filter((c) => c.kind === 'mcb')
+  const mcbs = components.filter((c) => c.kind === 'mcb' || c.kind === 'rcbo')
   const contactors = components.filter((c) => c.kind === 'contactor')
-  const elcbs = components.filter((c) => c.kind === 'elcb')
+  const elcbs = components.filter((c) => c.kind === 'elcb' || c.kind === 'rcbo')
   const hasElcb = elcbs.length > 0
   const contactorIdSet = new Set(contactors.map((c) => c.id))
 
@@ -342,6 +371,8 @@ export function solveCircuit(
       mcbStates,
       excludedMcbIds,
       dimmerLevels,
+      undefined,
+      impulseStates,
     )
     let phaseNodes = bfsReachable(adj, pinKey('pln', 'L'))
     let neutralNodes = bfsReachable(adj, pinKey('pln', 'N'))
@@ -370,6 +401,8 @@ export function solveCircuit(
         mcbStates,
         excludedMcbIds,
         dimmerLevels,
+        undefined,
+        impulseStates,
       )
       phaseNodes = bfsReachable(adj, pinKey('pln', 'L'))
       neutralNodes = bfsReachable(adj, pinKey('pln', 'N'))
@@ -516,6 +549,8 @@ export function solveCircuit(
       mcbStates,
       trippedMcbSet,
       dimmerLevels,
+      undefined,
+      impulseStates,
     )
     const phaseUpstream = bfsReachable(adjWithoutElcb, pinKey('pln', 'L'))
     const neutralUpstream = bfsReachable(adjWithoutElcb, pinKey('pln', 'N'))
@@ -646,6 +681,7 @@ export function solveCircuit(
         excludedMcbs,
         dimmerLevels,
         dim.id,
+        impulseStates,
       )
       const phaseNoDim = bfsReachable(adjNoDim, pinKey('pln', 'L'))
       for (const comp of components) {
@@ -684,6 +720,8 @@ export function solveCircuit(
         mcbStates,
         new Set([...trippedMcbSet, m.id]),
         dimmerLevels,
+        undefined,
+        impulseStates,
       )
       const phaseWithoutM = bfsReachable(adjWithoutM, pinKey('pln', 'L'))
 
@@ -830,11 +868,22 @@ export function solveCircuit(
     {},
     new Set(mcbs.map((m) => m.id)),
     dimmerLevels,
+    undefined,
+    impulseStates,
   )
   const phaseMcbOff = bfsReachable(adjMcbOff, pinKey('pln', 'L'))
   const bypassedPins: string[] = []
   for (const comp of components) {
-    if (comp.kind === 'supply' || comp.kind === 'mcb' || comp.kind === 'elcb') continue
+    if (
+      comp.kind === 'supply' ||
+      comp.kind === 'mcb' ||
+      comp.kind === 'elcb' ||
+      comp.kind === 'rcbo' ||
+      comp.kind === 'kwh-meter' ||
+      comp.kind === 'spd-1p'
+    ) {
+      continue
+    }
     for (const p of comp.pins) {
       const k = pinKey(comp.id, p.id)
       if (phaseMcbOff.has(k)) bypassedPins.push(k)
@@ -1045,6 +1094,30 @@ export function solveCircuit(
             })
           }
         }
+      } else if (comp.kind === 'spd-1p') {
+        if (phaseNodes.has(pinKey(comp.id, 'L')) && !earthNodes.has(pinKey(comp.id, 'PE'))) {
+          violations.push({
+            code: 'MISSING_EARTH_PE',
+            severity: 'warning',
+            titleEn: `Surge Arrester (${comp.tag}) Missing PE Earth Discharge Path`,
+            titleId: `Arrester Petir (${comp.tag}) Belum Terhubung Ground (PE)`,
+            detailEn: `An SPD (${comp.tag}) cannot divert lightning surges without a direct Green-Yellow PE earth connection to PLN PE / PE-Bus.`,
+            detailId: `Arrester petir (${comp.tag}) tidak bisa membuang lonjakan surja tanpa kabel Ground PE (Hijau-Kuning) menuju PLN PE / PE-Bus.`,
+            affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
+          })
+        }
+      } else if (comp.kind === 'kwh-meter') {
+        if (phaseNodes.has(pinKey(comp.id, 'LIN')) && !earthNodes.has(pinKey(comp.id, 'PE'))) {
+          violations.push({
+            code: 'MISSING_EARTH_PE',
+            severity: 'warning',
+            titleEn: `kWh Meter (${comp.tag}) Missing Earth Reference (PE)`,
+            titleId: `kWh Meter (${comp.tag}) Belum Terhubung Ground (PE)`,
+            detailEn: `Connect PLN PE to ${comp.tag} PE so the utility meter's ground-fault & tamper detector operates per PUIL.`,
+            detailId: `Sambungkan PLN PE ke terminal PE ${comp.tag} agar sensor kebocoran & proteksi meteran bekerja sesuai PUIL.`,
+            affectedPins: [pinKey('pln', 'PE'), pinKey(comp.id, 'PE')],
+          })
+        }
       }
     }
 
@@ -1203,6 +1276,26 @@ export function solveCircuit(
       ? 'ccw'
       : 'cw'
 
+  // Evaluate energized coils on Latching Impulse Relays (A1–A2) for rising-edge toggling
+  const impulseCoilEnergizedIds: string[] = []
+  if (anyMcbStillClosed && !shortCircuit) {
+    for (const comp of components) {
+      if (comp.kind !== 'impulse-relay') continue
+      const coilLive =
+        (phaseNodes.has(pinKey(comp.id, 'A1')) &&
+          neutralNodes.has(pinKey(comp.id, 'A2'))) ||
+        (phaseNodes.has(pinKey(comp.id, 'A2')) &&
+          neutralNodes.has(pinKey(comp.id, 'A1')))
+      if (coilLive) impulseCoilEnergizedIds.push(comp.id)
+    }
+  }
+
+  // PLN Prepaid kWh Meter displays PERIKSA tamper/leakage warning on N↔PE bridge or ELCB trip
+  const kwhTamperAlert =
+    components.some((c) => c.kind === 'kwh-meter') &&
+    !shortCircuit &&
+    (neutralNodes.has(pinKey('pln', 'PE')) || effectiveElcbTripped)
+
   const hasErrors = violations.some((v) => v.severity === 'error')
   const isSafePass =
     anyMcbStillClosed &&
@@ -1222,6 +1315,8 @@ export function solveCircuit(
     elcbTripped: effectiveElcbTripped,
     contactorLatched,
     latchedContactorIds: Array.from(latchedContactorIds),
+    impulseCoilEnergizedIds,
+    kwhTamperAlert,
     motorRunning,
     motorDirection,
     energizedLampIds,
