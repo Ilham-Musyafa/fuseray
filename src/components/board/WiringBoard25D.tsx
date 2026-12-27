@@ -2578,8 +2578,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       </div>
 
-      {/* Non-overlapping Scenario Mission & Live Diagnostic Strip (never occludes board hardware) */}
-      {(activeScenario !== null || showLiveDiagnostics) && (
+      {/* Non-overlapping Scenario Mission Strip */}
+      {activeScenario !== null && scenarioEval && (
         <div className="board-info-strip">
           {activeScenario && scenarioEval && (
             <div
@@ -2679,51 +2679,51 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </div>
           )}
 
-          {showLiveDiagnostics && (
-            <div
-              id="live-diagnostic-banner"
-              className={
-                sim.diagnostics[0].severity === 'warning'
-                  ? 'live-diag-banner live-diag-warn'
-                  : 'live-diag-banner live-diag-info'
-              }
-              role="status"
-            >
-              <div className="live-diag-icon" aria-hidden="true">
-                <Lightbulb size={15} />
-              </div>
-              <div className="live-diag-copy">
-                <strong>
-                  {locale === 'en'
-                    ? sim.diagnostics[0].titleEn
-                    : sim.diagnostics[0].titleId}
-                </strong>
-                <span>
-                  {locale === 'en'
-                    ? sim.diagnostics[0].detailEn
-                    : sim.diagnostics[0].detailId}
-                </span>
-              </div>
-              <button
-                id="btn-dismiss-diagnostic"
-                type="button"
-                className="exam-close-btn"
-                onClick={() => setDismissedDiagSig(diagSignature)}
-                aria-label={locale === 'en' ? 'Dismiss diagnostic' : 'Tutup petunjuk'}
-              >
-                <X size={13} />
-              </button>
-            </div>
-          )}
         </div>
       )}
 
-      {/* Fixed-height stage frame so floating Guide/Exam/Move overlays cause 0px board zoom-out */}
+      {/* Fixed-height stage frame so floating Guide/Exam/Move & diagnostic overlays cause 0px board zoom-out */}
       <div
         className="board-stage-frame"
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
+      {showLiveDiagnostics && (
+        <div
+          id="live-diagnostic-banner"
+          className={
+            sim.diagnostics[0].severity === 'warning'
+              ? 'live-diag-banner live-diag-warn live-diag-floating'
+              : 'live-diag-banner live-diag-info live-diag-floating'
+          }
+          role="status"
+        >
+          <div className="live-diag-icon" aria-hidden="true">
+            <Lightbulb size={14} />
+          </div>
+          <div className="live-diag-copy">
+            <strong>
+              {locale === 'en'
+                ? sim.diagnostics[0].titleEn
+                : sim.diagnostics[0].titleId}
+            </strong>
+            <span>
+              {locale === 'en'
+                ? sim.diagnostics[0].detailEn
+                : sim.diagnostics[0].detailId}
+            </span>
+          </div>
+          <button
+            id="btn-dismiss-diagnostic"
+            type="button"
+            className="exam-close-btn"
+            onClick={() => setDismissedDiagSig(diagSignature)}
+            aria-label={locale === 'en' ? 'Dismiss diagnostic' : 'Tutup petunjuk'}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
       {(examMode || (guidedMode && guidedStep) || editLayoutMode) && (
       <div className="board-top-overlays">
       {/* Fault-Finding Practice Challenge Banner */}
@@ -3565,30 +3565,32 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
                   </title>
 
-                  {/* 3D / 2.5D Wire drop shadow on backplate */}
+                  {/* 3D / 2.5D Soft ambient wire shadow on backplate */}
                   <path
                     d={d}
-                    transform={view3dMode ? 'translate(4, 9)' : 'translate(2, 5)'}
+                    transform={view3dMode ? 'translate(2.5, 6.5)' : 'translate(1.2, 3.2)'}
                     fill="none"
                     stroke={
                       isLight && !roomNightMode
                         ? view3dMode
-                          ? 'rgba(15,23,42,0.22)'
-                          : 'rgba(15,23,42,0.16)'
-                        : 'rgba(0,0,0,0.52)'
+                          ? 'rgba(15,23,42,0.18)'
+                          : 'rgba(15,23,42,0.13)'
+                        : 'rgba(0,0,0,0.42)'
                     }
-                    strokeWidth={7.5}
+                    strokeWidth={6.2}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
 
-                  {/* Subtle insulation separation border so parallel wires never visually merge */}
+                  {/* Subtle surface-blended separation halo so parallel wires stay legible without looking sticker-like */}
                   <path
                     d={d}
                     fill="none"
-                    stroke={roomNightMode || !isLight ? '#0B0F17' : '#FFFFFF'}
-                    strokeWidth={7.8}
+                    stroke={roomNightMode || !isLight ? '#0B0F17' : '#F1F5F9'}
+                    strokeWidth={6.2}
                     strokeLinecap="round"
-                    strokeOpacity={0.85}
+                    strokeLinejoin="round"
+                    strokeOpacity={roomNightMode || !isLight ? 0.55 : 0.72}
                   />
 
                   {/* Hover / Selected halo */}
@@ -3597,22 +3599,24 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                       d={d}
                       fill="none"
                       stroke={paintMode ? activePaintColor : '#3B82F6'}
-                      strokeWidth={isWireSelected ? 14 : 11}
+                      strokeWidth={isWireSelected ? 12.5 : 9.8}
                       strokeLinecap="round"
-                      strokeOpacity={isWireSelected ? 0.55 : 0.35}
+                      strokeLinejoin="round"
+                      strokeOpacity={isWireSelected ? 0.48 : 0.3}
                     />
                   )}
 
-                  {/* Main IEC/PUIL insulated cable */}
+                  {/* Main IEC/PUIL insulated PVC cable jacket */}
                   <path
                     d={d}
                     fill="none"
                     stroke={color}
-                    strokeWidth={5.6}
+                    strokeWidth={4.6}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
 
-                  {/* PE Green-Yellow authentic stripe (IEC/BS standards only) */}
+                  {/* PE Green-Yellow harmonious insulation stripe (IEC/BS standards) */}
                   {wire.wireType === 'PE' &&
                     standardSpec.usePeStripe &&
                     (!wire.customColor ||
@@ -3621,14 +3625,16 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                       <path
                         d={d}
                         fill="none"
-                        stroke="#FACC15"
-                        strokeWidth={5.6}
-                        strokeDasharray="10 10"
+                        stroke="#EAB308"
+                        strokeWidth={4.4}
+                        strokeDasharray="7 9"
                         strokeLinecap="butt"
+                        strokeLinejoin="round"
+                        strokeOpacity={0.92}
                       />
                     )}
 
-                  {/* Live animated electrical current pulse (speed scales with load; thermal halo >= 80% MCB) */}
+                  {/* Live animated electrical current pulse (refined & color-harmonized with Phase/Neutral) */}
                   {isLiveCurrent && (
                     <>
                       {thermalState !== 'normal' && (
@@ -3636,9 +3642,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                           d={d}
                           fill="none"
                           stroke={thermalState === 'critical' ? '#EF4444' : '#F97316'}
-                          strokeWidth={11.5}
+                          strokeWidth={10.5}
                           strokeLinecap="round"
-                          strokeOpacity={0.38}
+                          strokeLinejoin="round"
+                          strokeOpacity={0.34}
                           className="wire-thermal-halo"
                           pointerEvents="none"
                         />
@@ -3651,16 +3658,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                             ? '#FCA5A5'
                             : thermalState === 'warm'
                               ? '#FDBA74'
-                              : '#FEF08A'
+                              : wire.wireType === 'N'
+                                ? '#BAE6FD'
+                                : '#FEF08A'
                         }
-                        strokeWidth={thermalState !== 'normal' ? 3.2 : 2.8}
-                        strokeDasharray="7 13"
+                        strokeWidth={thermalState !== 'normal' ? 2.4 : 1.75}
+                        strokeOpacity={thermalState !== 'normal' ? 0.85 : 0.65}
+                        strokeDasharray="5 15"
                         strokeLinecap="round"
+                        strokeLinejoin="round"
                         className="wire-current-flow"
                         style={{
                           animationDuration: `${Math.max(
-                            0.28,
-                            Math.min(1.05, 1.0 - sim.loadAmps * 0.08),
+                            0.32,
+                            Math.min(1.15, 1.05 - sim.loadAmps * 0.08),
                           ).toFixed(2)}s`,
                         }}
                         pointerEvents="none"
@@ -3668,18 +3679,24 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     </>
                   )}
 
-                  {/* 3D tubular top specular sheen */}
+                  {/* Soft cylindrical PVC specular highlight */}
                   <path
                     d={d}
+                    transform="translate(0, -0.65)"
                     fill="none"
-                    stroke="rgba(255,255,255,0.34)"
-                    strokeWidth={1.5}
+                    stroke={
+                      roomNightMode || !isLight
+                        ? 'rgba(255,255,255,0.22)'
+                        : 'rgba(255,255,255,0.3)'
+                    }
+                    strokeWidth={1.1}
                     strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
 
-                  {/* Copper crimp ferrules at pins */}
-                  <circle cx={p1.x} cy={p1.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
-                  <circle cx={p2.x} cy={p2.y} r={3.4} fill="#FDE68A" stroke="#92400E" strokeWidth={1} />
+                  {/* Seated brass crimp ferrules at terminal pins */}
+                  <circle cx={p1.x} cy={p1.y} r={2.8} fill="#E2B96F" stroke="#78350F" strokeWidth={0.85} />
+                  <circle cx={p2.x} cy={p2.y} r={2.8} fill="#E2B96F" stroke="#78350F" strokeWidth={0.85} />
 
                   {/* Wide invisible click hitbox */}
                   <path
@@ -3960,22 +3977,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </>
           )}
 
-          {/* Animated SVG Arc Flash Spark when MCB trips on short circuit */}
-          {sim.mcbTripped && (
-            <g
-              transform="translate(330, 152)"
-              className="arc-flash-burst"
-              pointerEvents="none"
-            >
-              <circle r={28} fill="rgba(250, 204, 21, 0.35)" />
-              <path
-                d="M 0 -26 L 6 -8 L 24 -12 L 10 2 L 22 18 L 4 10 L -4 26 L -8 8 L -24 12 L -10 -2 L -20 -18 L -4 -8 Z"
-                fill="#FEF08A"
-                stroke="#EF4444"
-                strokeWidth={2}
-              />
-            </g>
-          )}
+          {/* MCB trip state is shown cleanly on the breaker handle, status pill, and AI Mentor */}
 
           {/* Floating 2.5D/3D Neon Testpen Probe Readout (dynamically tracks 3D tilt/rotate & live power state) */}
           {activeTestedPin &&
