@@ -8,6 +8,7 @@ import {
   Crosshair,
   Download,
   Gauge,
+  Globe,
   GraduationCap,
   HelpCircle,
   MessageSquare,
@@ -57,6 +58,7 @@ interface MentorPanelProps {
   activeScenario?: ActiveScenarioContext | null
   isCollapsed?: boolean
   onToggleCollapse?: () => void
+  onOpenAgenticWeb?: () => void
 }
 
 export function MentorPanel({
@@ -69,6 +71,7 @@ export function MentorPanel({
   activeScenario = null,
   isCollapsed = false,
   onToggleCollapse,
+  onOpenAgenticWeb,
 }: MentorPanelProps) {
   const {
     locale,
@@ -290,6 +293,22 @@ export function MentorPanel({
               >
                 <Activity size={13} />
               </button>
+              {onOpenAgenticWeb && (
+                <button
+                  id="btn-agentic-web"
+                  type="button"
+                  className="mentor-icon-btn mentor-agentic-btn"
+                  onClick={onOpenAgenticWeb}
+                  title={
+                    locale === 'en'
+                      ? 'Open Agentic Web Runtime (Mozilla Otari / BYOK 3-Agent Network)'
+                      : 'Buka Runtime Open Agentic Web (Mozilla Otari / Jaringan 3-Agent)'
+                  }
+                  aria-label="Open Agentic Web"
+                >
+                  <Globe size={13} />
+                </button>
+              )}
               {onToggleCollapse && (
                 <button
                   id="btn-collapse-mentor"

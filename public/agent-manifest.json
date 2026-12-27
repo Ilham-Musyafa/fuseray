@@ -1,0 +1,83 @@
+{
+  "brand": "FuseRay 3-Agent Electrical Mentor",
+  "networks": [
+    {
+      "name": "fuseray_mentor",
+      "front_man": "fuseray_socratic_coach",
+      "hocon": "./fuseray_mentor.network.json",
+      "description": "Inspect live 230V lighting and 400V 3-phase wiring on FuseRay, diagnose short circuits and open neutrals, and get Socratic PUIL/IEC 60364 coaching.",
+      "tags": [
+        "agentified-website",
+        "electrical-engineering",
+        "education",
+        "multi-agent",
+        "iec-60364"
+      ],
+      "sample_queries": [
+        "Inspect my current wiring board and check for PUIL / IEC 60364 safety issues.",
+        "Load the short-circuit demo preset and explain why the MCB trips.",
+        "Turn the live simulation ON and tell me the current load in Watts and Amps.",
+        "Can you order physical circuit breakers or schedule a licensed electrician?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local 3-agent electrical safety network and page-local wiring board actions only."
+  },
+  "agent_mcp": {
+    "protocol": "neuro-san-agent-mcp/v1",
+    "network": "fuseray_mentor",
+    "front_man": "fuseray_socratic_coach",
+    "available": false,
+    "reason": "This is a static Open Agentic Web bundle; all 3 agents execute directly in the browser."
+  },
+  "theme": {
+    "primary": "#2563eb"
+  },
+  "linking": {
+    "protocol": "neuro-san-link/v1",
+    "exports": [
+      {
+        "network": "fuseray_mentor",
+        "front_man": "fuseray_socratic_coach",
+        "aliases": [
+          "fuseray_mentor",
+          "fuseray_socratic_coach",
+          "fuseray"
+        ],
+        "url": "fuseray_mentor"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_circuit_state",
+      "load_preset",
+      "toggle_simulation",
+      "clear_wires"
+    ]
+  }
+}

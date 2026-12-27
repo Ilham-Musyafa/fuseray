@@ -1,0 +1,19 @@
+{
+  "protocol": "neuro-san-link/v1",
+  "exports": [
+    {
+      "network": "fuseray_mentor",
+      "front_man": "fuseray_socratic_coach",
+      "aliases": [
+        "fuseray_mentor",
+        "fuseray_socratic_coach",
+        "fuseray"
+      ],
+      "url": "fuseray_mentor"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
