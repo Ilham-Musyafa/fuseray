@@ -231,5 +231,82 @@ describe('FuseRay 3-Agent AI Mentor Pipeline', () => {
     })
     expect(resElcb.coach.nextExerciseId).toBe('lighting-ldr')
   })
+
+  it('converts live sim.diagnostics (OPEN_NEUTRAL) into pin-accurate repair steps and uses Red L1 default wording', async () => {
+    const emptySim = solveCircuit(singleLayout.components, [], false, {})
+    const emptyRes = await runMentorPipeline({
+      exerciseId: 'lighting-single',
+      locale: 'id',
+      components: singleLayout.components,
+      wires: [],
+      mcbClosed: false,
+      sim: emptySim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+    expect(emptyRes.troubleshooter.steps[0].actionId).toContain('Merah')
+
+    const openNeutralWires = toWires(
+      singleLayout.presets.correct.filter(
+        (w) => !(w.toComponentId === 'lamp1' && w.toPinId === 'N'),
+      ),
+    )
+    const sim = solveCircuit(singleLayout.components, openNeutralWires, true, {
+      sw1: true,
+    })
+    const res = await runMentorPipeline({
+      exerciseId: 'lighting-single',
+      locale: 'id',
+      components: singleLayout.components,
+      wires: openNeutralWires,
+      mcbClosed: true,
+      sim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+
+    expect(sim.diagnostics.some((d) => d.code === 'OPEN_NEUTRAL')).toBe(true)
+    const openNeutralStep = res.troubleshooter.steps.find((s) =>
+      s.id.includes('open_neutral'),
+    )
+    expect(openNeutralStep).toBeDefined()
+    expect(openNeutralStep?.focusPins).toContain('lamp1:N')
+    expect(res.trace[1].status).toBe('warn')
+  })
+
+  it('injects active Beginner Lighting Scenario progress into Inspector and Coach reports', async () => {
+    const sim = solveCircuit(singleLayout.components, [], false, {})
+    const result = await runMentorPipeline({
+      exerciseId: 'lighting-sandbox',
+      locale: 'id',
+      components: singleLayout.components,
+      wires: [],
+      mcbClosed: false,
+      sim,
+      selectedComponentId: null,
+      activeScenario: {
+        id: 'scn-4-two-rooms',
+        number: 4,
+        titleId: 'Rumah 2 Kamar (1 Saklar + 1 Stop Kontak per Kamar)',
+        titleEn: '2-Room House (1 Switch + 1 Socket per Room)',
+        briefId: 'Rangkai 2 kamar terpisah.',
+        briefEn: 'Wire 2 separate rooms.',
+        hintId: 'Paralelkan suplai untuk Kamar 1 dan Kamar 2.',
+        hintEn: 'Wire Room 1 and Room 2 in parallel.',
+        passed: false,
+        passedCount: 1,
+        totalCount: 5,
+        remainingChecksId: ['Lampu Kamar 1 menyala saat Saklar 1 ON'],
+        remainingChecksEn: ['Room 1 lamp lights up when Switch 1 is ON'],
+      },
+      useLiveAdaption: false,
+    })
+
+    expect(result.inspector.summaryId).toContain('Soal #4')
+    expect(result.inspector.summaryId).toContain('1/5')
+    expect(result.coach.tipId).toContain('Soal Aktif #4')
+    expect(result.trace[0].inputSummary).toContain('scenario #4')
+  })
 })
+
 

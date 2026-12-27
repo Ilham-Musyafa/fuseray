@@ -2,12 +2,29 @@ import type {
   BoardComponentDef,
   ExerciseId,
   Locale,
+  SimulationDiagnostic,
   SimulationResult,
   SkillTier,
   WireConnection,
 } from '../types/circuit'
 
 export type RiskLevel = 'SAFE' | 'WARNING' | 'CRITICAL'
+
+export interface ActiveScenarioContext {
+  id: string
+  number: number
+  titleId: string
+  titleEn: string
+  briefId: string
+  briefEn: string
+  hintId: string
+  hintEn: string
+  passed: boolean
+  passedCount: number
+  totalCount: number
+  remainingChecksId: string[]
+  remainingChecksEn: string[]
+}
 
 export interface RepairStep {
   id: string
@@ -69,11 +86,111 @@ export interface MentorPipelineInput {
   mcbClosed: boolean
   sim: SimulationResult
   selectedComponentId: string | null
+  activeScenario?: ActiveScenarioContext | null
   useLiveAdaption?: boolean
 }
 
 function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now()
+}
+
+function findCompPin(
+  components: BoardComponentDef[],
+  kinds: BoardComponentDef['kind'][],
+  preferredPinIds: string[],
+): string | null {
+  const comp = components.find((c) => kinds.includes(c.kind))
+  if (!comp) return null
+  for (const pid of preferredPinIds) {
+    if (comp.pins.some((p) => p.id === pid)) {
+      return `${comp.id}:${pid}`
+    }
+  }
+  return comp.pins[0] ? `${comp.id}:${comp.pins[0].id}` : null
+}
+
+/**
+ * Maps a live SimulationDiagnostic to real, valid board pin IDs ("componentId:pinId")
+ * so Inspector cards, Troubleshooter steps, and Socratic AI highlight exact terminals.
+ */
+export function getDiagnosticFocusPins(
+  diag: SimulationDiagnostic,
+  components: BoardComponentDef[],
+): string[] {
+  const pins: string[] = []
+  const comp = components.find((c) => c.id === diag.componentId)
+  const addPin = (pin: string | null) => {
+    if (pin && !pins.includes(pin)) pins.push(pin)
+  }
+  const addCompPin = (target: BoardComponentDef | undefined, pinIds: string[]) => {
+    if (!target) return
+    for (const pid of pinIds) {
+      if (target.pins.some((p) => p.id === pid)) {
+        addPin(`${target.id}:${pid}`)
+        return
+      }
+    }
+  }
+
+  switch (diag.code) {
+    case 'MCB_OFF': {
+      const mcb =
+        comp ??
+        components.find(
+          (c) => c.kind === 'mcb' || c.kind === 'rcbo' || c.kind === 'mcb-3p',
+        )
+      addCompPin(mcb, ['IN', 'LIN', 'L1'])
+      addCompPin(mcb, ['OUT', 'LOUT', 'T1'])
+      break
+    }
+    case 'OPEN_NEUTRAL': {
+      addCompPin(comp, ['N', 'A2'])
+      addPin(
+        findCompPin(components, ['n-bus', 'elcb', 'rcbo', 'supply', 'supply-3p'], [
+          'N1',
+          'NOUT',
+          'N',
+        ]),
+      )
+      break
+    }
+    case 'OPEN_PHASE': {
+      addCompPin(comp, ['L', 'L1', 'COM', 'IN', 'A1'])
+      addPin(
+        findCompPin(
+          components,
+          ['switch-single', 'switch-series', 'switch-hotel', 'mcb', 'rcbo'],
+          ['L1', 'OUT', 'COM'],
+        ),
+      )
+      break
+    }
+    case 'SWITCH_IS_OFF':
+    case 'SENSOR_STANDBY': {
+      if (comp) {
+        for (const p of comp.pins.slice(0, 2)) {
+          addPin(`${comp.id}:${p.id}`)
+        }
+      }
+      break
+    }
+    case 'UNWIRED_LOAD':
+    case 'SAME_POTENTIAL_PHASE':
+    case 'SAME_POTENTIAL_NEUTRAL': {
+      addCompPin(comp, ['L', 'L1', 'A1'])
+      addCompPin(comp, ['N', 'A2'])
+      break
+    }
+    case 'SOCKET_UNGROUNDED': {
+      addCompPin(comp, ['PE'])
+      addPin(
+        findCompPin(components, ['pe-bus', 'supply', 'supply-3p'], ['PE1', 'PE']),
+      )
+      break
+    }
+  }
+
+  return pins
 }
 
 /**
@@ -85,7 +202,7 @@ function runInspectorAgent(input: MentorPipelineInput): {
   trace: AgentTraceStep
 } {
   const t0 = nowMs()
-  const { components, wires, sim } = input
+  const { components, wires, sim, activeScenario } = input
 
   const connectedCompIds = new Set<string>()
   for (const w of wires) {
@@ -122,35 +239,57 @@ function runInspectorAgent(input: MentorPipelineInput): {
         ? 'WARNING'
         : 'SAFE'
 
+  const scenarioSuffixEn =
+    activeScenario &&
+    !activeScenario.passed &&
+    activeScenario.remainingChecksEn.length > 0
+      ? ` Exercise #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} checks): next → ${activeScenario.remainingChecksEn[0]}.`
+      : activeScenario?.passed
+        ? ` Exercise #${activeScenario.number} (${activeScenario.titleEn}) PASSED!`
+        : ''
+
+  const scenarioSuffixId =
+    activeScenario &&
+    !activeScenario.passed &&
+    activeScenario.remainingChecksId.length > 0
+      ? ` Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} syarat): lanjut → ${activeScenario.remainingChecksId[0]}.`
+      : activeScenario?.passed
+        ? ` Soal #${activeScenario.number} (${activeScenario.titleId}) LULUS!`
+        : ''
+
   const summaryEn =
     wires.length === 0
-      ? 'Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch COM → Lamp L, or load a preset.'
+      ? `Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch COM → Lamp L, or load a preset.${scenarioSuffixEn}`
       : sim.shortCircuit
         ? 'CRITICAL: Direct short circuit detected. MCB tripped to isolate the fault.'
         : errorCount > 0
-          ? `CRITICAL: ${errorCount} IEC 60364 / PUIL safety violation(s) found in netlist.`
+          ? `CRITICAL: ${errorCount} IEC 60364 / PUIL safety violation(s) found.`
           : warnCount > 0
-            ? `WARNING: Circuit functions with ${warnCount} PUIL advisory warning(s).`
+            ? `WARNING: Circuit functions with ${warnCount} PUIL advisory warning(s).${scenarioSuffixEn}`
             : floatingComponentIds.length > 0
-              ? `WARNING: ${floatingComponentIds.length} component(s) placed on board are not yet wired (Score ${complianceScore}/100).`
+              ? `WARNING: ${floatingComponentIds.length} component(s) placed on board are not yet wired (Score ${complianceScore}/100).${scenarioSuffixEn}`
               : sim.isSafePass
-                ? `SAFE: 100% IEC 60364 / PUIL compliant (${sim.loadWatts}W · ${sim.loadAmps}A).`
-                : 'Circuit wired without faults. Close MCB and toggle switch to test load.'
+                ? `SAFE: 100% IEC 60364 / PUIL compliant (${sim.loadWatts}W · ${sim.loadAmps}A).${scenarioSuffixEn}`
+                : sim.diagnostics.length > 0
+                  ? `${sim.diagnostics[0].titleEn} — ${sim.diagnostics[0].detailEn}${scenarioSuffixEn}`
+                  : `Circuit wired without faults. Close MCB and toggle switch to test load.${scenarioSuffixEn}`
 
   const summaryId =
     wires.length === 0
-      ? 'Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar COM → Lampu L, atau klik preset.'
+      ? `Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar COM → Lampu L, atau klik preset.${scenarioSuffixId}`
       : sim.shortCircuit
         ? 'KRITIS: Korsleting langsung terdeteksi. MCB otomatis TRIP untuk memutus bahaya.'
         : errorCount > 0
-          ? `KRITIS: Ditemukan ${errorCount} pelanggaran keselamatan PUIL / IEC 60364 pada netlist.`
+          ? `KRITIS: Ditemukan ${errorCount} pelanggaran keselamatan standar PUIL / IEC 60364.`
           : warnCount > 0
-            ? `PERINGATAN: Rangkaian menyala dengan ${warnCount} catatan standar PUIL.`
+            ? `PERINGATAN: Rangkaian menyala dengan ${warnCount} catatan standar PUIL.${scenarioSuffixId}`
             : floatingComponentIds.length > 0
-              ? `PERINGATAN: Ada ${floatingComponentIds.length} komponen di papan yang belum terpasang kabel (Skor ${complianceScore}/100).`
+              ? `PERINGATAN: Ada ${floatingComponentIds.length} komponen di papan yang belum terpasang kabel (Skor ${complianceScore}/100).${scenarioSuffixId}`
               : sim.isSafePass
-                ? `AMAN: 100% lulus standar PUIL / IEC 60364 (${sim.loadWatts}W · ${sim.loadAmps}A).`
-                : 'Tidak ada korsleting. Naikkan MCB dan tekan saklar untuk menguji nyala lampu.'
+                ? `AMAN: 100% lulus standar PUIL / IEC 60364 (${sim.loadWatts}W · ${sim.loadAmps}A).${scenarioSuffixId}`
+                : sim.diagnostics.length > 0
+                  ? `${sim.diagnostics[0].titleId} — ${sim.diagnostics[0].detailId}${scenarioSuffixId}`
+                  : `Tidak ada korsleting. Naikkan MCB dan tekan saklar untuk menguji nyala lampu.${scenarioSuffixId}`
 
   const durationMs = Math.max(1, Math.round(nowMs() - t0))
 
@@ -174,8 +313,8 @@ function runInspectorAgent(input: MentorPipelineInput): {
           : riskLevel === 'WARNING'
             ? 'warn'
             : 'ok',
-      inputSummary: `${wires.length} wires, MCB ${input.mcbClosed ? 'ON' : 'OFF'}`,
-      outputSummary: `risk=${riskLevel}, score=${complianceScore}/100, violations=${sim.violations.length}`,
+      inputSummary: `${wires.length} wires, MCB ${input.mcbClosed ? 'ON' : 'OFF'}${activeScenario ? `, scenario #${activeScenario.number}` : ''}`,
+      outputSummary: `risk=${riskLevel}, score=${complianceScore}/100, violations=${sim.violations.length}, diagnostics=${sim.diagnostics.length}`,
     },
   }
 }
@@ -186,54 +325,127 @@ function runInspectorAgent(input: MentorPipelineInput): {
 function buildFallbackTroubleshooter(
   input: MentorPipelineInput,
 ): TroubleshooterReport {
-  const { sim, wires } = input
+  const { sim, wires, components, activeScenario } = input
   const steps: RepairStep[] = []
+
+  const supplyL =
+    findCompPin(components, ['supply', 'supply-3p'], ['L', 'L1']) ?? 'pln:L'
+  const supplyN =
+    findCompPin(components, ['supply', 'supply-3p'], ['N']) ?? 'pln:N'
+  const supplyPe =
+    findCompPin(components, ['supply', 'supply-3p'], ['PE']) ?? 'pln:PE'
+  const mcbIn =
+    findCompPin(components, ['mcb', 'rcbo', 'mcb-3p'], ['IN', 'LIN', 'L1']) ??
+    'mcb1:IN'
+  const mcbOut =
+    findCompPin(components, ['mcb', 'rcbo', 'mcb-3p'], ['OUT', 'LOUT', 'T1']) ??
+    'mcb1:OUT'
+  const swCom =
+    findCompPin(
+      components,
+      [
+        'switch-single',
+        'switch-series',
+        'switch-hotel',
+        'switch-dimmer',
+        'switch-bell',
+      ],
+      ['COM', 'IN', 'L'],
+    ) ?? 'sw1:COM'
+  const swOut =
+    findCompPin(
+      components,
+      [
+        'switch-single',
+        'switch-series',
+        'switch-hotel',
+        'switch-dimmer',
+        'switch-bell',
+      ],
+      ['L1', 'OUT', '1'],
+    ) ?? 'sw1:L1'
+  const lampL =
+    findCompPin(
+      components,
+      [
+        'lamp',
+        'lamp-downlight',
+        'lamp-tl',
+        'lamp-panel',
+        'lamp-sconce',
+        'lamp-floodlight',
+      ],
+      ['L'],
+    ) ?? 'lamp1:L'
+  const lampN =
+    findCompPin(
+      components,
+      [
+        'lamp',
+        'lamp-downlight',
+        'lamp-tl',
+        'lamp-panel',
+        'lamp-sconce',
+        'lamp-floodlight',
+      ],
+      ['N'],
+    ) ?? 'lamp1:N'
+  const sockPe = findCompPin(components, ['socket'], ['PE']) ?? 'sock1:PE'
 
   if (wires.length === 0) {
     return {
       provider: 'adaption-deterministic-fallback',
-      rootCauseEn: 'No conductors are connected yet on the training panel.',
-      rootCauseId: 'Belum ada kabel yang terpasang di papan praktikum.',
+      rootCauseEn: activeScenario
+        ? `Exercise #${activeScenario.number} (${activeScenario.titleEn}) has 0 conductors connected yet.`
+        : 'No conductors are connected yet on the training panel.',
+      rootCauseId: activeScenario
+        ? `Soal #${activeScenario.number} (${activeScenario.titleId}) belum memiliki kabel terpasang.`
+        : 'Belum ada kabel yang terpasang di papan praktikum.',
       steps: [
         {
           id: 'step-supply-mcb',
-          actionEn: 'Connect PLN L1 → MCB 1·IN using Brown (L1) wire.',
-          actionId: 'Sambungkan PLN L1 → MCB 1·IN memakai kabel Cokelat (L1).',
-          focusPins: ['pln:L', 'mcb1:IN'],
+          actionEn: 'Connect PLN L1 → MCB IN using Red Phase (L1) wire.',
+          actionId: 'Sambungkan PLN L1 → MCB IN memakai kabel Fasa Merah (L1).',
+          focusPins: [supplyL, mcbIn],
         },
         {
           id: 'step-mcb-sw',
-          actionEn: 'Connect MCB 2·OUT → Switch COM using Brown (L1) wire.',
-          actionId: 'Sambungkan MCB 2·OUT → Saklar COM memakai kabel Cokelat (L1).',
-          focusPins: ['mcb1:OUT', 'sw1:COM'],
+          actionEn: 'Connect MCB OUT → Switch COM using Red Phase (L1) wire.',
+          actionId: 'Sambungkan MCB OUT → Saklar COM memakai kabel Fasa Merah (L1).',
+          focusPins: [mcbOut, swCom],
         },
         {
           id: 'step-sw-lamp',
-          actionEn: 'Connect Switch OUT → Lamp L (Brown) and PLN N → Lamp N (Blue).',
-          actionId: 'Sambungkan Saklar OUT → Lampu L (Cokelat) dan PLN N → Lampu N (Biru).',
-          focusPins: ['sw1:L1', 'lamp1:L', 'pln:N', 'lamp1:N'],
+          actionEn:
+            'Connect Switch OUT → Lamp L (Red) and PLN N → Lamp N (Blue).',
+          actionId:
+            'Sambungkan Saklar OUT → Lampu L (Merah) dan PLN N → Lampu N (Biru).',
+          focusPins: [swOut, lampL, supplyN, lampN],
         },
       ],
     }
   }
 
   if (sim.shortCircuit) {
+    const scViolation = sim.violations.find((v) => v.code === 'SHORT_CIRCUIT')
     steps.push(
       {
         id: 'fix-short-1',
         actionEn:
-          'Turn Main MCB OFF first, then click the Brown wire bridging MCB OUT / Switch directly to PLN N to remove it.',
+          'Turn Main MCB OFF first, then click the Red Phase wire bridging MCB OUT / Switch directly to PLN N to remove it.',
         actionId:
-          'Matikan MCB utama dulu, lalu klik kabel yang menghubungkan Fase (MCB OUT / Saklar) langsung ke PLN N untuk melepasnya.',
-        focusPins: ['mcb1:OUT', 'pln:N'],
+          'Matikan MCB utama dulu, lalu klik kabel Fasa (Merah) yang menghubungkan MCB OUT / Saklar langsung ke PLN N untuk melepasnya.',
+        focusPins: Array.from(
+          new Set([mcbOut, supplyN, ...(scViolation?.affectedPins ?? [])]),
+        ),
       },
       {
         id: 'fix-short-2',
         actionEn:
-          'Ensure Phase (L1) always passes through a load (Lamp H1 or Socket X1) before returning to Neutral (N).',
+          'Ensure Phase (L1) always passes through a load (Lamp or Socket) before returning to Neutral (N).',
         actionId:
-          'Pastikan jalur Fase (L1) selalu melewati beban (Lampu H1 / Stop Kontak X1) sebelum kembali ke Netral (N).',
-        focusPins: ['lamp1:L', 'lamp1:N'],
+          'Pastikan jalur Fasa (L1) selalu melewati beban (Lampu / Stop Kontak) sebelum kembali ke Netral (N).',
+        focusPins: [lampL, lampN],
       },
     )
     return {
@@ -241,7 +453,7 @@ function buildFallbackTroubleshooter(
       rootCauseEn:
         'A zero-resistance path directly connects Live Phase to Neutral/Earth, causing massive fault current and instant MCB trip.',
       rootCauseId:
-        'Terdapat kabel tanpa beban yang menyambungkan Fase langsung ke Netral/PE sehingga arus hubung singkat melonjak dan MCB langsung trip.',
+        'Terdapat kabel tanpa beban yang menyambungkan Fasa langsung ke Netral/PE sehingga arus hubung singkat melonjak dan MCB langsung trip.',
       steps,
     }
   }
@@ -377,16 +589,16 @@ function buildFallbackTroubleshooter(
         actionEn:
           'Remove the Blue Neutral wires attached to Switch COM/OUT and the direct Phase wire from MCB OUT to Lamp L.',
         actionId:
-          'Lepas kabel Netral (Biru) dari saklar dan lepas kabel Fase langsung dari MCB OUT ke Lampu L.',
-        focusPins: ['sw1:COM', 'lamp1:L'],
+          'Lepas kabel Netral (Biru) dari saklar dan lepas kabel Fasa langsung dari MCB OUT ke Lampu L.',
+        focusPins: [swCom, lampL],
       },
       {
         id: 'fix-neutral-2',
         actionEn:
-          'Route Phase (Brown) through the switch: MCB 2·OUT → Switch COM → Switch OUT → Lamp L.',
+          'Route Phase (Red L1) through the switch: MCB OUT → Switch COM → Switch OUT → Lamp L.',
         actionId:
-          'Lewatkan Fase (Cokelat) ke saklar: MCB 2·OUT → Saklar COM → Saklar OUT → Lampu L.',
-        focusPins: ['mcb1:OUT', 'sw1:COM', 'sw1:L1', 'lamp1:L'],
+          'Lewatkan Fasa (Merah L1) ke saklar: MCB OUT → Saklar COM → Saklar OUT → Lampu L.',
+        focusPins: [mcbOut, swCom, swOut, lampL],
       },
       {
         id: 'fix-neutral-3',
@@ -394,7 +606,7 @@ function buildFallbackTroubleshooter(
           'Wire Neutral (Blue) directly from PLN N → Lamp N so the socket is completely dead when the switch is OFF.',
         actionId:
           'Sambung Netral (Biru) langsung dari PLN N → Lampu N agar fiting aman (0V) saat saklar OFF.',
-        focusPins: ['pln:N', 'lamp1:N'],
+        focusPins: [supplyN, lampN],
       },
     )
   }
@@ -405,7 +617,7 @@ function buildFallbackTroubleshooter(
       actionEn:
         'Remove the wire chaining Lamp A N → Lamp B L. Wire both lamps in PARALLEL (both L pins to switched Phase, both N pins to Neutral).',
       actionId:
-        'Lepas kabel yang men-seri Lampu A N → Lampu B L. Sambungkan kedua lampu secara PARALEL (keduanya dapat Fase saklar di L dan Netral di N).',
+        'Lepas kabel yang men-seri Lampu A N → Lampu B L. Sambungkan kedua lampu secara PARALEL (keduanya dapat Fasa saklar di L dan Netral di N).',
       focusPins: seriesViolation.affectedPins,
     })
   }
@@ -417,7 +629,7 @@ function buildFallbackTroubleshooter(
         'Select Green-Yellow (PE) conductor and connect PLN PE → Wall Socket / Panel PE lug.',
       actionId:
         'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE → terminal PE Stop Kontak / Rel DIN.',
-      focusPins: ['pln:PE', 'sock1:PE'],
+      focusPins: [supplyPe, sockPe],
     })
   }
 
@@ -440,7 +652,7 @@ function buildFallbackTroubleshooter(
                     ? 'The switch interrupts Neutral instead of Phase, leaving live voltage at the lamp socket even when switched OFF.'
                     : seriesViolation
                       ? seriesViolation.detailEn
-                  : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
+                      : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
       rootCauseId: overloadViolation
         ? overloadViolation.detailId
         : elcbViolation
@@ -454,7 +666,7 @@ function buildFallbackTroubleshooter(
                 : hasMissingSelfHolding
                   ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
                   : hasNeutralSwitch
-                    ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan meski saklar dimatikan.'
+                    ? 'Saklar memutus jalur Netral, bukan Fasa—sehingga fiting lampu tetap bertegangan meski saklar dimatikan.'
                     : seriesViolation
                       ? seriesViolation.detailId
                       : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
@@ -462,21 +674,39 @@ function buildFallbackTroubleshooter(
     }
   }
 
+  // Convert live electrical diagnostics (Open Neutral, Switch OFF, Open Phase, Ungrounded Socket, etc.)
+  // into actionable pin-by-pin repair steps!
+  if (sim.diagnostics.length > 0) {
+    const diagSteps: RepairStep[] = sim.diagnostics.slice(0, 5).map((d, idx) => ({
+      id: `diag-fix-${d.code.toLowerCase()}-${idx + 1}`,
+      actionEn: `${d.titleEn}: ${d.detailEn}`,
+      actionId: `${d.titleId}: ${d.detailId}`,
+      focusPins: getDiagnosticFocusPins(d, components),
+    }))
+    const first = sim.diagnostics[0]
+    return {
+      provider: 'adaption-deterministic-fallback',
+      rootCauseEn: `${first.titleEn} — ${first.detailEn}`,
+      rootCauseId: `${first.titleId} — ${first.detailId}`,
+      steps: diagSteps,
+    }
+  }
+
   if (sim.isSafePass) {
     return {
       provider: 'adaption-deterministic-fallback',
       rootCauseEn:
-        'No electrical faults detected. Current flows safely through MCB C10, the Phase-interrupted switch, and the energized load.',
+        'No electrical faults detected. Current flows safely through the breaker, Phase-interrupted switch, and energized load.',
       rootCauseId:
-        'Tidak ada kesalahan wiring. Arus mengalir aman melalui MCB C10, saklar di jalur Fase, dan beban menyala sesuai standar PUIL.',
+        'Tidak ada kesalahan wiring. Arus mengalir aman melalui MCB, saklar di jalur Fasa, dan beban menyala sesuai standar PUIL.',
       steps: [
         {
           id: 'verify-toggle',
           actionEn:
-            'Click the Switch S1 rocker on the 2.5D board to verify the lamp turns OFF cleanly while socket X1 stays live.',
+            'Click the switch rocker on the board to verify the lamp turns OFF cleanly while wall sockets stay live.',
           actionId:
-            'Klik tombol saklar S1 di papan 2.5D untuk membuktikan lampu padam sempurna sementara stop kontak X1 tetap aktif.',
-          focusPins: ['sw1:COM', 'lamp1:L'],
+            'Klik tombol saklar di papan untuk membuktikan lampu padam sempurna sementara stop kontak tetap aktif.',
+          focusPins: [swCom, lampL],
         },
       ],
     }
@@ -487,13 +717,13 @@ function buildFallbackTroubleshooter(
     rootCauseEn:
       'No short circuit detected, but the lamp is currently unenergized (MCB OFF, switch OFF, or incomplete loop).',
     rootCauseId:
-      'Tidak ada korsleting, namun lampu belum menyala (MCB OFF, saklar OFF, atau jalur Fase/Netral belum lengkap).',
+      'Tidak ada korsleting, namun lampu belum menyala (MCB OFF, saklar OFF, atau jalur Fasa/Netral belum lengkap).',
     steps: [
       {
         id: 'check-power',
-        actionEn: 'Close Main MCB 10A and toggle Switch S1 ON to test the circuit.',
-        actionId: 'Nyalakan MCB Utama 10A dan tekan Saklar S1 ke posisi ON untuk menguji.',
-        focusPins: ['mcb1:OUT', 'sw1:COM'],
+        actionEn: 'Close Main MCB and toggle Switch ON to test the circuit.',
+        actionId: 'Nyalakan MCB Utama dan tekan Saklar ke posisi ON untuk menguji.',
+        focusPins: [mcbOut, swCom],
       },
     ],
   }
@@ -530,6 +760,7 @@ async function runTroubleshooterAgent(
           mcbClosed: input.mcbClosed,
           riskLevel: inspector.riskLevel,
           complianceScore: inspector.complianceScore,
+          activeScenario: input.activeScenario ?? null,
           components: input.components.map((c) => ({
             id: c.id,
             kind: c.kind,
@@ -543,6 +774,14 @@ async function runTroubleshooterAgent(
             code: v.code,
             severity: v.severity,
             affectedPins: v.affectedPins,
+          })),
+          diagnostics: input.sim.diagnostics.map((d) => ({
+            code: d.code,
+            severity: d.severity,
+            componentId: d.componentId,
+            title: input.locale === 'en' ? d.titleEn : d.titleId,
+            detail: input.locale === 'en' ? d.detailEn : d.detailId,
+            focusPins: getDiagnosticFocusPins(d, input.components),
           })),
           simSummary: {
             shortCircuit: input.sim.shortCircuit,
@@ -605,7 +844,12 @@ async function runTroubleshooterAgent(
       role: 'Root-Cause & Pin Repair',
       provider: report.provider,
       durationMs,
-      status: input.sim.violations.length > 0 ? 'alert' : 'ok',
+      status:
+        input.sim.violations.length > 0
+          ? 'alert'
+          : input.sim.diagnostics.length > 0
+            ? 'warn'
+            : 'ok',
       inputSummary: `Inspector(${inspector.riskLevel}, ${inspector.complianceScore}/100, ${input.components.length} parts)`,
       outputSummary: `${report.steps.length} pin-repair step(s) generated`,
     },
@@ -624,17 +868,28 @@ function runLabCoachAgent(
   const selected = input.components.find(
     (c) => c.id === input.selectedComponentId,
   )
+  const scenario = input.activeScenario
 
   const tipEn = selected
     ? `${selected.tag} (${selected.labelEn}): ${selected.coachEn}`
-    : 'Click any 2.5D component body (PLN, MCB, Switch, Lamp, or Socket) to inspect its terminal roles and IEC/PUIL rules.'
+    : scenario && !scenario.passed
+      ? `Active Exercise #${scenario.number} — ${scenario.titleEn}: ${scenario.hintEn}`
+      : 'Click any component body (PLN, MCB, Switch, Lamp, or Socket) to inspect its terminal roles and IEC/PUIL rules.'
 
   const tipId = selected
     ? `${selected.tag} (${selected.labelId}): ${selected.coachId}`
-    : 'Klik bodi komponen 2.5D mana saja (PLN, MCB, Saklar, Lampu, atau Stop Kontak) untuk mempelajari fungsi terminal dan aturan PUIL-nya.'
+    : scenario && !scenario.passed
+      ? `Soal Aktif #${scenario.number} — ${scenario.titleId}: ${scenario.hintId}`
+      : 'Klik bodi komponen mana saja (PLN, MCB, Saklar, Lampu, atau Stop Kontak) untuk mempelajari fungsi terminal dan aturan PUIL-nya.'
 
-  let nextChallengeEn = 'Try "Load Short-Circuit Fault" to observe instant MCB C10 protection.'
-  let nextChallengeId = 'Coba "Muat Contoh Korsleting" untuk melihat proteksi MCB C10 bekerja otomatis.'
+  let nextChallengeEn =
+    scenario && !scenario.passed && scenario.remainingChecksEn.length > 0
+      ? `Next requirement for Exercise #${scenario.number}: ${scenario.remainingChecksEn[0]}`
+      : 'Try "Load Short-Circuit Fault" to observe instant MCB protection.'
+  let nextChallengeId =
+    scenario && !scenario.passed && scenario.remainingChecksId.length > 0
+      ? `Syarat berikutnya untuk Soal #${scenario.number}: ${scenario.remainingChecksId[0]}`
+      : 'Coba "Muat Contoh Korsleting" untuk melihat proteksi MCB bekerja otomatis.'
   let nextExerciseId: ExerciseId | undefined
 
   if (inspector.riskLevel === 'SAFE' && input.sim.isSafePass) {
@@ -643,8 +898,8 @@ function runLabCoachAgent(
       nextChallengeId = 'Saklar Tunggal lulus! Lanjut ke tantangan Saklar Seri (2 Gang) + 2 Lampu.'
       nextExerciseId = 'lighting-series'
     } else if (input.exerciseId === 'lighting-series') {
-      nextChallengeEn = 'Great work! Ready for the SMK exam classic: Two-Way (Hotel) Switch.'
-      nextChallengeId = 'Mantap! Siap naik ke soal ujian SMK: Saklar Tukar (Hotel / Tangga).'
+      nextChallengeEn = 'Great work! Ready for the classic Two-Way (Hotel) Staircase Switch.'
+      nextChallengeId = 'Mantap! Siap naik ke rangkaian klasik: Saklar Tukar (Hotel / Tangga).'
       nextExerciseId = 'lighting-hotel'
     } else if (input.exerciseId === 'lighting-hotel') {
       nextChallengeEn = 'Two-Way Hotel Switch passed! Ready for Level 4: 3-Way Cross (Intermediate) Switch.'

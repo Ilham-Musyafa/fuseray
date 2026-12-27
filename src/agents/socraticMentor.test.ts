@@ -171,4 +171,76 @@ describe('Circuit-Aware Socratic Mentor ("Ask AI Electrician")', () => {
     expect(reply.answer.toLowerCase()).toContain('zero-resistance')
     expect(reply.referencedRule).toContain('Short-Circuit')
   })
+
+  it('calculates MCB 10A Watt capacity (P = V × I) and surfaces MCB Watt & Scenario prompt chips', () => {
+    const wires = toWires(singleLayout.presets.correct)
+    const sim = solveCircuit(singleLayout.components, wires, true, { sw1: true })
+    const activeScenario = {
+      id: 'scn-4-two-rooms',
+      number: 4,
+      titleId: 'Rumah 2 Kamar',
+      titleEn: '2-Room House',
+      briefId: 'Pasang 2 kamar.',
+      briefEn: 'Wire 2 rooms.',
+      hintId: 'Pastikan paralel dan ada PE.',
+      hintEn: 'Ensure parallel wiring and PE.',
+      passed: false,
+      passedCount: 2,
+      totalCount: 5,
+      remainingChecksId: ['Stop kontak Kamar 2 ber-grounding PE'],
+      remainingChecksEn: ['Room 2 socket has PE ground'],
+    }
+
+    const chips = buildQuickPromptChips(
+      singleLayout.components,
+      sim,
+      null,
+      wires.length,
+      activeScenario,
+    )
+    expect(chips.some((c) => c.id === 'chip-scenario-guide')).toBe(true)
+    expect(chips.some((c) => c.id === 'chip-mcb-watt')).toBe(true)
+
+    const wattReply = buildLocalSocraticReply({
+      question: 'Hitung batas Watt MCB 10A di papan saya',
+      history: [],
+      exerciseId: 'lighting-single',
+      locale: 'id',
+      skillTier: 'beginner',
+      supplyVoltage: 230,
+      regionalLabel: 'PUIL (230V)',
+      components: singleLayout.components,
+      wires,
+      mcbClosed: true,
+      switchStates: { sw1: true },
+      sim,
+      selectedComponentId: null,
+      activeScenario,
+      useLiveApi: false,
+    })
+    expect(wattReply.answer).toContain('2300W')
+    expect(wattReply.focusPins).toContain('mcb1:IN')
+
+    const scenarioReply = buildLocalSocraticReply({
+      question: 'Bimbing saya menyelesaikan syarat berikutnya pada Soal #4',
+      history: [],
+      exerciseId: 'lighting-sandbox',
+      locale: 'id',
+      skillTier: 'beginner',
+      supplyVoltage: 230,
+      regionalLabel: 'PUIL (230V)',
+      components: singleLayout.components,
+      wires,
+      mcbClosed: true,
+      switchStates: { sw1: true },
+      sim,
+      selectedComponentId: null,
+      activeScenario,
+      useLiveApi: false,
+    })
+    expect(scenarioReply.answer).toContain('Soal #4')
+    expect(scenarioReply.answer).toContain('Stop kontak Kamar 2 ber-grounding PE')
+    expect(scenarioReply.referencedRule).toContain('Soal #4')
+  })
 })
+

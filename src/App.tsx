@@ -16,6 +16,7 @@ import {
   Download,
   Moon,
   MoreHorizontal,
+  PanelRightOpen,
   Power,
   Printer,
   Save,
@@ -31,6 +32,7 @@ import {
   Zap,
 } from 'lucide-react'
 import {
+  type ActiveScenarioContext,
   type MentorPipelineResult,
   runMentorPipeline,
 } from './agents/mentorPipeline'
@@ -48,6 +50,7 @@ const SkillTierModal = lazy(() =>
     default: m.SkillTierModal,
   })),
 )
+import { BEGINNER_SCENARIOS } from './data/beginnerScenarios'
 import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
@@ -76,6 +79,7 @@ export function App() {
     showOnboarding,
     activeModule,
     activeExercise,
+    activeScenarioId,
     selectedWireType,
     wireColorOverrides,
     wireRoutingStyle,
@@ -131,6 +135,7 @@ export function App() {
     null,
   )
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [mentorCollapsed, setMentorCollapsed] = useState(false)
   const [mobileView, setMobileView] = useState<'board' | 'mentor' | 'tools'>(
     'board',
   )
@@ -521,6 +526,29 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [undo, redo, activeProjectId, savedProjects, handleUpdateActiveProject])
 
+  const activeScenarioContext = useMemo<ActiveScenarioContext | null>(() => {
+    if (!activeScenarioId) return null
+    const scn = BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId)
+    if (!scn) return null
+    const evalRes = scn.evaluate(activeComponents, wires, sim, mcbClosed)
+    const remaining = evalRes.checks.filter((c) => !c.passed)
+    return {
+      id: scn.id,
+      number: scn.number,
+      titleId: scn.titleId,
+      titleEn: scn.titleEn,
+      briefId: scn.briefId,
+      briefEn: scn.briefEn,
+      hintId: scn.hintId,
+      hintEn: scn.hintEn,
+      passed: evalRes.passed,
+      passedCount: evalRes.checks.filter((c) => c.passed).length,
+      totalCount: evalRes.checks.length,
+      remainingChecksId: remaining.map((c) => c.labelId),
+      remainingChecksEn: remaining.map((c) => c.labelEn),
+    }
+  }, [activeScenarioId, activeComponents, wires, sim, mcbClosed])
+
   const handleManualAnalyze = useCallback(async () => {
     setIsAnalyzing(true)
     try {
@@ -534,6 +562,7 @@ export function App() {
         mcbClosed,
         sim,
         selectedComponentId,
+        activeScenario: activeScenarioContext,
         useLiveAdaption: true,
       })
       setMentorReport(result)
@@ -550,6 +579,7 @@ export function App() {
     mcbClosed,
     sim,
     selectedComponentId,
+    activeScenarioContext,
   ])
 
   useEffect(() => {
@@ -564,6 +594,7 @@ export function App() {
       mcbClosed,
       sim,
       selectedComponentId,
+      activeScenario: activeScenarioContext,
       useLiveAdaption: false,
     }).then((result) => {
       if (!cancelled) {
@@ -583,6 +614,7 @@ export function App() {
     mcbClosed,
     sim,
     selectedComponentId,
+    activeScenarioContext,
   ])
 
   const thirdPresetLabel =
@@ -926,7 +958,11 @@ export function App() {
       </header>
 
       {/* Expansive Center 2.5D Canvas + Floating Right 3-Agent AI Mentor Card */}
-      <main className="pro-workspace" data-mobile-view={mobileView}>
+      <main
+        className="pro-workspace"
+        data-mobile-view={mobileView}
+        data-mentor-collapsed={mentorCollapsed ? 'true' : 'false'}
+      >
         <section className="canvas-column" aria-label={t.workbenchTitle}>
           <WiringBoard25D sim={sim} />
         </section>
@@ -938,7 +974,44 @@ export function App() {
           isRunning={isAnalyzing}
           onRunAnalysis={() => void handleManualAnalyze()}
           mobileView={mobileView}
+          activeScenario={activeScenarioContext}
+          isCollapsed={mentorCollapsed}
+          onToggleCollapse={() => setMentorCollapsed((v) => !v)}
         />
+
+        {mentorCollapsed && (
+          <button
+            id="btn-expand-mentor"
+            type="button"
+            className="mentor-expand-rail"
+            onClick={() => setMentorCollapsed(false)}
+            aria-label={
+              locale === 'en' ? 'Open AI Mentor panel' : 'Buka panel Mentor AI'
+            }
+            title={
+              locale === 'en' ? 'Open AI Mentor panel' : 'Buka panel Mentor AI'
+            }
+          >
+            <PanelRightOpen size={16} />
+            <Bot size={16} color="var(--accent-primary)" aria-hidden="true" />
+            <span className="mentor-expand-label">
+              {locale === 'en' ? 'AI Mentor' : 'Mentor AI'}
+            </span>
+            {mentorReport && (
+              <span
+                className={`mentor-expand-score ${
+                  mentorReport.inspector.riskLevel === 'CRITICAL'
+                    ? 'score-critical'
+                    : mentorReport.inspector.riskLevel === 'WARNING'
+                      ? 'score-warning'
+                      : 'score-safe'
+                }`}
+              >
+                {mentorReport.inspector.complianceScore}
+              </span>
+            )}
+          </button>
+        )}
       </main>
 
       {/* Style 3 Floating Bottom Conductor, Custom Color & Power Dock */}
