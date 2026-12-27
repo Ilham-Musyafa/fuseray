@@ -143,6 +143,54 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
       expect(res.isSafePass, `Exercise ${ex.id} should pass safe`).toBe(true)
     }
   })
+
+  it('uses beginner-friendly IN / OUT terminal labels instead of COM across lighting switches while keeping COM pin IDs', () => {
+    for (const item of LIGHTING_HARDWARE_CATALOG) {
+      for (const pin of item.pins) {
+        expect(pin.label).not.toBe('COM')
+      }
+    }
+    const singleSw = LIGHTING_LAYOUTS['lighting-single'].components.find(
+      (c) => c.id === 'sw1',
+    )!
+    expect(singleSw.pins.find((p) => p.id === 'COM')?.label).toBe('IN')
+    expect(singleSw.pins.find((p) => p.id === 'L1')?.label).toBe('OUT')
+
+    const hotelB = LIGHTING_LAYOUTS['lighting-hotel'].components.find(
+      (c) => c.id === 'sw-h2',
+    )!
+    expect(hotelB.pins.find((p) => p.id === 'COM')?.label).toBe('OUT')
+  })
+
+  it('supports deleting Phase-only and Neutral-only wires cleanly with Undo support', async () => {
+    const { useLabStore } = await import('../store/useLabStore')
+    useLabStore.getState().setActiveExercise('lighting-single', 'lighting')
+    useLabStore.getState().loadPreset('correct')
+
+    const initialWires = useLabStore.getState().wires
+    const initialPhase = initialWires.filter((w) => w.wireType === 'L1').length
+    const initialNeutral = initialWires.filter((w) => w.wireType === 'N').length
+    const initialPe = initialWires.filter((w) => w.wireType === 'PE').length
+    expect(initialPhase).toBeGreaterThan(0)
+    expect(initialNeutral).toBeGreaterThan(0)
+
+    useLabStore.getState().clearWiresByGroup('phase')
+    const afterPhase = useLabStore.getState().wires
+    expect(afterPhase.filter((w) => w.wireType === 'L1').length).toBe(0)
+    expect(afterPhase.filter((w) => w.wireType === 'N').length).toBe(initialNeutral)
+    expect(afterPhase.filter((w) => w.wireType === 'PE').length).toBe(initialPe)
+
+    useLabStore.getState().clearWiresByGroup('neutral')
+    const afterNeutral = useLabStore.getState().wires
+    expect(afterNeutral.filter((w) => w.wireType === 'N').length).toBe(0)
+    expect(afterNeutral.filter((w) => w.wireType === 'PE').length).toBe(initialPe)
+
+    useLabStore.getState().undo()
+    expect(useLabStore.getState().wires.filter((w) => w.wireType === 'N').length).toBe(
+      initialNeutral,
+    )
+  })
 })
+
 
 

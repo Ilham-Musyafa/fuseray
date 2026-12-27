@@ -35,7 +35,7 @@ export const DIN_RAIL_CENTERS = [
   { label: 'DIN RAIL 3', y: 578 },
 ] as const
 
-export const DEFAULT_SNAP_THRESHOLD = 10
+export const DEFAULT_SNAP_THRESHOLD = 16
 
 interface SnapCandidate {
   value: number

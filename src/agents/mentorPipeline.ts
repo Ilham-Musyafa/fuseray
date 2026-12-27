@@ -259,7 +259,7 @@ function runInspectorAgent(input: MentorPipelineInput): {
 
   const summaryEn =
     wires.length === 0
-      ? `Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch COM → Lamp L, or load a preset.${scenarioSuffixEn}`
+      ? `Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch IN → Lamp L, or load a preset.${scenarioSuffixEn}`
       : sim.shortCircuit
         ? 'CRITICAL: Direct short circuit detected. MCB tripped to isolate the fault.'
         : errorCount > 0
@@ -276,7 +276,7 @@ function runInspectorAgent(input: MentorPipelineInput): {
 
   const summaryId =
     wires.length === 0
-      ? `Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar COM → Lampu L, atau klik preset.${scenarioSuffixId}`
+      ? `Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar IN → Lampu L, atau klik preset.${scenarioSuffixId}`
       : sim.shortCircuit
         ? 'KRITIS: Korsleting langsung terdeteksi. MCB otomatis TRIP untuk memutus bahaya.'
         : errorCount > 0
@@ -410,8 +410,8 @@ function buildFallbackTroubleshooter(
         },
         {
           id: 'step-mcb-sw',
-          actionEn: 'Connect MCB OUT → Switch COM using Red Phase (L1) wire.',
-          actionId: 'Sambungkan MCB OUT → Saklar COM memakai kabel Fasa Merah (L1).',
+          actionEn: 'Connect MCB OUT → Switch IN using Red Phase (L1) wire.',
+          actionId: 'Sambungkan MCB OUT → Saklar IN memakai kabel Fasa Merah (L1).',
           focusPins: [mcbOut, swCom],
         },
         {
@@ -587,7 +587,7 @@ function buildFallbackTroubleshooter(
       {
         id: 'fix-neutral-1',
         actionEn:
-          'Remove the Blue Neutral wires attached to Switch COM/OUT and the direct Phase wire from MCB OUT to Lamp L.',
+          'Remove the Blue Neutral wires attached to Switch IN/OUT and the direct Phase wire from MCB OUT to Lamp L.',
         actionId:
           'Lepas kabel Netral (Biru) dari saklar dan lepas kabel Fasa langsung dari MCB OUT ke Lampu L.',
         focusPins: [swCom, lampL],
@@ -595,9 +595,9 @@ function buildFallbackTroubleshooter(
       {
         id: 'fix-neutral-2',
         actionEn:
-          'Route Phase (Red L1) through the switch: MCB OUT → Switch COM → Switch OUT → Lamp L.',
+          'Route Phase (Red L1) through the switch: MCB OUT → Switch IN → Switch OUT → Lamp L.',
         actionId:
-          'Lewatkan Fasa (Merah L1) ke saklar: MCB OUT → Saklar COM → Saklar OUT → Lampu L.',
+          'Lewatkan Fasa (Merah L1) ke saklar: MCB OUT → Saklar IN → Saklar OUT → Lampu L.',
         focusPins: [mcbOut, swCom, swOut, lampL],
       },
       {

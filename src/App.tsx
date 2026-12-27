@@ -116,12 +116,16 @@ export function App() {
     loadCustomLoadout,
     loadSavedProject,
     clearWires,
+    clearWiresByGroup,
     markExerciseCompleted,
     undo,
     redo,
   } = useLabStore()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const dockClearBtnRef = useRef<HTMLButtonElement | null>(null)
+  const dockClearMenuRef = useRef<HTMLDivElement | null>(null)
+  const [dockClearMenuOpen, setDockClearMenuOpen] = useState(false)
   const dockMoreBtnRef = useRef<HTMLButtonElement | null>(null)
   const dockMenuRef = useRef<HTMLDivElement | null>(null)
   const [dockMenuOpen, setDockMenuOpen] = useState(false)
@@ -147,42 +151,64 @@ export function App() {
   const [saveFeedback, setSaveFeedback] = useState(false)
 
   useEffect(() => {
-    const menuEl = dockMenuRef.current
-    if (!menuEl) return
+    const pairs: Array<{
+      menu: HTMLDivElement | null
+      trigger: HTMLButtonElement | null
+      setOpen: (v: boolean) => void
+    }> = [
+      {
+        menu: dockMenuRef.current,
+        trigger: dockMoreBtnRef.current,
+        setOpen: setDockMenuOpen,
+      },
+      {
+        menu: dockClearMenuRef.current,
+        trigger: dockClearBtnRef.current,
+        setOpen: setDockClearMenuOpen,
+      },
+    ]
 
-    const onToggle = (event: Event) => {
-      const toggleEvent = event as Event & { newState?: string }
-      const isOpen = toggleEvent.newState === 'open'
-      setDockMenuOpen(isOpen)
-      if (!isOpen) return
+    const cleanups: Array<() => void> = []
+    for (const { menu, trigger, setOpen } of pairs) {
+      if (!menu) continue
+      const onToggle = (event: Event) => {
+        const toggleEvent = event as Event & { newState?: string }
+        const isOpen = toggleEvent.newState === 'open'
+        setOpen(isOpen)
+        if (!isOpen) return
 
-      const supportsAnchor =
-        typeof CSS !== 'undefined' &&
-        typeof CSS.supports === 'function' &&
-        CSS.supports('position-area', 'block-start')
+        const supportsAnchor =
+          typeof CSS !== 'undefined' &&
+          typeof CSS.supports === 'function' &&
+          CSS.supports('position-area', 'block-start')
 
-      if (!supportsAnchor && dockMoreBtnRef.current) {
-        const rect = dockMoreBtnRef.current.getBoundingClientRect()
-        menuEl.style.position = 'fixed'
-        menuEl.style.top = 'auto'
-        menuEl.style.left = 'auto'
-        menuEl.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
-        menuEl.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 8)}px`
-      } else {
-        menuEl.style.top = ''
-        menuEl.style.left = ''
-        menuEl.style.right = ''
-        menuEl.style.bottom = ''
+        if (!supportsAnchor && trigger) {
+          const rect = trigger.getBoundingClientRect()
+          menu.style.position = 'fixed'
+          menu.style.top = 'auto'
+          menu.style.left = 'auto'
+          menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
+          menu.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 8)}px`
+        } else {
+          menu.style.top = ''
+          menu.style.left = ''
+          menu.style.right = ''
+          menu.style.bottom = ''
+        }
+
+        const firstItem = menu.querySelector<HTMLButtonElement>(
+          '[role="menuitem"]:not(:disabled)',
+        )
+        firstItem?.focus()
       }
 
-      const firstItem = menuEl.querySelector<HTMLButtonElement>(
-        '[role="menuitem"]:not(:disabled)',
-      )
-      firstItem?.focus()
+      menu.addEventListener('toggle', onToggle)
+      cleanups.push(() => menu.removeEventListener('toggle', onToggle))
     }
 
-    menuEl.addEventListener('toggle', onToggle)
-    return () => menuEl.removeEventListener('toggle', onToggle)
+    return () => {
+      for (const cleanup of cleanups) cleanup()
+    }
   }, [])
 
   useEffect(() => {
@@ -1111,18 +1137,146 @@ export function App() {
           </span>
         </button>
 
-        <button
-          id="btn-clear-wires"
-          type="button"
-          className="clear-dock-btn"
-          disabled={wires.length === 0}
-          onClick={clearWires}
-          aria-label={t.clearWires}
-          title={t.clearWires}
-        >
-          <Trash2 size={14} />
-          <span className="dock-action-label">{t.clearWires}</span>
-        </button>
+        {(() => {
+          const phaseCount = wires.filter(
+            (w) =>
+              w.wireType === 'L1' || w.wireType === 'L2' || w.wireType === 'L3',
+          ).length
+          const neutralCount = wires.filter((w) => w.wireType === 'N').length
+          const peCount = wires.filter((w) => w.wireType === 'PE').length
+
+          return (
+            <>
+              <button
+                ref={dockClearBtnRef}
+                id="btn-clear-wires"
+                type="button"
+                className="clear-dock-btn"
+                disabled={wires.length === 0}
+                aria-haspopup="menu"
+                aria-expanded={dockClearMenuOpen}
+                aria-controls="dock-clear-menu"
+                onClick={() => dockClearMenuRef.current?.togglePopover()}
+                aria-label={t.clearWires}
+                title={
+                  locale === 'en'
+                    ? 'Delete Phase only, Neutral only, PE only, or All wires'
+                    : 'Hapus semua Fasa saja, Netral saja, Ground saja, atau Semua kabel'
+                }
+              >
+                <Trash2 size={14} />
+                <span className="dock-action-label">{t.clearWires}</span>
+                <ChevronDown size={12} aria-hidden="true" />
+              </button>
+
+              <div
+                ref={dockClearMenuRef}
+                id="dock-clear-menu"
+                popover="auto"
+                role="menu"
+                aria-labelledby="btn-clear-wires"
+                className="dock-more-menu dock-clear-menu"
+              >
+                <button
+                  id="btn-clear-phase"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  disabled={phaseCount === 0}
+                  onClick={() => {
+                    dockClearMenuRef.current?.hidePopover()
+                    clearWiresByGroup('phase')
+                  }}
+                >
+                  <span
+                    className="clear-wire-dot"
+                    style={{ backgroundColor: wireColorOverrides.L1 }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {locale === 'en'
+                      ? 'Delete All Phase Only'
+                      : 'Hapus Semua Fasa Saja'}
+                  </span>
+                  <span className="clear-wire-count">{phaseCount}</span>
+                </button>
+
+                <button
+                  id="btn-clear-neutral"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  disabled={neutralCount === 0}
+                  onClick={() => {
+                    dockClearMenuRef.current?.hidePopover()
+                    clearWiresByGroup('neutral')
+                  }}
+                >
+                  <span
+                    className="clear-wire-dot"
+                    style={{ backgroundColor: wireColorOverrides.N }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {locale === 'en'
+                      ? 'Delete All Neutral Only'
+                      : 'Hapus Semua Netral Saja'}
+                  </span>
+                  <span className="clear-wire-count">{neutralCount}</span>
+                </button>
+
+                <button
+                  id="btn-clear-pe"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  disabled={peCount === 0}
+                  onClick={() => {
+                    dockClearMenuRef.current?.hidePopover()
+                    clearWiresByGroup('earth')
+                  }}
+                >
+                  <span
+                    className="clear-wire-dot"
+                    style={{
+                      backgroundImage:
+                        'repeating-linear-gradient(135deg, #16A34A 0 4px, #FACC15 4px 8px)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {locale === 'en'
+                      ? 'Delete All Ground (PE)'
+                      : 'Hapus Semua Ground (PE)'}
+                  </span>
+                  <span className="clear-wire-count">{peCount}</span>
+                </button>
+
+                <div className="dock-menu-divider" role="separator" />
+
+                <button
+                  id="btn-clear-all-wires"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item dock-menu-item-danger"
+                  disabled={wires.length === 0}
+                  onClick={() => {
+                    dockClearMenuRef.current?.hidePopover()
+                    clearWires()
+                  }}
+                >
+                  <Trash2 size={14} />
+                  <span>
+                    {locale === 'en'
+                      ? 'Delete All Wires'
+                      : 'Hapus Semua Kabel'}
+                  </span>
+                  <span className="clear-wire-count">{wires.length}</span>
+                </button>
+              </div>
+            </>
+          )
+        })()}
 
         <span className="dock-divider" aria-hidden="true" />
 

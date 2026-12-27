@@ -397,6 +397,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [showStudioZoom, setShowStudioZoom] = useState(false)
   const [boardZoomed, setBoardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [zoomLocked, setZoomLocked] = useState(false)
+  const zoomRailRef = useRef<HTMLElement | null>(null)
+  const lastZoomLockToastRef = useRef(0)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [panning, setPanning] = useState<{
     startClientX: number
@@ -679,7 +682,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     multimeterMode && blackProbe?.exerciseId === activeExercise
       ? blackProbe
       : null
-  const visibleSnap = editLayoutMode && dragging ? activeSnap : null
+  const visibleSnap = editLayoutMode && activeSnap ? activeSnap : null
 
   useEffect(() => {
     if (!examMode || !examStartedAt || examPassedSeconds !== null) return
@@ -1109,6 +1112,26 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         }
       } else if (
         (e.key === 'Delete' || e.key === 'Backspace') &&
+        selectedWireId
+      ) {
+        e.preventDefault()
+        removeWire(selectedWireId)
+        setSelectedWireId(null)
+        if (mcbClosed && !sim.mcbTripped && !sim.shortCircuit) {
+          pushToast(
+            locale === 'en'
+              ? `⚠️ K3 Safety: Wire deleted under live ${standardSpec.voltage}V! Shut off MCB next time.`
+              : `⚠️ Peringatan K3: Kabel dihapus saat panel ${standardSpec.voltage}V aktif! Matikan MCB dulu.`,
+            'danger',
+          )
+        } else {
+          pushToast(
+            locale === 'en' ? '✓ Wire deleted (Del)' : '✓ Kabel dihapus (Del)',
+            'info',
+          )
+        }
+      } else if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
         selectedComp &&
         selectedComp.kind !== 'supply' &&
         selectedComp.kind !== 'supply-3p' &&
@@ -1120,6 +1143,31 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           locale === 'en' ? '✓ Component removed' : '✓ Komponen dihapus',
           'info',
         )
+      } else if (
+        editLayoutMode &&
+        selectedComp &&
+        (e.key === 'ArrowUp' ||
+          e.key === 'ArrowDown' ||
+          e.key === 'ArrowLeft' ||
+          e.key === 'ArrowRight')
+      ) {
+        e.preventDefault()
+        const step = e.shiftKey ? 10 : 1
+        const nextX =
+          selectedComp.x +
+          (e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0)
+        const nextY =
+          selectedComp.y +
+          (e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0)
+        const snap = computeSmartSnap(
+          selectedComp,
+          nextX,
+          nextY,
+          effectiveComponents,
+          snapRulerEnabled && !e.altKey,
+        )
+        moveComponent(selectedComp.id, snap.x, snap.y, true)
+        setActiveSnap(snap)
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1140,6 +1188,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     togglePaintMode,
     toggleGuidedMode,
     selectedWireId,
+    removeWire,
+    mcbClosed,
+    sim.mcbTripped,
+    sim.shortCircuit,
+    standardSpec.voltage,
     selectedComponentId,
     selectComponent,
     pickerMode,
@@ -1148,6 +1201,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     addCatalogComponent,
     customComponents,
     removeCustomComponent,
+    effectiveComponents,
+    moveComponent,
     locale,
   ])
 
@@ -1162,7 +1217,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const camX = (BOARD_W - camW) / 2 + clampedPanX
   const camY = (BOARD_H - camH) / 2 + clampedPanY
 
+  const notifyZoomLocked = () => {
+    const now = Date.now()
+    if (now - lastZoomLockToastRef.current < 1600) return
+    lastZoomLockToastRef.current = now
+    pushToast(
+      locale === 'en'
+        ? '🔒 Zoom is locked — click the zoom lock icon to unlock'
+        : '🔒 Zoom terkunci — klik ikon gembok zoom untuk membuka',
+      'info',
+    )
+  }
+
   const applyZoom = (next: number) => {
+    if (zoomLocked) {
+      notifyZoomLocked()
+      return
+    }
     const clamped = Math.max(0.5, Math.min(2.2, Number(next.toFixed(2))))
     setZoomLevel(clamped)
     if (clamped <= 1) {
@@ -1170,14 +1241,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
   }
 
-  const stepZoomByOnePercent = (dir: 1 | -1) => {
+  const stepZoomByPercent = (deltaPct: number) => {
+    if (zoomLocked) {
+      notifyZoomLocked()
+      return
+    }
     setZoomLevel((prev) => {
-      const next = Math.max(0.5, Math.min(2.2, Number((prev + dir * 0.01).toFixed(2))))
+      const next = Math.max(
+        0.5,
+        Math.min(2.2, Number((prev + deltaPct * 0.01).toFixed(2))),
+      )
       if (next <= 1) {
         setPan({ x: 0, y: 0 })
       }
       return next
     })
+  }
+
+  const stepZoomByOnePercent = (dir: 1 | -1) => {
+    stepZoomByPercent(dir)
   }
 
   const stopZoomHold = () => {
@@ -1192,6 +1274,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   }
 
   const startZoomHold = (dir: 1 | -1) => {
+    if (zoomLocked) {
+      notifyZoomLocked()
+      return
+    }
     stopZoomHold()
     stepZoomByOnePercent(dir)
     zoomHoldDelayRef.current = window.setTimeout(() => {
@@ -1199,6 +1285,22 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         stepZoomByOnePercent(dir)
       }, 50)
     }, 320)
+  }
+
+  const handleToggleZoomLock = () => {
+    stopZoomHold()
+    const next = !zoomLocked
+    setZoomLocked(next)
+    pushToast(
+      next
+        ? locale === 'en'
+          ? `🔒 Zoom locked at ${Math.round(zoomLevel * 100)}%`
+          : `🔒 Zoom dikunci di ${Math.round(zoomLevel * 100)}%`
+        : locale === 'en'
+          ? '🔓 Zoom unlocked (mouse wheel & slider active)'
+          : '🔓 Kunci zoom dibuka (scroll mouse & slider aktif)',
+      'info',
+    )
   }
 
   useEffect(() => {
@@ -1212,7 +1314,90 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     }
   }, [])
 
+  // Non-passive mouse wheel zoom on BOTH the zoom slider bar (#canvas-zoom-rail) and the SVG board canvas
+  useEffect(() => {
+    const railEl = zoomRailRef.current
+    const svgEl = svgRef.current
+
+    const warnLocked = () => {
+      const now = Date.now()
+      if (now - lastZoomLockToastRef.current < 1600) return
+      lastZoomLockToastRef.current = now
+      pushToast(
+        locale === 'en'
+          ? '🔒 Zoom is locked — click the zoom lock icon to unlock'
+          : '🔒 Zoom terkunci — klik ikon gembok zoom untuk membuka',
+        'info',
+      )
+    }
+
+    const onRailWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (zoomLocked) {
+        warnLocked()
+        return
+      }
+      const stepPct = e.shiftKey ? 1 : 5
+      const dir = e.deltaY < 0 ? 1 : -1
+      setZoomLevel((prev) => {
+        const next = Math.max(
+          0.5,
+          Math.min(2.2, Number((prev + dir * stepPct * 0.01).toFixed(2))),
+        )
+        if (next <= 1) setPan({ x: 0, y: 0 })
+        return next
+      })
+    }
+
+    const onSvgWheel = (e: WheelEvent) => {
+      // Allow pinch/Ctrl+wheel everywhere; allow plain wheel zoom on desktop viewports
+      const isDesktop = typeof window !== 'undefined' && window.innerWidth > 1080
+      if (!e.ctrlKey && !e.metaKey && !isDesktop) return
+      e.preventDefault()
+      if (zoomLocked) {
+        warnLocked()
+        return
+      }
+      const stepPct = e.shiftKey ? 2 : 6
+      const dir = e.deltaY < 0 ? 1 : -1
+      setZoomLevel((prev) => {
+        const next = Math.max(
+          0.5,
+          Math.min(2.2, Number((prev + dir * stepPct * 0.01).toFixed(2))),
+        )
+        if (next <= 1) setPan({ x: 0, y: 0 })
+        return next
+      })
+    }
+
+    railEl?.addEventListener('wheel', onRailWheel, { passive: false })
+    svgEl?.addEventListener('wheel', onSvgWheel, { passive: false })
+    return () => {
+      railEl?.removeEventListener('wheel', onRailWheel)
+      svgEl?.removeEventListener('wheel', onSvgWheel)
+    }
+  }, [zoomLocked, locale])
+
+  // Ensure Move Mode dragging cleanly ends even if pointer is released outside the SVG bounds
+  useEffect(() => {
+    if (!dragging) return
+    const onWinPointerUp = () => {
+      setDragging(null)
+      setActiveSnap(null)
+    }
+    window.addEventListener('pointerup', onWinPointerUp)
+    window.addEventListener('pointercancel', onWinPointerUp)
+    return () => {
+      window.removeEventListener('pointerup', onWinPointerUp)
+      window.removeEventListener('pointercancel', onWinPointerUp)
+    }
+  }, [dragging])
+
   const resetCamera = () => {
+    if (zoomLocked) {
+      notifyZoomLocked()
+      return
+    }
     stopZoomHold()
     setZoomLevel(1)
     setPan({ x: 0, y: 0 })
@@ -1251,12 +1436,25 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
   const handleStartDrag = (
     componentId: string,
-    e: React.PointerEvent<SVGGElement>,
+    e: React.PointerEvent<SVGElement>,
   ) => {
     const pt = getSvgCoords(e)
     const comp = effectiveComponents.find((c) => c.id === componentId)
     if (!pt || !comp) return
-    setActiveSnap(null)
+    try {
+      svgRef.current?.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore synthetic PointerEvent in tests without active pointerId
+    }
+    selectComponent(componentId)
+    const initialSnap = computeSmartSnap(
+      comp,
+      comp.x,
+      comp.y,
+      effectiveComponents,
+      snapRulerEnabled && !e.altKey,
+    )
+    setActiveSnap(initialSnap)
     setDragging({
       id: componentId,
       offsetX: pt.x - comp.x,
@@ -1305,18 +1503,15 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             effectiveComponents,
             snapRulerEnabled && !e.altKey,
           )
-          moveComponent(
-            dragging.id,
-            snap.x,
-            snap.y,
-            snap.snappedX || snap.snappedY,
-          )
+          // Always pass exact=true during Move Mode drag so 1px smooth motion never jumps over red alignment guides
+          moveComponent(dragging.id, snap.x, snap.y, true)
           setActiveSnap(snap)
         } else {
           moveComponent(
             dragging.id,
             pt.x - dragging.offsetX,
             pt.y - dragging.offsetY,
+            true,
           )
         }
       }
@@ -1325,13 +1520,6 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     if (!pendingPin) return
     const pt = getSvgCoords(e)
     if (pt) setCursorPos(pt)
-  }
-
-  const handleWheelSvg = (e: React.WheelEvent<SVGSVGElement>) => {
-    if (!e.ctrlKey && !e.metaKey) return
-    e.preventDefault()
-    const delta = e.deltaY < 0 ? 0.12 : -0.12
-    applyZoom(zoomLevel + delta)
   }
 
   const anyLiveBreaker =
@@ -2597,6 +2785,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           }
           style={{
             ...(testpenMode ? { cursor: getTestpenCursorCss() } : {}),
+            ...(editLayoutMode ? { touchAction: 'none' } : {}),
             ...(boardOrientation === 'horizontal'
               ? {
                   transform: view3dMode
@@ -2617,8 +2806,6 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             setPanning(null)
           }}
           onPointerLeave={() => {
-            setDragging(null)
-            setActiveSnap(null)
             setPanning(null)
           }}
           onPointerCancel={() => {
@@ -2626,7 +2813,6 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             setActiveSnap(null)
             setPanning(null)
           }}
-          onWheel={handleWheelSvg}
           onContextMenu={(e) => {
             if (pendingPin) {
               e.preventDefault()
@@ -3629,11 +3815,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           </g>
         )}
 
-        {/* Canva-Style Magnetic Smart Alignment Guides & Spacing Ruler Overlay (shown while dragging in Move Mode) */}
+        {/* Canva-Style Magnetic Smart Alignment Guides & Spacing Ruler Overlay (shown while dragging or nudging in Move Mode) */}
         {visibleSnap &&
-          dragging &&
           (() => {
-            const draggedComp = effectiveComponents.find((c) => c.id === dragging.id)
+            const activeId = dragging?.id ?? selectedComponentId
+            const draggedComp = activeId
+              ? effectiveComponents.find((c) => c.id === activeId)
+              : undefined
+            const formatGuideLabel = (raw: string) => {
+              if (locale === 'en') return raw
+              if (raw === 'CENTER Y') return 'SEJAJAR H'
+              if (raw === 'CENTER X') return 'SEJAJAR V'
+              if (raw === 'TOP ALIGN') return 'RATA ATAS'
+              if (raw === 'BOTTOM ALIGN') return 'RATA BAWAH'
+              if (raw === 'LEFT ALIGN') return 'RATA KIRI'
+              if (raw === 'RIGHT ALIGN') return 'RATA KANAN'
+              return raw.replace('DIN RAIL', 'REL DIN')
+            }
             return (
               <g
                 id="smart-alignment-guides"
@@ -3646,7 +3844,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   const y1 = isHoriz ? guide.pos : guide.start
                   const x2 = isHoriz ? guide.end : guide.pos
                   const y2 = isHoriz ? guide.pos : guide.end
-                  const pillW = Math.max(66, guide.label.length * 6.5 + 14)
+                  const displayLabel = formatGuideLabel(guide.label)
+                  const pillW = Math.max(70, displayLabel.length * 6.5 + 16)
                   const pillX = isHoriz
                     ? Math.min(1150 - pillW / 2, Math.max(46 + pillW / 2, (x1 + x2) / 2))
                     : Math.min(1150 - pillW / 2, Math.max(46 + pillW / 2, x1 + pillW / 2 + 8))
@@ -3665,8 +3864,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         x2={x2}
                         y2={y2}
                         stroke="#FFFFFF"
-                        strokeOpacity={0.85}
-                        strokeWidth={3.6}
+                        strokeOpacity={0.92}
+                        strokeWidth={4.6}
                       />
                       {/* Canva-style crimson red dashed alignment ruler line */}
                       <line
@@ -3675,12 +3874,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         x2={x2}
                         y2={y2}
                         stroke="#EF4444"
-                        strokeWidth={1.7}
-                        strokeDasharray="6 4"
+                        strokeWidth={2.2}
+                        strokeDasharray="7 4"
                       />
                       {/* End anchor dots */}
-                      <circle cx={x1} cy={y1} r={3.4} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.2} />
-                      <circle cx={x2} cy={y2} r={3.4} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.2} />
+                      <circle cx={x1} cy={y1} r={3.8} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.3} />
+                      <circle cx={x2} cy={y2} r={3.8} fill="#EF4444" stroke="#FFFFFF" strokeWidth={1.3} />
                       {/* Red alignment label pill */}
                       <rect
                         x={pillX - pillW / 2}
@@ -3702,7 +3901,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         fontWeight={800}
                         letterSpacing={0.3}
                       >
-                        {guide.label}
+                        {displayLabel}
                       </text>
                     </g>
                   )
@@ -3960,6 +4159,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="btn-delete-selected-wire"
             type="button"
             className="ctx-btn ctx-btn-danger"
+            title={
+              locale === 'en'
+                ? 'Delete selected wire (Shortcut: Delete / Backspace)'
+                : 'Hapus kabel terpilih (Shortcut: Delete / Backspace)'
+            }
             onClick={() => {
               removeWire(selectedWire.id)
               setSelectedWireId(null)
@@ -3980,6 +4184,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           >
             <Trash2 size={12} />
             <span>{locale === 'en' ? 'Delete Wire' : 'Hapus Kabel'}</span>
+            <kbd className="shortcut-kbd shortcut-kbd-danger">Del</kbd>
           </button>
           <button
             type="button"
@@ -4178,11 +4383,11 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               <span className="mode-indicator-hint">
                 {snapRulerEnabled
                   ? locale === 'en'
-                    ? 'Auto-align red ruler (Hold Alt = free)'
-                    : 'Garis sejajar aktif (Tahan Alt = bebas)'
+                    ? 'Alt = free'
+                    : 'Alt = bebas'
                   : locale === 'en'
-                    ? 'Free drag (10px grid)'
-                    : 'Geser bebas (grid 10px)'}
+                    ? 'Free drag'
+                    : 'Geser bebas'}
               </span>
               <button
                 id="btn-toggle-snap-ruler"
@@ -4284,16 +4489,23 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         </div>
       )}
 
-      {/* Tactile Horizontal Zoom Bar (1% precision slider + press-and-hold -1% / +1%) */}
+      {/* Tactile Horizontal Zoom Bar (1% precision slider + scroll wheel + Zoom Lock) */}
       <aside
+        ref={zoomRailRef}
         id="canvas-zoom-rail"
-        className="canvas-zoom-rail"
+        className={zoomLocked ? 'canvas-zoom-rail canvas-zoom-locked' : 'canvas-zoom-rail'}
         aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
+        title={
+          locale === 'en'
+            ? 'Scroll mouse wheel here or on the board to zoom in/out'
+            : 'Scroll mouse di sini atau di papan untuk zoom in / zoom out'
+        }
       >
         <button
           id="btn-zoom-out"
           type="button"
           className="zoom-rail-btn"
+          disabled={zoomLocked}
           onPointerDown={() => startZoomHold(-1)}
           onPointerUp={stopZoomHold}
           onPointerLeave={stopZoomHold}
@@ -4304,7 +4516,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               stepZoomByOnePercent(-1)
             }
           }}
-          title={locale === 'en' ? 'Zoom Out −1% (hold for smooth zoom)' : 'Perkecil −1% (tahan untuk zoom mulus)'}
+          title={locale === 'en' ? 'Zoom Out −1% (hold or scroll wheel)' : 'Perkecil −1% (tahan atau scroll mouse)'}
           aria-label="Zoom out 1%"
         >
           <ZoomOut size={15} />
@@ -4319,6 +4531,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             max={2.2}
             step={0.01}
             value={zoomLevel}
+            disabled={zoomLocked}
             style={{
               background: `linear-gradient(to right, var(--accent-primary) 0%, var(--accent-primary) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) ${((zoomLevel - 0.5) / 1.7) * 100}%, var(--border-strong) 100%)`,
             }}
@@ -4331,6 +4544,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           id="btn-zoom-in"
           type="button"
           className="zoom-rail-btn"
+          disabled={zoomLocked}
           onPointerDown={() => startZoomHold(1)}
           onPointerUp={stopZoomHold}
           onPointerLeave={stopZoomHold}
@@ -4341,7 +4555,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               stepZoomByOnePercent(1)
             }
           }}
-          title={locale === 'en' ? 'Zoom In +1% (hold for smooth zoom)' : 'Perbesar +1% (tahan untuk zoom mulus)'}
+          title={locale === 'en' ? 'Zoom In +1% (hold or scroll wheel)' : 'Perbesar +1% (tahan atau scroll mouse)'}
           aria-label="Zoom in 1%"
         >
           <ZoomIn size={15} />
@@ -4352,6 +4566,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         <button
           id="btn-zoom-fit"
           type="button"
+          disabled={zoomLocked}
           className={
             zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0
               ? 'zoom-rail-pct zoom-rail-pct-active'
@@ -4364,6 +4579,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           {(zoomLevel !== 1 || pan.x !== 0 || pan.y !== 0) && (
             <Maximize2 size={12} />
           )}
+        </button>
+
+        <button
+          id="btn-zoom-lock"
+          type="button"
+          className={
+            zoomLocked
+              ? 'zoom-rail-btn zoom-rail-lock-active'
+              : 'zoom-rail-btn'
+          }
+          aria-pressed={zoomLocked}
+          onClick={handleToggleZoomLock}
+          title={
+            zoomLocked
+              ? locale === 'en'
+                ? 'Zoom Locked — click to unlock scroll & slider zoom'
+                : 'Zoom Terkunci — klik untuk membuka scroll & slider zoom'
+              : locale === 'en'
+                ? 'Lock Zoom (prevent accidental scroll/slider zoom)'
+                : 'Kunci Zoom (cegah zoom tidak sengaja saat scroll)'
+          }
+          aria-label={locale === 'en' ? 'Lock zoom' : 'Kunci zoom'}
+        >
+          {zoomLocked ? <Lock size={14} /> : <Unlock size={14} />}
         </button>
 
         <div className="zoom-rail-divider" />

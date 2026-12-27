@@ -215,6 +215,7 @@ interface LabState {
   cancelPendingPin: () => void
   removeWire: (wireId: string) => void
   clearWires: () => void
+  clearWiresByGroup: (group: 'phase' | 'neutral' | 'earth') => void
   loadPreset: (kind: PresetKind) => void
   loadCustomLoadout: (
     exerciseId: ExerciseId,
@@ -609,11 +610,11 @@ export const useLabStore = create<LabState>((set, get) => ({
     set((state) => {
       const snappedX = Math.max(
         24,
-        Math.min(1060, exact ? Math.round(rawX) : Math.round(rawX / 10) * 10),
+        Math.min(1120, exact ? Math.round(rawX) : Math.round(rawX / 10) * 10),
       )
       const snappedY = Math.max(
         46,
-        Math.min(540, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
+        Math.min(560, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
       )
       return {
         positionOverrides: {
@@ -1011,6 +1012,36 @@ export const useLabStore = create<LabState>((set, get) => ({
       ldrNightMode: true,
       highlightedPins: [],
     })),
+
+  clearWiresByGroup: (group) =>
+    set((state) => {
+      const matchesGroup = (wireType: WireType) =>
+        group === 'phase'
+          ? wireType === 'L1' || wireType === 'L2' || wireType === 'L3'
+          : group === 'neutral'
+            ? wireType === 'N'
+            : wireType === 'PE'
+
+      const remaining = state.wires.filter((w) => !matchesGroup(w.wireType))
+      if (remaining.length === state.wires.length) return state
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        wires: remaining,
+        pendingPin: null,
+        pendingWaypoints: [],
+        highlightedPins: [],
+        ...(remaining.length === 0
+          ? {
+              mcbClosed: false,
+              mcbStates: {},
+              latchedContactorIds: [],
+              torTripped: false,
+              elcbTripped: false,
+            }
+          : {}),
+      }
+    }),
 
   loadPreset: (kind) => {
     const { activeExercise } = get()

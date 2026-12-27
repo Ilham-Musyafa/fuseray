@@ -4173,6 +4173,10 @@
     anchor-name: --dock-more-trigger;
   }
 
+  .clear-dock-btn {
+    anchor-name: --dock-clear-trigger;
+  }
+
   .dock-more-menu {
     margin: 0;
     padding: 0.35rem;
@@ -4198,6 +4202,11 @@
       position-area: block-start span-inline-start;
       position-try-fallbacks: flip-block, flip-inline;
       margin-block-end: 8px;
+    }
+
+    .dock-clear-menu {
+      position-anchor: --dock-clear-trigger;
+      position-area: block-start center;
     }
   }
 
@@ -6998,6 +7007,56 @@
     .mentor-expand-rail {
       display: none;
     }
+  }
+
+  /* PR #39: Reset Wires Popover Menu (Phase Only / Neutral Only / PE / All) & Zoom Lock */
+  .dock-clear-menu {
+    min-inline-size: 230px;
+  }
+
+  .clear-wire-dot {
+    inline-size: 11px;
+    block-size: 11px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgb(15 23 42 / 22%);
+  }
+
+  .clear-wire-count {
+    margin-inline-start: auto;
+    padding: 0.1rem 0.42rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-panel-inset);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .dock-menu-divider {
+    block-size: 1px;
+    margin-block: 0.2rem;
+    background-color: var(--border-subtle);
+  }
+
+  .dock-menu-item-danger {
+    color: var(--status-danger);
+  }
+
+  .dock-menu-item-danger:hover:not(:disabled) {
+    background-color: rgba(220, 38, 38, 0.1);
+    color: var(--status-danger);
+  }
+
+  .canvas-zoom-locked {
+    border-color: rgba(245, 158, 11, 0.48);
+  }
+
+  .canvas-zoom-locked .zoom-rail-btn:disabled,
+  .canvas-zoom-locked .zoom-rail-pct:disabled,
+  .canvas-zoom-locked .zoom-rail-slider:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
   }
 }
 
