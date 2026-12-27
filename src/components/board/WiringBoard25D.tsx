@@ -57,6 +57,10 @@ import {
   MARKET_WIRE_COLORS,
   REGIONAL_STANDARDS,
 } from '../../data/regionalStandards'
+import {
+  PLUG_APPLIANCES,
+  type PlugApplianceId,
+} from '../../data/plugAppliances'
 import { checkBoardContinuity } from '../../engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { useLabStore } from '../../store/useLabStore'
@@ -463,6 +467,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     customComponents,
     componentSwaps,
     wattageOverrides,
+    socketAppliances,
     historyPast,
     historyFuture,
     completedExercises,
@@ -476,6 +481,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     selectedComponentId,
     highlightedPins,
     setSelectedWireType,
+    setSocketAppliance,
     togglePaintMode,
     toggleTestpenMode,
     toggleMultimeterMode,
@@ -3424,6 +3430,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               hasWires={connectedCompIds.has(comp.id)}
               isSocketLive={sim.energizedSocketIds.includes(comp.id)}
               isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
+              pluggedAppliance={socketAppliances[comp.id] ?? 'none'}
               faultPins={faultPins}
               guidedPins={guidedPins}
               editLayoutMode={editLayoutMode}
@@ -4577,6 +4584,46 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               {selectedWattOptions.map((w) => (
                 <option key={w} value={w}>
                   ⚡ {w}W
+                </option>
+              ))}
+            </select>
+          )}
+          {(selectedComp.kind === 'socket' || selectedComp.kind === 'switch-combo') && (
+            <select
+              id="select-socket-appliance"
+              className="board-watt-select"
+              aria-label={
+                locale === 'en'
+                  ? 'Plug in household appliance'
+                  : 'Colok alat elektronik ke stop kontak'
+              }
+              title={
+                locale === 'en'
+                  ? 'Plug an electrical appliance into this wall socket to test live load & MCB trip'
+                  : 'Colok alat elektronik ke stop kontak ini untuk uji beban Watt & trip MCB'
+              }
+              value={socketAppliances[selectedComp.id] ?? 'none'}
+              onChange={(e) => {
+                const nextApp = e.target.value as PlugApplianceId
+                setSocketAppliance(selectedComp.id, nextApp)
+                const spec = PLUG_APPLIANCES.find((a) => a.id === nextApp)
+                if (spec) {
+                  pushToast(
+                    nextApp === 'none'
+                      ? locale === 'en'
+                        ? `🔌 Unplugged appliance from ${selectedComp.tag}`
+                        : `🔌 Steker dicabut dari ${selectedComp.tag}`
+                      : locale === 'en'
+                        ? `${spec.emoji} Plugged ${spec.nameEn} into ${selectedComp.tag}`
+                        : `${spec.emoji} ${spec.nameId} dicolok ke ${selectedComp.tag}`,
+                    'info',
+                  )
+                }
+              }}
+            >
+              {PLUG_APPLIANCES.map((app) => (
+                <option key={app.id} value={app.id}>
+                  {app.emoji} {locale === 'en' ? app.nameEn : app.nameId}
                 </option>
               ))}
             </select>

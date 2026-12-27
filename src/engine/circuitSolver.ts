@@ -1,4 +1,8 @@
 import { getDefaultWattsForKind } from '../data/lightingCatalog'
+import {
+  getPlugApplianceSpec,
+  type PlugApplianceId,
+} from '../data/plugAppliances'
 import type {
   BoardComponentDef,
   CircuitViolation,
@@ -389,6 +393,7 @@ export function solveCircuit(
   const mcbStates = options?.mcbStates
   const dimmerLevels = options?.dimmerLevels
   const impulseStates = options?.impulseStates
+  const socketAppliances = options?.socketAppliances
   const supplyVoltage =
     typeof options?.supplyVoltage === 'number' && options.supplyVoltage > 0
       ? options.supplyVoltage
@@ -904,6 +909,20 @@ export function solveCircuit(
             const factor = preBrightnessMap[comp.id] ?? 1
             branchWatts += baseW * factor
           }
+        } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+          const lPin = comp.kind === 'switch-combo' ? 'SL' : 'L'
+          const lKey = pinKey(comp.id, lPin)
+          const nKey = pinKey(comp.id, 'N')
+          const energized =
+            (phaseNodes.has(lKey) && neutralNodes.has(nKey)) ||
+            (phaseNodes.has(nKey) && neutralNodes.has(lKey))
+          if (!energized) continue
+          const hotKey = phaseNodes.has(lKey) ? lKey : nKey
+          if (mcbs.length === 1 || !phaseWithoutM.has(hotKey)) {
+            const appId = socketAppliances?.[comp.id] as PlugApplianceId | undefined
+            const appW = getPlugApplianceSpec(appId).watts
+            if (appW > 0) branchWatts += appW
+          }
         } else if (comp.kind === 'motor3p') {
           const u1 = pinKey(comp.id, 'U1')
           const v1 = pinKey(comp.id, 'V1')
@@ -1346,17 +1365,29 @@ export function solveCircuit(
             (lLive
               ? getPhaseAtNode(pinKey(comp.id, lPin))
               : getPhaseAtNode(pinKey(comp.id, 'N'))) ?? 'L1'
-          if (comp.watts && comp.watts > 0) {
-            phaseLoads[feedPhase] += Math.round(comp.watts)
+          const appId = socketAppliances?.[comp.id] as PlugApplianceId | undefined
+          const appSpec = getPlugApplianceSpec(appId)
+          const socketWatts = (comp.watts ?? 0) + appSpec.watts
+          if (socketWatts > 0) {
+            lightingWatts += socketWatts
+            phaseLoads[feedPhase] += Math.round(socketWatts)
           }
           if (!hasPe) {
             violations.push({
               code: 'MISSING_EARTH_PE',
-              severity: 'warning',
-              titleEn: 'Wall Socket Missing Protective Earth (PE)',
-              titleId: 'Stop Kontak Belum Terhubung Ground (PE)',
-              detailEn: `Socket ${comp.tag} is live (${supplyVoltage}V) without Protective Earth (PE). Connect PLN PE to ${comp.tag} PE using a Green-Yellow conductor.`,
-              detailId: `Stop kontak ${comp.tag} sudah bertegangan ${supplyVoltage}V tetapi belum terhubung ke pembumian (PE). Sambungkan PLN PE ke ${comp.tag} PE dengan kabel Hijau-Kuning.`,
+              severity: appSpec.requiresGround ? 'error' : 'warning',
+              titleEn: appSpec.requiresGround
+                ? `Shock Hazard: ${appSpec.shortLabelEn} (${appSpec.watts}W) Without Ground (PE)`
+                : 'Wall Socket Missing Protective Earth (PE)',
+              titleId: appSpec.requiresGround
+                ? `Bahaya Setrum: ${appSpec.shortLabelId} (${appSpec.watts}W) Tanpa Ground (PE)`
+                : 'Stop Kontak Belum Terhubung Ground (PE)',
+              detailEn: appSpec.requiresGround
+                ? `${appSpec.nameEn} has a metal/heating chassis plugged into ungrounded socket ${comp.tag}. Connect PLN PE to ${comp.tag} PE with a Green-Yellow wire immediately!`
+                : `Socket ${comp.tag} is live (${supplyVoltage}V) without Protective Earth (PE). Connect PLN PE to ${comp.tag} PE using a Green-Yellow conductor.`,
+              detailId: appSpec.requiresGround
+                ? `${appSpec.nameId} berbodi logam/pemanas dicolok ke stop kontak ${comp.tag} yang belum ber-ground! Wajib sambungkan PLN PE ke ${comp.tag} PE dengan kabel Hijau-Kuning.`
+                : `Stop kontak ${comp.tag} sudah bertegangan ${supplyVoltage}V tetapi belum terhubung ke pembumian (PE). Sambungkan PLN PE ke ${comp.tag} PE dengan kabel Hijau-Kuning.`,
               affectedPins: [earthSeedKey, pinKey(comp.id, 'PE')],
             })
           }

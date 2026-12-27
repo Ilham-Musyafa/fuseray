@@ -8382,6 +8382,35 @@
     color: var(--text-secondary);
     font-weight: 500;
   }
+
+  /* Plugged-in Socket Appliance Animations */
+  @keyframes pluggedFanSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .plugged-fan-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pluggedFanSpin 0.65s linear infinite;
+  }
+
+  @keyframes pluggedGlowPulse {
+    0%, 100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .plugged-glow-pulse {
+    animation: pluggedGlowPulse 1.3s ease-in-out infinite;
+  }
 }
 
 

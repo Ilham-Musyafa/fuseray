@@ -1,4 +1,8 @@
 import type { RegionalStandardSpec } from '../../data/regionalStandards'
+import {
+  getPlugApplianceSpec,
+  type PlugApplianceId,
+} from '../../data/plugAppliances'
 import type { BoardComponentDef, Locale, PinRef, ThemeMode } from '../../types/circuit'
 import {
   FLAT_VIEW_3D,
@@ -39,6 +43,7 @@ interface Component25DProps {
   hasWires?: boolean
   isSocketLive?: boolean
   isSocketGrounded?: boolean
+  pluggedAppliance?: PlugApplianceId
   faultPins?: string[]
   guidedPins?: string[]
   editLayoutMode?: boolean
@@ -97,6 +102,7 @@ export function Component25D({
   hasWires = true,
   isSocketLive = false,
   isSocketGrounded = false,
+  pluggedAppliance = 'none',
   faultPins = [],
   guidedPins = [],
   editLayoutMode = false,
@@ -1769,6 +1775,264 @@ export function Component25D({
                     : `${tag} · BELUM GROUND!`
                 : `${tag} · ${standardSpec.socketRating}`}
             </text>
+
+            {/* Inserted Schuko / Europlug + Animated Plugged-in Household Appliance */}
+            {pluggedAppliance !== 'none' && (() => {
+              const app = getPlugApplianceSpec(pluggedAppliance)
+              const cardX = width + 22
+              const cardY = 8
+              const cardW = 114
+              const cardH = 104
+              const shockRisk = app.requiresGround && isSocketLive && !isSocketGrounded
+              return (
+                <g className="plugged-appliance-group">
+                  {/* Curved flexible power cord from plug head to appliance card */}
+                  <path
+                    d={`M ${width / 2 + 12} 76 C ${width + 6} 76, ${width + 4} ${cardY + 54}, ${cardX} ${cardY + 54}`}
+                    fill="none"
+                    stroke="#1E293B"
+                    strokeWidth={4.2}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M ${width / 2 + 12} 76 C ${width + 6} 76, ${width + 4} ${cardY + 54}, ${cardX} ${cardY + 54}`}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth={1.3}
+                    strokeLinecap="round"
+                    strokeDasharray={isSocketLive ? '6 4' : undefined}
+                  />
+                  {/* Realistic Plug Head (Schuko 3-pin round / 2-pin flat) inserted into socket well */}
+                  <circle
+                    cx={width / 2}
+                    cy={76}
+                    r={app.plugPins === 3 ? 17 : 13.5}
+                    fill="#1E293B"
+                    stroke={isSocketLive ? '#22C55E' : '#64748B'}
+                    strokeWidth={1.8}
+                  />
+                  <circle
+                    cx={width / 2}
+                    cy={76}
+                    r={7}
+                    fill="#334155"
+                    stroke="#94A3B8"
+                    strokeWidth={1}
+                  />
+                  {/* Plug strain-relief boot pointing right */}
+                  <rect
+                    x={width / 2 + 10}
+                    y={72.5}
+                    width={10}
+                    height={7}
+                    rx={2.5}
+                    fill="#0F172A"
+                    stroke="#475569"
+                    strokeWidth={0.9}
+                  />
+
+                  {/* Interactive Animated Appliance Card */}
+                  <g transform={`translate(${cardX}, ${cardY})`}>
+                    <rect
+                      x={2}
+                      y={4}
+                      width={cardW}
+                      height={cardH}
+                      rx={11}
+                      fill="rgba(15, 23, 42, 0.14)"
+                    />
+                    <rect
+                      width={cardW}
+                      height={cardH}
+                      rx={11}
+                      fill={isLight ? '#FFFFFF' : '#1E293B'}
+                      stroke={
+                        shockRisk
+                          ? '#DC2626'
+                          : isSocketLive
+                            ? '#16A34A'
+                            : isLight
+                              ? '#CBD5E1'
+                              : '#475569'
+                      }
+                      strokeWidth={shockRisk || isSocketLive ? 2 : 1.3}
+                    />
+
+                    {/* Appliance Animated Vector Art */}
+                    {pluggedAppliance === 'charger' && (
+                      <g transform="translate(36, 12)">
+                        <rect x={6} y={2} width={30} height={48} rx={5} fill="#0F172A" stroke="#475569" strokeWidth={1.5} />
+                        <rect x={9} y={7} width={24} height={36} rx={2.5} fill={isSocketLive ? '#052E16' : '#1E293B'} />
+                        {/* Battery icon inside phone screen */}
+                        <rect x={15} y={16} width={12} height={20} rx={2} fill="none" stroke={isSocketLive ? '#4ADE80' : '#64748B'} strokeWidth={1.5} />
+                        <rect x={18} y={13.5} width={6} height={2.5} rx={1} fill={isSocketLive ? '#4ADE80' : '#64748B'} />
+                        {isSocketLive && (
+                          <rect x={17} y={22} width={8} height={12} rx={1} fill="#22C55E" className="plugged-glow-pulse" />
+                        )}
+                      </g>
+                    )}
+
+                    {pluggedAppliance === 'fan' && (
+                      <g transform="translate(57, 36)">
+                        <circle r={24} fill={isSocketLive ? '#EFF6FF' : '#F1F5F9'} stroke="#64748B" strokeWidth={1.6} />
+                        <circle r={19} fill="none" stroke="#CBD5E1" strokeWidth={1} strokeDasharray="3 3" />
+                        <g className={isSocketLive ? 'plugged-fan-spin' : ''}>
+                          {[0, 120, 240].map((deg) => (
+                            <ellipse
+                              key={deg}
+                              cx={0}
+                              cy={-10.5}
+                              rx={5.2}
+                              ry={10.5}
+                              fill={isSocketLive ? '#2563EB' : '#94A3B8'}
+                              opacity={0.88}
+                              transform={`rotate(${deg})`}
+                            />
+                          ))}
+                          <circle r={4.2} fill="#1E293B" />
+                        </g>
+                      </g>
+                    )}
+
+                    {pluggedAppliance === 'tv' && (
+                      <g transform="translate(21, 14)">
+                        <rect x={0} y={0} width={72} height={42} rx={4} fill="#0F172A" stroke="#475569" strokeWidth={1.6} />
+                        <rect
+                          x={4}
+                          y={4}
+                          width={64}
+                          height={34}
+                          rx={2}
+                          fill={isSocketLive ? '#0EA5E9' : '#1E293B'}
+                          opacity={isSocketLive ? 0.92 : 1}
+                        />
+                        {isSocketLive && (
+                          <path
+                            d="M 10 26 Q 22 14, 34 22 T 60 18"
+                            fill="none"
+                            stroke="#E0F2FE"
+                            strokeWidth={2.2}
+                            strokeLinecap="round"
+                            className="plugged-glow-pulse"
+                          />
+                        )}
+                        <rect x={28} y={42} width={16} height={4} fill="#475569" />
+                        <rect x={20} y={46} width={32} height={3} rx={1.5} fill="#334155" />
+                      </g>
+                    )}
+
+                    {pluggedAppliance === 'rice-cooker' && (
+                      <g transform="translate(31, 16)">
+                        <rect x={4} y={14} width={44} height={32} rx={7} fill="#F8FAFC" stroke="#64748B" strokeWidth={1.5} />
+                        <path d="M 6 15 Q 26 2, 46 15 Z" fill="#E2E8F0" stroke="#64748B" strokeWidth={1.4} />
+                        <rect x={21} y={4} width={10} height={4} rx={2} fill="#475569" />
+                        <circle
+                          cx={26}
+                          cy={32}
+                          r={5}
+                          fill={isSocketLive ? '#EF4444' : '#CBD5E1'}
+                          className={isSocketLive ? 'plugged-glow-pulse' : ''}
+                        />
+                        {isSocketLive && (
+                          <path d="M 18 2 Q 20 -3, 18 -6 M 32 2 Q 34 -3, 32 -6" fill="none" stroke="#94A3B8" strokeWidth={1.6} strokeLinecap="round" className="plugged-glow-pulse" />
+                        )}
+                      </g>
+                    )}
+
+                    {pluggedAppliance === 'iron' && (
+                      <g transform="translate(22, 18)">
+                        <path
+                          d="M 8 36 L 62 36 Q 66 36, 60 28 L 46 14 L 18 14 Q 10 14, 12 22 Z"
+                          fill={isSocketLive ? '#DBEAFE' : '#E2E8F0'}
+                          stroke="#475569"
+                          strokeWidth={1.6}
+                          strokeLinejoin="round"
+                        />
+                        <path d="M 20 14 L 24 6 L 48 6 L 44 14" fill="none" stroke="#2563EB" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                        <rect
+                          x={6}
+                          y={36}
+                          width={58}
+                          height={5.5}
+                          rx={2.5}
+                          fill={isSocketLive ? '#F97316' : '#94A3B8'}
+                          className={isSocketLive ? 'plugged-glow-pulse' : ''}
+                        />
+                      </g>
+                    )}
+
+                    {pluggedAppliance === 'kettle' && (
+                      <g transform="translate(31, 14)">
+                        <path
+                          d="M 10 10 L 40 10 L 44 44 L 6 44 Z"
+                          fill="#F1F5F9"
+                          stroke="#475569"
+                          strokeWidth={1.6}
+                          strokeLinejoin="round"
+                        />
+                        <path d="M 42 16 Q 54 16, 54 28 Q 54 38, 43 38" fill="none" stroke="#334155" strokeWidth={3} strokeLinecap="round" />
+                        <rect
+                          x={11}
+                          y={32}
+                          width={28}
+                          height={8}
+                          rx={3}
+                          fill={isSocketLive ? '#EF4444' : '#CBD5E1'}
+                          className={isSocketLive ? 'plugged-glow-pulse' : ''}
+                        />
+                        {isSocketLive && (
+                          <path d="M 19 6 Q 21 0, 19 -4 M 30 6 Q 32 0, 30 -4" fill="none" stroke="#FB923C" strokeWidth={1.8} strokeLinecap="round" className="plugged-glow-pulse" />
+                        )}
+                      </g>
+                    )}
+
+                    {/* Appliance Name & Live Status Pill */}
+                    <text
+                      x={cardW / 2}
+                      y={76}
+                      textAnchor="middle"
+                      fill={isLight ? '#0F172A' : '#F8FAFC'}
+                      fontFamily="Google Sans, system-ui, sans-serif"
+                      fontSize={10.5}
+                      fontWeight={700}
+                    >
+                      {locale === 'en' ? app.shortLabelEn : app.shortLabelId}
+                    </text>
+                    <rect
+                      x={10}
+                      y={82}
+                      width={cardW - 20}
+                      height={16}
+                      rx={8}
+                      fill={
+                        shockRisk
+                          ? '#DC2626'
+                          : isSocketLive
+                            ? '#16A34A'
+                            : isLight
+                              ? '#E2E8F0'
+                              : '#334155'
+                      }
+                    />
+                    <text
+                      x={cardW / 2}
+                      y={93}
+                      textAnchor="middle"
+                      fill={shockRisk || isSocketLive ? '#FFFFFF' : isLight ? '#475569' : '#CBD5E1'}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize={8.5}
+                      fontWeight={800}
+                    >
+                      {shockRisk
+                        ? '⚠ NO PE!'
+                        : isSocketLive
+                          ? `ON · ${app.watts}W`
+                          : `OFF · ${app.watts}W`}
+                    </text>
+                  </g>
+                </g>
+              )
+            })()}
           </>
         )}
 

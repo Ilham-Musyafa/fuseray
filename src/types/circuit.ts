@@ -211,6 +211,7 @@ export interface SolveCircuitOptions {
   impulseStates?: Record<string, boolean>
   supplyVoltage?: number
   dimmerLevels?: Record<string, number>
+  socketAppliances?: Record<string, string>
 }
 
 export interface SimulationResult {

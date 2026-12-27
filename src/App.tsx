@@ -114,6 +114,7 @@ export function App() {
     customComponents,
     componentSwaps,
     wattageOverrides,
+    socketAppliances,
     switchStates,
     selectedComponentId,
     completedExercises,
@@ -577,6 +578,7 @@ export function App() {
           supplyVoltage,
           dimmerLevels,
           impulseStates,
+          socketAppliances,
         },
       ),
     [
@@ -588,6 +590,7 @@ export function App() {
       supplyVoltage,
       dimmerLevels,
       impulseStates,
+      socketAppliances,
       switchStates,
       torTripped,
       elcbTripped,
