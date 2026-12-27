@@ -10,6 +10,7 @@ import {
   Compass,
   Copy,
   FileCode2,
+  Flame,
   Gauge,
   GitBranch,
   HelpCircle,
@@ -27,6 +28,7 @@ import {
   RotateCcw,
   RotateCw,
   Ruler,
+  Sparkles,
   Sun,
   Target,
   Trash2,
@@ -78,6 +80,10 @@ import {
   getPinLiftOffset,
   type View3DState,
 } from '../../utils/extrude3d'
+import {
+  computeScenarioGhostWire,
+  type GhostWireHint,
+} from '../../utils/ghostHint'
 import { describePinRole, getNextGuidedStep } from '../../utils/guidedHint'
 import { getHardwareStudioPreview } from '../../utils/hardwareStudioAssets'
 import {
@@ -1775,6 +1781,72 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     locale,
   ])
 
+  const [ghostHint, setGhostHint] = useState<GhostWireHint | null>(null)
+  const ghostHintTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (ghostHintTimerRef.current) {
+        window.clearTimeout(ghostHintTimerRef.current)
+      }
+    }
+  }, [])
+
+  const triggerGhostHint = () => {
+    let next: GhostWireHint | null = null
+    if (activeScenario) {
+      next = computeScenarioGhostWire(effectiveComponents, wires)
+    } else if (guidedStep?.nextWire) {
+      next = {
+        fromComponentId: guidedStep.nextWire.fromComponentId,
+        fromPinId: guidedStep.nextWire.fromPinId,
+        toComponentId: guidedStep.nextWire.toComponentId,
+        toPinId: guidedStep.nextWire.toPinId,
+        wireType: guidedStep.nextWire.wireType,
+        labelEn: guidedStep.instructionEn,
+        labelId: guidedStep.instructionId,
+      }
+    }
+    if (!next) {
+      pushToast(
+        locale === 'en'
+          ? '✅ All primary connections look complete — test your circuit with Live Sim!'
+          : '✅ Semua sambungan utama sudah lengkap — coba jalankan Live Sim!',
+        'success',
+      )
+      return
+    }
+    setSelectedWireType(next.wireType)
+    setGhostHint(next)
+    if (ghostHintTimerRef.current) {
+      window.clearTimeout(ghostHintTimerRef.current)
+    }
+    ghostHintTimerRef.current = window.setTimeout(() => {
+      setGhostHint(null)
+    }, 6500)
+    pushToast(
+      locale === 'en'
+        ? `👻 Ghost Hint: ${next.labelEn} (connect it yourself!)`
+        : `👻 Garis Bantu: ${next.labelId} (sambungkan sendiri ya!)`,
+      'info',
+    )
+  }
+
+  // Compute MCB thermal load utilization for live current animation & thermal warning pill
+  const mcbRatings = effectiveComponents
+    .filter((c) => c.kind === 'mcb' || c.kind === 'mcb-3p')
+    .map((c) => c.ratingAmps ?? 10)
+  const mcbRatingAmps = mcbRatings.length > 0 ? Math.min(...mcbRatings) : 10
+  const thermalLoadPct = mcbClosed
+    ? Math.round((sim.loadAmps / Math.max(mcbRatingAmps, 1)) * 100)
+    : 0
+  const thermalState: 'normal' | 'warm' | 'critical' =
+    sim.mcbTripped || thermalLoadPct >= 100
+      ? 'critical'
+      : thermalLoadPct >= 80
+        ? 'warm'
+        : 'normal'
+
   const diagSignature = sim.diagnostics
     .map((d) => `${d.code}:${d.componentId}`)
     .join('|')
@@ -1924,6 +1996,28 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               }
             >
               R:{sim.phaseLoads.L1}W · S:{sim.phaseLoads.L2}W · T:{sim.phaseLoads.L3}W
+            </span>
+          )}
+          {mcbClosed && (sim.loadAmps > 0 || sim.mcbTripped) && (
+            <span
+              id="thermal-load-pill"
+              className={`thermal-load-pill thermal-${thermalState}`}
+              title={
+                locale === 'en'
+                  ? `MCB C${mcbRatingAmps} Thermal Load: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+                  : `Beban Termal MCB C${mcbRatingAmps}: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+              }
+            >
+              <Flame size={12} />
+              <span>
+                {thermalState === 'critical'
+                  ? locale === 'en'
+                    ? `TRIP · C${mcbRatingAmps}`
+                    : `TRIP · C${mcbRatingAmps}`
+                  : thermalState === 'warm'
+                    ? `${thermalLoadPct}% 🔥 C${mcbRatingAmps}`
+                    : `${thermalLoadPct}% · C${mcbRatingAmps}`}
+              </span>
             </span>
           )}
         </div>
@@ -2475,6 +2569,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 </div>
                 <div className="scenario-mission-actions">
                   <button
+                    id="btn-ghost-wire-hint"
+                    type="button"
+                    className="exam-action-btn ghost-hint-btn"
+                    onClick={triggerGhostHint}
+                    title={
+                      locale === 'en'
+                        ? 'Show a temporary Socratic ghost wire for the next safe connection (does not auto-wire)'
+                        : 'Tampilkan garis bantu transparan sementara untuk 1 sambungan berikutnya (tanpa auto-kabel)'
+                    }
+                  >
+                    <Sparkles size={12} />
+                    <span>{locale === 'en' ? 'Ghost Wire' : 'Garis Bantu'}</span>
+                  </button>
+                  <button
                     type="button"
                     className="exam-action-btn"
                     onClick={() => setScenarioHintOpen((h) => !h)}
@@ -2710,18 +2818,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 )}
             </div>
           </div>
-          {guidedStep.wireType && selectedWireType !== guidedStep.wireType && (
-            <button
-              id="btn-guided-sync-wire"
-              type="button"
-              className="guided-sync-btn"
-              onClick={() => setSelectedWireType(guidedStep.wireType!)}
-            >
-              {locale === 'en'
-                ? `Use ${guidedStep.wireType} Wire`
-                : `Pilih Kabel ${guidedStep.wireType}`}
-            </button>
-          )}
+          <div className="guided-banner-actions">
+            {!guidedStep.isComplete && guidedStep.nextWire && (
+              <button
+                id="btn-guided-ghost-hint"
+                type="button"
+                className="guided-sync-btn ghost-hint-btn"
+                onClick={triggerGhostHint}
+                title={
+                  locale === 'en'
+                    ? 'Preview a temporary dashed ghost wire for this step'
+                    : 'Tampilkan garis bantu putus-putus sementara untuk langkah ini'
+                }
+              >
+                <Sparkles size={12} />
+                <span>{locale === 'en' ? 'Ghost Wire' : 'Garis Bantu'}</span>
+              </button>
+            )}
+            {guidedStep.wireType && selectedWireType !== guidedStep.wireType && (
+              <button
+                id="btn-guided-sync-wire"
+                type="button"
+                className="guided-sync-btn"
+                onClick={() => setSelectedWireType(guidedStep.wireType!)}
+              >
+                {locale === 'en'
+                  ? `Use ${guidedStep.wireType} Wire`
+                  : `Pilih Kabel ${guidedStep.wireType}`}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -3449,18 +3575,44 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                       />
                     )}
 
-                  {/* Live animated electrical current pulse */}
+                  {/* Live animated electrical current pulse (speed scales with load; thermal halo >= 80% MCB) */}
                   {isLiveCurrent && (
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke="#FEF08A"
-                      strokeWidth={2.6}
-                      strokeDasharray="6 14"
-                      strokeLinecap="round"
-                      className="wire-current-flow"
-                      pointerEvents="none"
-                    />
+                    <>
+                      {thermalState !== 'normal' && (
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={thermalState === 'critical' ? '#EF4444' : '#F97316'}
+                          strokeWidth={11.5}
+                          strokeLinecap="round"
+                          strokeOpacity={0.38}
+                          className="wire-thermal-halo"
+                          pointerEvents="none"
+                        />
+                      )}
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={
+                          thermalState === 'critical'
+                            ? '#FCA5A5'
+                            : thermalState === 'warm'
+                              ? '#FDBA74'
+                              : '#FEF08A'
+                        }
+                        strokeWidth={thermalState !== 'normal' ? 3.2 : 2.8}
+                        strokeDasharray="7 13"
+                        strokeLinecap="round"
+                        className="wire-current-flow"
+                        style={{
+                          animationDuration: `${Math.max(
+                            0.28,
+                            Math.min(1.05, 1.0 - sim.loadAmps * 0.08),
+                          ).toFixed(2)}s`,
+                        }}
+                        pointerEvents="none"
+                      />
+                    </>
                   )}
 
                   {/* 3D tubular top specular sheen */}
@@ -3487,6 +3639,103 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 </g>
               )
             })
+          })()}
+
+          {/* Socratic Ghost-Wire Temporary Visual Guide (auto-clears, never auto-wires) */}
+          {ghostHint && (() => {
+            const p1 = getPinCoords(
+              effectiveComponents,
+              ghostHint.fromComponentId,
+              ghostHint.fromPinId,
+              view3dState,
+            )
+            const p2 = getPinCoords(
+              effectiveComponents,
+              ghostHint.toComponentId,
+              ghostHint.toPinId,
+              view3dState,
+            )
+            if (!p1 || !p2) return null
+            const ghostColor =
+              standardSpec.wireColors[ghostHint.wireType] ??
+              WIRE_COLORS[ghostHint.wireType]
+            const midX = (p1.x + p2.x) / 2
+            const midY = Math.min(p1.y, p2.y) - 24
+            const d = `M ${p1.x} ${p1.y} Q ${midX} ${midY} ${p2.x} ${p2.y}`
+            const rawLabel =
+              locale === 'en' ? ghostHint.labelEn : ghostHint.labelId
+            const labelText =
+              rawLabel.length > 34
+                ? `${ghostHint.fromComponentId.toUpperCase()} (${ghostHint.fromPinId}) → ${ghostHint.toComponentId.toUpperCase()} (${ghostHint.toPinId})`
+                : rawLabel
+            const badgeW = Math.min(240, Math.max(128, labelText.length * 6.8 + 30))
+            const badgeX = Math.max(
+              badgeW / 2 + 12,
+              Math.min(camW - badgeW / 2 - 12, midX),
+            )
+            const badgeY = Math.max(20, midY + 4)
+            return (
+              <g id="ghost-wire-hint-overlay" pointerEvents="none">
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={ghostColor}
+                  strokeWidth={10}
+                  strokeOpacity={0.18}
+                  strokeLinecap="round"
+                />
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={ghostColor}
+                  strokeWidth={3.6}
+                  strokeDasharray="10 7"
+                  strokeLinecap="round"
+                  className="ghost-wire-path"
+                />
+                <circle
+                  cx={p1.x}
+                  cy={p1.y}
+                  r={11}
+                  fill="none"
+                  stroke={ghostColor}
+                  strokeWidth={2.5}
+                  className="ghost-pin-ring"
+                />
+                <circle
+                  cx={p2.x}
+                  cy={p2.y}
+                  r={11}
+                  fill="none"
+                  stroke={ghostColor}
+                  strokeWidth={2.5}
+                  className="ghost-pin-ring"
+                />
+                <g transform={`translate(${badgeX}, ${badgeY})`}>
+                  <rect
+                    x={-badgeW / 2}
+                    y={-13}
+                    width={badgeW}
+                    height={24}
+                    rx={12}
+                    fill="#0F172A"
+                    fillOpacity={0.94}
+                    stroke={ghostColor}
+                    strokeWidth={1.4}
+                  />
+                  <text
+                    x={0}
+                    y={3}
+                    textAnchor="middle"
+                    fontSize={10.5}
+                    fontWeight={700}
+                    fill="#F8FAFC"
+                  >
+                    👻 {labelText}
+                  </text>
+                </g>
+              </g>
+            )
           })()}
 
           {/* Live rubber-band preview wire with magnetic pin snap & manual bend waypoints */}

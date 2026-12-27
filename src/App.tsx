@@ -21,6 +21,7 @@ import {
   Printer,
   Save,
   Settings,
+  Share2,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -39,6 +40,10 @@ import {
 import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
+import {
+  buildShareableCircuitUrl,
+  decodeCircuitShareHash,
+} from './utils/shareLink'
 
 const SaveProjectsModal = lazy(() =>
   import('./components/board/SaveProjectsModal').then((m) => ({
@@ -378,34 +383,100 @@ export function App() {
     }
   }
 
-  const handleExportLoadout = () => {
-    const payload: CircuitLoadoutJson = {
-      schemaVersion: 'fuseray-loadout/v1',
-      exportedAt: new Date().toISOString(),
-      exerciseId: activeExercise,
-      mcbClosed,
-      wires: wires.map(
-        ({
-          fromComponentId,
-          fromPinId,
-          toComponentId,
-          toPinId,
-          wireType,
-          customColor,
-          waypoints,
-        }) => ({
-          fromComponentId,
-          fromPinId,
-          toComponentId,
-          toPinId,
-          wireType,
-          ...(customColor ? { customColor } : {}),
-          ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
-        }),
-      ),
-      ...(Object.keys(positionOverrides).length > 0 ? { positionOverrides } : {}),
-      ...(customComponents.length > 0 ? { customComponents } : {}),
+  const [shareToast, setShareToast] = useState<string | null>(null)
+  const shareToastTimerRef = useRef<number | null>(null)
+
+  const showShareToast = useCallback((msg: string) => {
+    setShareToast(msg)
+    if (shareToastTimerRef.current) {
+      window.clearTimeout(shareToastTimerRef.current)
     }
+    shareToastTimerRef.current = window.setTimeout(() => {
+      setShareToast(null)
+    }, 3400)
+  }, [])
+
+  // Hydrate circuit snapshot automatically when opening a shared `#circuit=...` link
+  useEffect(() => {
+    const validIds = new Set(Object.keys(LIGHTING_LAYOUTS))
+    const decoded = decodeCircuitShareHash(window.location.hash, validIds)
+    if (!decoded) return
+    const meta = EXERCISES.find((ex) => ex.id === decoded.exerciseId)
+    if (!meta) return
+    loadCustomLoadout(
+      meta.id,
+      meta.moduleId,
+      decoded.wires,
+      decoded.mcbClosed,
+      decoded.positionOverrides ?? {},
+      decoded.customComponents ?? [],
+    )
+    const notifyTimer = window.setTimeout(() => {
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Shared circuit loaded from link!'
+          : '🔗 Rangkaian dari tautan berhasil dimuat!',
+      )
+    }, 50)
+    return () => window.clearTimeout(notifyTimer)
+    // Run only once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const buildCurrentLoadout = (): CircuitLoadoutJson => ({
+    schemaVersion: 'fuseray-loadout/v1',
+    exportedAt: new Date().toISOString(),
+    exerciseId: activeExercise,
+    mcbClosed,
+    wires: wires.map(
+      ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+        customColor,
+        waypoints,
+      }) => ({
+        fromComponentId,
+        fromPinId,
+        toComponentId,
+        toPinId,
+        wireType,
+        ...(customColor ? { customColor } : {}),
+        ...(waypoints && waypoints.length > 0 ? { waypoints } : {}),
+      }),
+    ),
+    ...(Object.keys(positionOverrides).length > 0 ? { positionOverrides } : {}),
+    ...(customComponents.length > 0 ? { customComponents } : {}),
+  })
+
+  const handleShareCircuitLink = async () => {
+    const payload = buildCurrentLoadout()
+    const shareUrl = buildShareableCircuitUrl(payload, window.location.href)
+    try {
+      window.history.replaceState(null, '', shareUrl)
+    } catch {
+      // Ignore history API restrictions in sandboxed iframes
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Shareable circuit link copied to clipboard!'
+          : '🔗 Tautan rangkaian berhasil disalin ke clipboard!',
+      )
+    } catch {
+      showShareToast(
+        locale === 'en'
+          ? '🔗 Circuit link updated in browser address bar!'
+          : '🔗 Tautan rangkaian siap disalin dari address bar!',
+      )
+    }
+  }
+
+  const handleExportLoadout = () => {
+    const payload = buildCurrentLoadout()
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
     })
@@ -1348,6 +1419,25 @@ export function App() {
           onKeyDown={handleDockMenuKeyDown}
         >
           <button
+            id="btn-share-link"
+            type="button"
+            role="menuitem"
+            className="dock-menu-item"
+            onClick={() => {
+              dockMenuRef.current?.hidePopover()
+              void handleShareCircuitLink()
+            }}
+            title={
+              locale === 'en'
+                ? 'Copy a 1-click URL snapshot of this circuit to share'
+                : 'Salin tautan URL rangkaian saat ini untuk dibagikan'
+            }
+          >
+            <Share2 size={14} />
+            <span>{locale === 'en' ? 'Share Link' : 'Bagikan Link'}</span>
+          </button>
+
+          <button
             id="btn-export-json"
             type="button"
             role="menuitem"
@@ -1405,6 +1495,12 @@ export function App() {
             <span>{locale === 'en' ? 'Lab Report (PDF)' : 'Laporan Praktikum'}</span>
           </button>
         </div>
+
+        {shareToast && (
+          <div id="share-link-toast" className="share-link-toast" role="status" aria-live="polite">
+            {shareToast}
+          </div>
+        )}
 
         <input
           ref={fileInputRef}

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Compass,
   Crosshair,
+  Download,
   Gauge,
   GraduationCap,
   HelpCircle,
@@ -827,31 +828,118 @@ export function MentorPanel({
           </div>
         )}
 
-        {/* SECONDARY TECHNICAL AUDIT VIEW: 3-AGENT TRACE (Toggled from Header Icon) */}
+        {/* SECONDARY TECHNICAL AUDIT VIEW: 3-AGENT TRACE & TELEMETRY INSPECTOR */}
         {activeMentorTab === 'trace' && report && (
           <div className="agent-stack" role="tabpanel">
             <div className="trace-box">
-              <div className="trace-header">
-                <Activity size={14} />
-                <span>3-AGENT TRACE · {report.totalDurationMs}ms</span>
+              <div className="trace-header trace-header-spread">
+                <span className="trace-header-title">
+                  <Activity size={14} />
+                  <span>
+                    {locale === 'en' ? '3-AGENT TELEMETRY' : 'TELEMETRI 3-AGENT'} ·{' '}
+                    {report.totalDurationMs}ms
+                  </span>
+                </span>
+                <button
+                  id="btn-export-agent-trace"
+                  type="button"
+                  className="trace-export-btn"
+                  onClick={() => {
+                    const telemetry = {
+                      schemaVersion: 'fuseray-agent-trace/v1',
+                      exportedAt: new Date().toISOString(),
+                      exerciseId: activeExercise,
+                      totalDurationMs: report.totalDurationMs,
+                      complianceScore: report.inspector.complianceScore,
+                      riskLevel: report.inspector.riskLevel,
+                      circuitMetrics: {
+                        wireCount: wires.length,
+                        loadWatts: sim.loadWatts,
+                        loadAmps: Number(sim.loadAmps.toFixed(2)),
+                        shortCircuit: sim.shortCircuit,
+                        mcbTripped: sim.mcbTripped,
+                        violations: sim.violations.map((v) => v.code),
+                      },
+                      pipeline: report.trace,
+                    }
+                    const blob = new Blob([JSON.stringify(telemetry, null, 2)], {
+                      type: 'application/json',
+                    })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `fuseray-agent-trace-${activeExercise}.json`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  title={
+                    locale === 'en'
+                      ? 'Export 3-Agent Trace Telemetry as JSON'
+                      : 'Ekspor Telemetri Trace 3-Agent sebagai JSON'
+                  }
+                >
+                  <Download size={12} />
+                  <span>JSON</span>
+                </button>
+              </div>
+
+              {/* Visual 3-Stage Pipeline Flow */}
+              <div className="trace-pipeline-strip" aria-label="3-Agent orchestration pipeline">
+                {report.trace.map((step, idx) => (
+                  <div key={step.step} className="trace-pipeline-node-wrap">
+                    <div className={`trace-pipeline-node trace-node-${step.status}`}>
+                      <span className="trace-node-num">A{step.step}</span>
+                      <span className="trace-node-ms">{step.durationMs}ms</span>
+                    </div>
+                    {idx < report.trace.length - 1 && (
+                      <ArrowRight size={11} className="trace-pipeline-arrow" />
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Telemetry Summary Strip */}
+              <div className="trace-metrics-row">
+                <span className="trace-metric-chip">
+                  Score: <strong>{report.inspector.complianceScore}/100</strong>
+                </span>
+                <span className="trace-metric-chip">
+                  Load: <strong>{sim.loadWatts}W ({sim.loadAmps.toFixed(2)}A)</strong>
+                </span>
+                <span className="trace-metric-chip">
+                  Wires: <strong>{wires.length}</strong>
+                </span>
               </div>
 
               <div className="trace-timeline">
-                {report.trace.map((step) => (
-                  <div key={step.step} className="trace-row">
-                    <div className="trace-row-head">
-                      <strong>
-                        {step.step}. {step.agentName}
-                      </strong>
-                      <span className={`trace-dot trace-${step.status}`}>
-                        {step.durationMs}ms
-                      </span>
+                {report.trace.map((step) => {
+                  const totalMs = Math.max(report.totalDurationMs, 1)
+                  const barPct = Math.max(
+                    8,
+                    Math.min(100, Math.round((step.durationMs / totalMs) * 100)),
+                  )
+                  return (
+                    <div key={step.step} className="trace-row">
+                      <div className="trace-row-head">
+                        <strong>
+                          {step.step}. {step.agentName}
+                        </strong>
+                        <span className={`trace-dot trace-${step.status}`}>
+                          {step.durationMs}ms
+                        </span>
+                      </div>
+                      <div className="trace-bar-track" aria-hidden="true">
+                        <div
+                          className={`trace-bar-fill trace-bar-${step.status}`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </div>
+                      <div className="trace-meta">{step.provider}</div>
+                      <div className="trace-io">IN: {step.inputSummary}</div>
+                      <div className="trace-io">OUT: {step.outputSummary}</div>
                     </div>
-                    <div className="trace-meta">{step.provider}</div>
-                    <div className="trace-io">IN: {step.inputSummary}</div>
-                    <div className="trace-io">OUT: {step.outputSummary}</div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           </div>
