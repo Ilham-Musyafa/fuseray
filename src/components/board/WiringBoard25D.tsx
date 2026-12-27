@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   Award,
@@ -89,14 +89,29 @@ import {
   playTestpenBeep,
 } from '../../utils/soundFx'
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
-import { BlueprintImportModal } from './BlueprintImportModal'
 import { Component25D } from './Component25D'
-import { HardwarePickerModal } from './HardwarePickerModal'
-import {
-  type GuidebookTab,
-  LightingGuidebookModal,
-} from './LightingGuidebookModal'
-import { ThreePhaseGuideModal } from './ThreePhaseGuideModal'
+import type { GuidebookTab } from './LightingGuidebookModal'
+
+const BlueprintImportModal = lazy(() =>
+  import('./BlueprintImportModal').then((m) => ({
+    default: m.BlueprintImportModal,
+  })),
+)
+const HardwarePickerModal = lazy(() =>
+  import('./HardwarePickerModal').then((m) => ({
+    default: m.HardwarePickerModal,
+  })),
+)
+const LightingGuidebookModal = lazy(() =>
+  import('./LightingGuidebookModal').then((m) => ({
+    default: m.LightingGuidebookModal,
+  })),
+)
+const ThreePhaseGuideModal = lazy(() =>
+  import('./ThreePhaseGuideModal').then((m) => ({
+    default: m.ThreePhaseGuideModal,
+  })),
+)
 
 const WIRE_COLORS: Record<WireType, string> = {
   L1: '#DC2626',
@@ -3747,7 +3762,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           aria-label={locale === 'en' ? '3D Workbench orientation controls' : 'Kontrol orientasi meja 3D'}
         >
           <span className="board-3d-label">
-            <Box size={13} />
+            {orientationLocked ? <Lock size={13} /> : <Box size={13} />}
             <span>{locale === 'en' ? 'Tilt' : 'Miring'} {tiltDeg}°</span>
           </span>
           <input
@@ -3758,6 +3773,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             max={34}
             step={1}
             value={tiltDeg}
+            disabled={orientationLocked}
             onChange={(e) => setTiltDeg(Number(e.target.value))}
             aria-label="3D tabletop tilt angle"
           />
@@ -3765,8 +3781,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="btn-3d-rot-left"
             type="button"
             className="board-3d-btn"
+            disabled={orientationLocked}
             onClick={() => setYawDeg((y) => Math.max(-24, y - 6))}
-            title={locale === 'en' ? 'Rotate board left' : 'Putar papan ke kiri'}
+            title={
+              orientationLocked
+                ? locale === 'en'
+                  ? 'Orientation locked'
+                  : 'Orientasi dikunci'
+                : locale === 'en'
+                  ? 'Rotate board left'
+                  : 'Putar papan ke kiri'
+            }
           >
             <RotateCcw size={13} />
           </button>
@@ -3774,6 +3799,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="btn-3d-rot-reset"
             type="button"
             className="board-3d-btn"
+            disabled={orientationLocked}
             onClick={() => {
               setTiltDeg(20)
               setYawDeg(0)
@@ -3786,8 +3812,17 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             id="btn-3d-rot-right"
             type="button"
             className="board-3d-btn"
+            disabled={orientationLocked}
             onClick={() => setYawDeg((y) => Math.min(24, y + 6))}
-            title={locale === 'en' ? 'Rotate board right' : 'Putar papan ke kanan'}
+            title={
+              orientationLocked
+                ? locale === 'en'
+                  ? 'Orientation locked'
+                  : 'Orientasi dikunci'
+                : locale === 'en'
+                  ? 'Rotate board right'
+                  : 'Putar papan ke kanan'
+            }
           >
             <RotateCw size={13} />
           </button>
@@ -4351,49 +4386,59 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           {orientationLocked ? <Lock size={14} /> : <Unlock size={14} />}
         </button>
       </aside>
-      <HardwarePickerModal
-        open={pickerMode !== null}
-        mode={pickerMode ?? 'add'}
-        swapTargetLabel={
-          selectedComp
-            ? locale === 'en'
-              ? selectedComp.labelEn
-              : selectedComp.labelId
-            : undefined
-        }
-        locale={locale}
-        onSelect={(catalogId, watts) => {
-          if (pickerMode === 'swap' && selectedComponentId) {
-            swapComponent(selectedComponentId, catalogId, watts)
-          } else {
-            addCatalogComponent(catalogId, watts)
-          }
-        }}
-        onClose={() => setPickerMode(null)}
-      />
-      <ThreePhaseGuideModal
-        open={academyOpen}
-        locale={locale}
-        activeExercise={activeExercise}
-        onStartTutorial={handleStartThreePhaseTutorial}
-        onClose={() => setAcademyOpen(false)}
-      />
-      <BlueprintImportModal
-        open={blueprintOpen}
-        locale={locale}
-        onApplyLoadout={handleApplyBlueprint}
-        onClose={() => setBlueprintOpen(false)}
-      />
-      <LightingGuidebookModal
-        open={guidebookOpen}
-        activeTab={guidebookTab}
-        onTabChange={setGuidebookTab}
-        locale={locale}
-        activeScenarioId={activeScenarioId}
-        completedScenarioIds={completedScenarioIds}
-        onStartScenario={handleStartBeginnerScenario}
-        onClose={() => setGuidebookOpen(false)}
-      />
+      <Suspense fallback={null}>
+        {pickerMode !== null && (
+          <HardwarePickerModal
+            open={pickerMode !== null}
+            mode={pickerMode}
+            swapTargetLabel={
+              selectedComp
+                ? locale === 'en'
+                  ? selectedComp.labelEn
+                  : selectedComp.labelId
+                : undefined
+            }
+            locale={locale}
+            onSelect={(catalogId, watts) => {
+              if (pickerMode === 'swap' && selectedComponentId) {
+                swapComponent(selectedComponentId, catalogId, watts)
+              } else {
+                addCatalogComponent(catalogId, watts)
+              }
+            }}
+            onClose={() => setPickerMode(null)}
+          />
+        )}
+        {academyOpen && (
+          <ThreePhaseGuideModal
+            open={academyOpen}
+            locale={locale}
+            activeExercise={activeExercise}
+            onStartTutorial={handleStartThreePhaseTutorial}
+            onClose={() => setAcademyOpen(false)}
+          />
+        )}
+        {blueprintOpen && (
+          <BlueprintImportModal
+            open={blueprintOpen}
+            locale={locale}
+            onApplyLoadout={handleApplyBlueprint}
+            onClose={() => setBlueprintOpen(false)}
+          />
+        )}
+        {guidebookOpen && (
+          <LightingGuidebookModal
+            open={guidebookOpen}
+            activeTab={guidebookTab}
+            onTabChange={setGuidebookTab}
+            locale={locale}
+            activeScenarioId={activeScenarioId}
+            completedScenarioIds={completedScenarioIds}
+            onStartScenario={handleStartBeginnerScenario}
+            onClose={() => setGuidebookOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   )
 }

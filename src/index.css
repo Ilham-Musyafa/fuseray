@@ -4333,21 +4333,21 @@
     color: #ffffff;
   }
 
-  /* 1-Row Mentor AI Header (no wrapping at 1280px & 1440px) */
+  /* 1-Row Mentor AI Header (no wrapping or crowding at 1280px & 1440px) */
   .mentor-head {
     flex-wrap: nowrap;
-    gap: 0.4rem;
+    gap: 0.5rem;
     min-inline-size: 0;
   }
 
   .mentor-title {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: 0.9rem;
     white-space: nowrap;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    gap: 0.36rem;
+    gap: 0.32rem;
   }
 
   .mentor-title svg {
@@ -4357,8 +4357,8 @@
   .run-ai-btn {
     white-space: nowrap;
     flex-shrink: 0;
-    padding: 0.26rem 0.56rem;
-    font-size: 0.72rem;
+    padding: 0.24rem 0.52rem;
+    font-size: 0.7rem;
   }
 
   /* Canvas Anti-Overlap Lanes */

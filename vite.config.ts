@@ -23,7 +23,7 @@ export default defineConfig({
         name: 'FuseRay — Interactive Electrical Wiring Lab & AI Mentor',
         short_name: 'FuseRay',
         description:
-          'Safe, interactive IEC/PUIL electrical wiring simulator with a coordinated 3-Agent AI fault troubleshooter for vocational students.',
+          'Safe, interactive IEC/PUIL lighting & 3-phase electrical wiring simulator with a 3-Agent Socratic AI mentor, offline blueprint importer, and beginner workbook.',
         theme_color: '#0E1116',
         background_color: '#0E1116',
         display: 'standalone',
@@ -57,4 +57,22 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler|zustand)[\\/]/,
+            },
+            {
+              name: 'vendor-icons',
+              test: /node_modules[\\/]lucide-react[\\/]/,
+            },
+          ],
+        },
+      },
+    },
+  },
 })
