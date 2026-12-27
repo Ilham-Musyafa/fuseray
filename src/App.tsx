@@ -6,6 +6,7 @@ import {
   Cpu,
   Download,
   Moon,
+  MoreHorizontal,
   Power,
   Printer,
   Save,
@@ -97,6 +98,9 @@ export function App() {
   } = useLabStore()
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const dockMoreBtnRef = useRef<HTMLButtonElement | null>(null)
+  const dockMenuRef = useRef<HTMLDivElement | null>(null)
+  const [dockMenuOpen, setDockMenuOpen] = useState(false)
   const [mentorReport, setMentorReport] = useState<MentorPipelineResult | null>(
     null,
   )
@@ -110,6 +114,73 @@ export function App() {
   )
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [saveFeedback, setSaveFeedback] = useState(false)
+
+  useEffect(() => {
+    const menuEl = dockMenuRef.current
+    if (!menuEl) return
+
+    const onToggle = (event: Event) => {
+      const toggleEvent = event as Event & { newState?: string }
+      const isOpen = toggleEvent.newState === 'open'
+      setDockMenuOpen(isOpen)
+      if (!isOpen) return
+
+      const supportsAnchor =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('position-area', 'block-start')
+
+      if (!supportsAnchor && dockMoreBtnRef.current) {
+        const rect = dockMoreBtnRef.current.getBoundingClientRect()
+        menuEl.style.position = 'fixed'
+        menuEl.style.top = 'auto'
+        menuEl.style.left = 'auto'
+        menuEl.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
+        menuEl.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 8)}px`
+      } else {
+        menuEl.style.top = ''
+        menuEl.style.left = ''
+        menuEl.style.right = ''
+        menuEl.style.bottom = ''
+      }
+
+      const firstItem = menuEl.querySelector<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      )
+      firstItem?.focus()
+    }
+
+    menuEl.addEventListener('toggle', onToggle)
+    return () => menuEl.removeEventListener('toggle', onToggle)
+  }, [])
+
+  const handleDockMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const menuEl = dockMenuRef.current
+    if (!menuEl) return
+    const items = Array.from(
+      menuEl.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      ),
+    )
+    if (items.length === 0) return
+
+    const currentIndex = items.indexOf(
+      document.activeElement as HTMLButtonElement,
+    )
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      items[(currentIndex + 1) % items.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      items[(currentIndex - 1 + items.length) % items.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      items[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      items[items.length - 1]?.focus()
+    }
+  }
 
   const buildCurrentProjectInput = useCallback(
     (name: string) => ({
@@ -678,7 +749,10 @@ export function App() {
                 style={swatchStyle}
                 aria-hidden="true"
               />
-              <span>{wireLabel}</span>
+              <span className="wire-label-full">{wireLabel}</span>
+              <span className="wire-label-short" aria-hidden="true">
+                {wire.id}
+              </span>
             </button>
           )
         })}
@@ -706,18 +780,27 @@ export function App() {
           }
         >
           <Power size={14} />
-          <span>
+          <span className="dock-label-full">
             {sim.mcbTripped
-              ? locale === 'en'
-                ? '⚡ MCB TRIP! · RESET'
-                : '⚡ MCB TRIP! · RESET'
+              ? '⚡ MCB TRIP · RESET'
               : mcbClosed
                 ? locale === 'en'
-                  ? '⏹ Live Sim · MCB ON'
-                  : '⏹ Simulasi Aktif · ON'
+                  ? '⏹ Live Sim · ON'
+                  : '⏹ Simulasi Aktif'
                 : locale === 'en'
-                  ? '▶ Start Sim · MCB OFF'
-                  : '▶ Mulai Simulasi · OFF'}
+                  ? '▶ Start Sim'
+                  : '▶ Mulai Simulasi'}
+          </span>
+          <span className="dock-label-short" aria-hidden="true">
+            {sim.mcbTripped
+              ? '⚡ RESET'
+              : mcbClosed
+                ? locale === 'en'
+                  ? '⏹ Live'
+                  : '⏹ Aktif'
+                : locale === 'en'
+                  ? '▶ Sim'
+                  : '▶ Simulasi'}
           </span>
         </button>
 
@@ -727,9 +810,11 @@ export function App() {
           className="clear-dock-btn"
           disabled={wires.length === 0}
           onClick={clearWires}
+          aria-label={t.clearWires}
+          title={t.clearWires}
         >
           <Trash2 size={14} />
-          <span>{t.clearWires}</span>
+          <span className="dock-action-label">{t.clearWires}</span>
         </button>
 
         <span className="dock-divider" aria-hidden="true" />
@@ -739,6 +824,11 @@ export function App() {
           type="button"
           className={saveFeedback ? 'wire-pill save-dock-btn save-dock-saved' : 'wire-pill save-dock-btn'}
           onClick={() => setSaveModalOpen(true)}
+          aria-label={
+            locale === 'en'
+              ? 'Save or load circuit projects'
+              : 'Simpan atau muat proyek rangkaian'
+          }
           title={
             locale === 'en'
               ? 'Save or Load your circuit projects (Ctrl+S)'
@@ -746,7 +836,7 @@ export function App() {
           }
         >
           <Save size={14} />
-          <span>
+          <span className="dock-action-label">
             {saveFeedback
               ? locale === 'en'
                 ? 'Saved!'
@@ -762,27 +852,99 @@ export function App() {
         </button>
 
         <button
-          id="btn-export-json"
+          ref={dockMoreBtnRef}
+          id="btn-dock-more"
           type="button"
-          className="wire-pill"
-          disabled={wires.length === 0}
-          onClick={handleExportLoadout}
-          title={locale === 'en' ? 'Export current wiring as JSON loadout' : 'Unduh rangkaian saat ini sebagai file JSON'}
+          className="wire-pill dock-more-btn"
+          aria-haspopup="menu"
+          aria-expanded={dockMenuOpen}
+          aria-controls="dock-more-menu"
+          aria-label={
+            locale === 'en'
+              ? 'More actions: Export, Import, Report'
+              : 'Menu lainnya: Ekspor, Impor, Laporan'
+          }
+          title={
+            locale === 'en'
+              ? 'Export JSON, Import JSON, or Print Lab Report'
+              : 'Ekspor JSON, Impor JSON, atau Cetak Laporan Praktikum'
+          }
+          onClick={() => dockMenuRef.current?.togglePopover()}
         >
-          <Download size={14} />
-          <span>{locale === 'en' ? 'Export' : 'Ekspor'}</span>
+          <MoreHorizontal size={15} />
+          <span className="dock-action-label">
+            {locale === 'en' ? 'More' : 'Menu'}
+          </span>
         </button>
 
-        <button
-          id="btn-import-json"
-          type="button"
-          className="wire-pill"
-          onClick={() => fileInputRef.current?.click()}
-          title={locale === 'en' ? 'Load a saved FuseRay JSON circuit file' : 'Muat file soal rangkaian JSON FuseRay'}
+        <div
+          ref={dockMenuRef}
+          id="dock-more-menu"
+          popover="auto"
+          role="menu"
+          aria-labelledby="btn-dock-more"
+          className="dock-more-menu"
+          onKeyDown={handleDockMenuKeyDown}
         >
-          <Upload size={14} />
-          <span>{locale === 'en' ? 'Import' : 'Impor'}</span>
-        </button>
+          <button
+            id="btn-export-json"
+            type="button"
+            role="menuitem"
+            className="dock-menu-item"
+            disabled={wires.length === 0}
+            onClick={() => {
+              dockMenuRef.current?.hidePopover()
+              handleExportLoadout()
+            }}
+            title={
+              locale === 'en'
+                ? 'Export current wiring as JSON loadout'
+                : 'Unduh rangkaian saat ini sebagai file JSON'
+            }
+          >
+            <Download size={14} />
+            <span>{locale === 'en' ? 'Export JSON' : 'Ekspor JSON'}</span>
+          </button>
+
+          <button
+            id="btn-import-json"
+            type="button"
+            role="menuitem"
+            className="dock-menu-item"
+            onClick={() => {
+              dockMenuRef.current?.hidePopover()
+              fileInputRef.current?.click()
+            }}
+            title={
+              locale === 'en'
+                ? 'Load a saved FuseRay JSON circuit file'
+                : 'Muat file soal rangkaian JSON FuseRay'
+            }
+          >
+            <Upload size={14} />
+            <span>{locale === 'en' ? 'Import JSON' : 'Impor JSON'}</span>
+          </button>
+
+          <button
+            id="btn-print-report"
+            type="button"
+            role="menuitem"
+            className="dock-menu-item"
+            onClick={() => {
+              dockMenuRef.current?.hidePopover()
+              window.print()
+            }}
+            title={
+              locale === 'en'
+                ? 'Print or Save PDF Vocational Lab Report'
+                : 'Cetak atau Simpan PDF Laporan Praktikum'
+            }
+          >
+            <Printer size={14} />
+            <span>{locale === 'en' ? 'Lab Report (PDF)' : 'Laporan Praktikum'}</span>
+          </button>
+        </div>
+
         <input
           ref={fileInputRef}
           type="file"
@@ -791,21 +953,6 @@ export function App() {
           style={{ display: 'none' }}
           aria-label="Import FuseRay JSON Loadout"
         />
-
-        <button
-          id="btn-print-report"
-          type="button"
-          className="wire-pill"
-          onClick={() => window.print()}
-          title={
-            locale === 'en'
-              ? 'Print or Save PDF Vocational Lab Report'
-              : 'Cetak atau Simpan PDF Laporan Praktikum'
-          }
-        >
-          <Printer size={14} />
-          <span>{locale === 'en' ? 'Report' : 'Laporan'}</span>
-        </button>
       </footer>
 
       <SkillTierModal
