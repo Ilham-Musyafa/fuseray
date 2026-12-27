@@ -26,7 +26,9 @@ export type PresetKind = 'correct' | 'short' | 'neutral-switch'
 
 export type ComponentKind =
   | 'supply'
+  | 'supply-3p'
   | 'mcb'
+  | 'mcb-3p'
   | 'elcb'
   | 'rcbo'
   | 'kwh-meter'
@@ -163,6 +165,8 @@ export type ViolationCode =
   | 'NEUTRAL_EARTH_BRIDGE'
   | 'WIRE_COLOR_MISMATCH'
   | 'MISSING_SELF_HOLDING'
+  | 'MISSING_INTERLOCK'
+  | 'SINGLE_PHASING_FAULT'
   | 'TOR_TRIPPED'
   | 'ELCB_TRIPPED'
   | 'SERIES_LOAD_WARNING'
@@ -197,6 +201,7 @@ export interface SimulationResult {
   kwhTamperAlert: boolean
   motorRunning: boolean
   motorDirection: 'off' | 'cw' | 'ccw'
+  motorPhaseLoss: boolean
   energizedLampIds: string[]
   dimLampIds: string[]
   dimmerBrightnessMap: Record<string, number>
@@ -204,6 +209,9 @@ export interface SimulationResult {
   groundedSocketIds: string[]
   activeWireIds: string[]
   livePhaseNodes: string[]
+  phaseL1Nodes: string[]
+  phaseL2Nodes: string[]
+  phaseL3Nodes: string[]
   liveNeutralNodes: string[]
   liveEarthNodes: string[]
   openNeutralLiveNodes: string[]

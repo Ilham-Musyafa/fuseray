@@ -68,6 +68,8 @@ export function buildQuickPromptChips(
   const chips: SocraticPromptChip[] = []
   const selected = components.find((c) => c.id === selectedComponentId)
 
+  const hasMotor3p = components.some((c) => c.kind === 'motor3p')
+
   if (sim.shortCircuit || sim.violations.length > 0) {
     chips.push({
       id: 'chip-socratic-hint',
@@ -76,13 +78,24 @@ export function buildQuickPromptChips(
       questionEn: 'What electrical fault is happening on my board right now? Guide me step by step without giving away the full answer.',
       questionId: 'Apa kesalahan listrik yang terjadi di papan saya sekarang? Bimbing saya tanpa langsung membocorkan semua jawaban.',
     })
-  } else if (wiresCount === 0 || sim.energizedLampIds.length === 0) {
+  } else if (
+    wiresCount === 0 ||
+    (hasMotor3p ? !sim.motorRunning : sim.energizedLampIds.length === 0)
+  ) {
     chips.push({
       id: 'chip-why-off',
-      labelEn: "Why isn't my lamp turning on?",
-      labelId: 'Kenapa lampu belum menyala?',
-      questionEn: "Why isn't my circuit or lamp turning on right now? What should I inspect first?",
-      questionId: 'Kenapa rangkaian atau lampu saya belum menyala sekarang? Apa yang harus saya cek duluan?',
+      labelEn: hasMotor3p
+        ? "Why isn't my 3Φ motor spinning?"
+        : "Why isn't my lamp turning on?",
+      labelId: hasMotor3p
+        ? 'Kenapa motor 3Φ belum berputar?'
+        : 'Kenapa lampu belum menyala?',
+      questionEn: hasMotor3p
+        ? "Why isn't my 3-phase motor spinning right now? What should I inspect first?"
+        : "Why isn't my circuit or lamp turning on right now? What should I inspect first?",
+      questionId: hasMotor3p
+        ? 'Kenapa motor 3-phase saya belum berputar sekarang? Apa yang harus saya cek duluan?'
+        : 'Kenapa rangkaian atau lampu saya belum menyala sekarang? Apa yang harus saya cek duluan?',
     })
   } else {
     chips.push({
@@ -101,6 +114,14 @@ export function buildQuickPromptChips(
       labelId: `Jelaskan pin ${selected.tag}`,
       questionEn: `Explain the terminal pins and real-world function of ${selected.tag} (${selected.labelEn}).`,
       questionId: `Jelaskan fungsi terminal pin dan cara kerja alat ${selected.tag} (${selected.labelId}) di dunia nyata.`,
+    })
+  } else if (hasMotor3p) {
+    chips.push({
+      id: 'chip-explain-interlock',
+      labelEn: 'How do 21–22 NC & 3Φ work?',
+      labelId: 'Cara kerja interlock 21–22?',
+      questionEn: 'Explain how 3-phase motor reversal (L1-L3 swap) and 21-22 NC electrical interlock prevent 400V short circuits.',
+      questionId: 'Jelaskan cara membalik arah motor 3-phase (tukar L1-L3) dan fungsi interlock 21-22 NC mencegah korsleting 400V.',
     })
   } else {
     chips.push({
@@ -260,11 +281,36 @@ export function buildLocalSocraticReply(
     }
   }
 
+  // 3b. 3-Phase Interlock (21-22 NC), Phase Reversal (L1-L3), or Single-Phasing Q&A
+  if (
+    /\b(interlock|21|22|single.?phas|hilang fasa|balik arah|revers|3.?phase|3\s*fasa|400v|u1|v1|w1)\b/i.test(
+      q,
+    )
+  ) {
+    const km1Interlock = findFirstPin(components, ['contactor'], '21')
+    const motorPin = findFirstPin(components, ['motor3p'], 'U1')
+    return {
+      provider: 'socratic-local',
+      answer: isEn
+        ? `A 400V 3-phase induction motor needs 3 distinct phases (L1 Red → U1, L2 Brown → V1, L3 Black → W1) — with NO Neutral wire! Swapping any two phases (L1 ↔ L3 via KM2) reverses rotation from CW ↻ to CCW ↺. Because KM1 and KM2 would directly short L1 ↔ L3 at 400V if closed together, each coil MUST run through the opposite contactor's NC contact (21–22 NC) as an electrical interlock.`
+        : `Motor induksi 3-phase 400V membutuhkan 3 fasa berbeda (L1 Merah → U1, L2 Cokelat → V1, L3 Hitam → W1) — TANPA kabel Netral! Menukar 2 fasa (L1 ↔ L3 lewat KM2) langsung membalik putaran dari CW ↻ ke CCW ↺. Agar KM1 dan KM2 tidak pernah aktif bersamaan (yang memicu korsleting antar-fasa 400V!), setiap koil WAJIB melewati kontak NC (21–22) kontaktor lawannya sebagai interlock elektrik.`,
+      socraticQuestion: isEn
+        ? `Try running KM1 (FWD) and observe its "21–22 NC: LOCK" badge—what happens if you press S2 REV while KM1 is latched, and what voltage does the AVO Meter read between L1 and L2?`
+        : `Coba jalankan KM1 (FWD) dan perhatikan indikator "21–22 NC: LOCK"—apa yang terjadi saat Anda menekan S2 REV ketika KM1 aktif, dan berapa volt terbaca di AVO Meter antara L1 dan L2?`,
+      focusPins: [km1Interlock, motorPin].filter(Boolean) as string[],
+      suggestedTool: 'avo',
+      referencedRule: 'IEC 60947-4-1 · 3Φ Interlock & Phase Sequence',
+    }
+  }
+
   // 4. Live Circuit Diagnostics — inspect actual faults & power flow on the board!
   if (wires.length === 0) {
     const startPins = [
-      findFirstPin(components, ['supply'], 'L'),
-      findFirstPin(components, ['mcb', 'rcbo'], 'IN') ?? findFirstPin(components, ['rcbo'], 'LIN'),
+      findFirstPin(components, ['supply-3p'], 'L1') ??
+        findFirstPin(components, ['supply'], 'L'),
+      findFirstPin(components, ['mcb-3p'], 'L1') ??
+        findFirstPin(components, ['mcb', 'rcbo'], 'IN') ??
+        findFirstPin(components, ['rcbo'], 'LIN'),
     ].filter(Boolean) as string[]
     return {
       provider: 'socratic-local',
@@ -282,14 +328,23 @@ export function buildLocalSocraticReply(
 
   if (sim.shortCircuit) {
     const scViolation = sim.violations.find((v) => v.code === 'SHORT_CIRCUIT')
+    const isPhaseToPhase = Boolean(scViolation?.titleEn.includes('400V'))
     return {
       provider: 'socratic-local',
-      answer: isEn
-        ? `Your MCB tripped immediately because Live Phase (${supplyVoltage}V) has a direct zero-resistance bridge to Neutral or PE without passing through a load (lamp/socket/motor).`
-        : `MCB langsung TRIP karena jalur Fasa (${supplyVoltage}V) bertemu langsung dengan Netral atau Ground PE tanpa melewati beban (lampu/stop kontak/motor), memicu lonjakan arus hubung singkat.`,
-      socraticQuestion: isEn
-        ? `Trace the red Phase wires leaving the MCB—which wire accidentally lands directly on a blue Neutral (N) or green PE terminal?`
-        : `Telusuri kabel Fasa yang keluar dari MCB—kabel mana yang tidak sengaja langsung menancap ke terminal Netral (N) atau Ground (PE)?`,
+      answer: isPhaseToPhase
+        ? isEn
+          ? `Your 3-Pole MCB tripped instantaneously on a violent 400V Phase-to-Phase short circuit! Two different live phases (e.g., L1 ↔ L2 or L1 ↔ L3) collided directly without load impedance.`
+          : `MCB 3-Phase langsung TRIP seketika karena korsleting antar-fasa 400V! Dua fasa bertegangan berbeda (misalnya R ↔ S atau R ↔ T) bertemu langsung tanpa beban.`
+        : isEn
+          ? `Your MCB tripped immediately because Live Phase (${supplyVoltage}V) has a direct zero-resistance bridge to Neutral or PE without passing through a load (lamp/socket/motor).`
+          : `MCB langsung TRIP karena jalur Fasa (${supplyVoltage}V) bertemu langsung dengan Netral atau Ground PE tanpa melewati beban (lampu/stop kontak/motor), memicu lonjakan arus hubung singkat.`,
+      socraticQuestion: isPhaseToPhase
+        ? isEn
+          ? `Check your 3-phase power wires (L1/L2/L3) and verify that KM1 and KM2 cannot close simultaneously—is the 21–22 NC electrical interlock wired?`
+          : `Periksa kabel fasa R/S/T Anda dan pastikan KM1 & KM2 tidak dapat aktif bersamaan—apakah interlock elektrik 21–22 NC sudah terpasang?`
+        : isEn
+          ? `Trace the red Phase wires leaving the MCB—which wire accidentally lands directly on a blue Neutral (N) or green PE terminal?`
+          : `Telusuri kabel Fasa yang keluar dari MCB—kabel mana yang tidak sengaja langsung menancap ke terminal Netral (N) atau Ground (PE)?`,
       focusPins: scViolation?.affectedPins ?? ['mcb1:OUT', 'pln:N'],
       suggestedTool: 'mcb',
       referencedRule: 'IEC 60364-4-43 · Short-Circuit Protection',
