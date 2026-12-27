@@ -166,6 +166,50 @@ function buildCurvedWirePath(
   return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`
 }
 
+interface Row1Box {
+  left: number
+  right: number
+}
+
+function findClearRiserX(
+  preferredX: number,
+  row1Boxes: Row1Box[],
+  indexOffset: number,
+): number {
+  if (row1Boxes.length === 0) return preferredX
+  const sorted = [...row1Boxes].sort((a, b) => a.left - b.left)
+  const candidates: { center: number; halfWidth: number }[] = [
+    { center: Math.max(12, sorted[0].left - 16), halfWidth: 10 },
+  ]
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const gap = sorted[i + 1].left - sorted[i].right
+    if (gap >= 14) {
+      candidates.push({
+        center: (sorted[i].right + sorted[i + 1].left) / 2,
+        halfWidth: Math.max(4, gap / 2 - 5),
+      })
+    }
+  }
+  candidates.push({
+    center: Math.min(1184, sorted[sorted.length - 1].right + 18),
+    halfWidth: 12,
+  })
+
+  let best = candidates[0]
+  let bestDist = Math.abs(preferredX - best.center)
+  for (const c of candidates) {
+    const d = Math.abs(preferredX - c.center)
+    if (d < bestDist) {
+      best = c
+      bestDist = d
+    }
+  }
+
+  const spread = ((indexOffset % 5) - 2) * 4.5
+  const clampedSpread = Math.max(-best.halfWidth, Math.min(best.halfWidth, spread))
+  return Math.round(best.center + clampedSpread)
+}
+
 function buildWirePath(
   x1: number,
   y1: number,
@@ -175,6 +219,7 @@ function buildWirePath(
   routingStyle: WireRoutingStyle = 'duct90',
   waypoints?: WirePoint[],
   pinFanX = 0,
+  row1Boxes: Row1Box[] = [],
 ): string {
   if (waypoints && waypoints.length > 0) {
     return buildRoundedPolyline([{ x: x1, y: y1 }, ...waypoints, { x: x2, y: y2 }], 11)
@@ -184,32 +229,51 @@ function buildWirePath(
     return buildCurvedWirePath(x1, y1, x2, y2, indexOffset)
   }
 
-  // 90-degree Industrial Panel Duct routing with clean 9.5px wire separation lanes
+  // 90-degree Industrial Panel Duct routing with clean wire separation lanes
   const laneY = 248 + (indexOffset % 7) * 9.5
   const stemX1 = x1 + pinFanX
   const stemX2 = x2 - pinFanX * 0.45
 
-  // Top-row bottom pin (e.g. PLN L1) going to top-row top pin (e.g. MCB IN)
-  if (y1 > 175 && y1 < 250 && y2 < 120) {
-    const gapX = Math.min(x1, x2) + Math.abs(x2 - x1) * 0.6 + (indexOffset % 3) * 8
-    const dropY = y1 + 24 + (indexOffset % 3) * 6
-    const topY = y2 - 22 - (indexOffset % 3) * 6
-    return buildRoundedPolyline(
-      [
-        { x: x1, y: y1 },
-        { x: x1, y: dropY },
-        { x: gapX, y: dropY },
-        { x: gapX, y: topY },
-        { x: x2, y: topY },
-        { x: x2, y: y2 },
-      ],
-      10,
-    )
+  // One pin is on the TOP edge of Row 1 (y < 120) and the other pin is BELOW Row 1 (y > 175):
+  // Route through a clear vertical inter-module riser gap & top bus channel so ZERO wires cross faceplates!
+  const p1IsTop = y1 < 120 && y2 > 175
+  const p2IsTop = y2 < 120 && y1 > 175
+  if (p1IsTop || p2IsTop) {
+    const botX = p2IsTop ? x1 : x2
+    const botY = p2IsTop ? y1 : y2
+    const topX = p2IsTop ? x2 : x1
+    const topY = p2IsTop ? y2 : y1
+
+    const preferredX =
+      row1Boxes.length > 0
+        ? topX * 0.72 + botX * 0.28
+        : Math.min(botX, topX) + Math.abs(topX - botX) * 0.6
+    const riserX =
+      row1Boxes.length > 0
+        ? findClearRiserX(preferredX, row1Boxes, indexOffset)
+        : Math.round(preferredX + (indexOffset % 3) * 8)
+
+    const ductY =
+      botY < 255
+        ? Math.round(botY + 20 + (indexOffset % 5) * 6.5)
+        : Math.round(248 + (indexOffset % 7) * 8.5)
+    // Keep top horizontal bus neatly between Row-1 captions (y≈44) and Row-1 top edge (y=72)
+    const topBusY = Math.round(Math.max(49, topY - 24 - (indexOffset % 4) * 4.5))
+
+    const orderedPts: WirePoint[] = [
+      { x: botX, y: botY },
+      { x: botX, y: ductY },
+      { x: riserX, y: ductY },
+      { x: riserX, y: topBusY },
+      { x: topX, y: topBusY },
+      { x: topX, y: topY },
+    ]
+    return buildRoundedPolyline(p1IsTop ? orderedPts.reverse() : orderedPts, 9)
   }
 
-  // Both pins near top of MCBs (e.g. Q1 IN -> Q2 IN busbar jumper)
+  // Both pins near top of Row 1 (e.g. Q1 IN -> Q2 IN busbar jumper)
   if (y1 < 120 && y2 < 120) {
-    const busY = Math.min(y1, y2) - 24 - (indexOffset % 4) * 9
+    const busY = Math.min(y1, y2) - 24 - (indexOffset % 4) * 6
     return buildRoundedPolyline(
       [
         { x: x1, y: y1 },
@@ -436,6 +500,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const selectedComp = effectiveComponents.find((c) => c.id === selectedComponentId)
   const nonSwappableKinds = new Set([
     'supply',
+    'supply-3p',
+    'mcb-3p',
     'tor',
     'pb-stop',
     'pb-start',
@@ -609,7 +675,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     connectedCompIds.add(w.toComponentId)
   }
   const allMcbIds = effectiveComponents
-    .filter((c) => c.kind === 'mcb' || c.kind === 'rcbo')
+    .filter((c) => c.kind === 'mcb' || c.kind === 'mcb-3p' || c.kind === 'rcbo')
     .map((c) => c.id)
 
   // Compute reactive ambient room light pools (warm 2700K, cool 6500K, emergency green)
@@ -1040,12 +1106,31 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         )
       : mcbClosed && !sim.mcbTripped)
 
-  const measurePotentialBetween = (k1: string, k2: string): boolean => {
-    const isHot = (k: string) =>
-      sim.livePhaseNodes.includes(k) || sim.openNeutralLiveNodes.includes(k)
+  const getNodePhase = (k: string): 'L1' | 'L2' | 'L3' | null => {
+    if (sim.phaseL1Nodes.includes(k)) return 'L1'
+    if (sim.phaseL2Nodes.includes(k)) return 'L2'
+    if (sim.phaseL3Nodes.includes(k)) return 'L3'
+    if (sim.livePhaseNodes.includes(k) || sim.openNeutralLiveNodes.includes(k)) {
+      return 'L1'
+    }
+    return null
+  }
+
+  const measureVoltageBetween = (k1: string, k2: string): number => {
+    const p1 = getNodePhase(k1)
+    const p2 = getNodePhase(k2)
+    // True 3-Phase Line-to-Line voltage (√3 × V_LN ≈ 400V at 230V IEC/PUIL)
+    if (p1 && p2 && p1 !== p2) {
+      return standardSpec.voltage === 230
+        ? 400
+        : Math.round(standardSpec.voltage * Math.sqrt(3))
+    }
     const isReturnRef = (k: string) =>
       sim.liveNeutralNodes.includes(k) || sim.liveEarthNodes.includes(k)
-    return (isHot(k1) && isReturnRef(k2)) || (isHot(k2) && isReturnRef(k1))
+    if ((p1 && isReturnRef(k2)) || (p2 && isReturnRef(k1))) {
+      return standardSpec.voltage
+    }
+    return 0
   }
 
   const onBoardPinClick = (componentId: string, pinId: string) => {
@@ -1069,7 +1154,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         const k1 = `${activeRedProbe.componentId}:${activeRedProbe.pinId}`
         const k2 = `${componentId}:${pinId}`
         if (anyLiveBreaker) {
-          playTestpenBeep(soundEnabled, measurePotentialBetween(k1, k2))
+          playTestpenBeep(soundEnabled, measureVoltageBetween(k1, k2) > 0)
         } else {
           const isCont = checkBoardContinuity(
             effectiveComponents,
@@ -1133,12 +1218,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     const k1 = `${activeRedProbe.componentId}:${activeRedProbe.pinId}`
     const k2 = `${activeBlackProbe.componentId}:${activeBlackProbe.pinId}`
     if (anyLiveBreaker) {
-      const hasFullVolt = measurePotentialBetween(k1, k2)
-      const volts = hasFullVolt ? `${standardSpec.voltage}.0 V AC` : '0.0 V AC'
+      const measuredV = measureVoltageBetween(k1, k2)
+      const volts = measuredV > 0 ? `${measuredV}.0 V AC` : '0.0 V AC'
       return {
-        mode: 'AC VOLT',
+        mode: measuredV >= 350 ? '3Φ L–L VOLT' : 'AC VOLT',
         value: volts,
-        alert: hasFullVolt,
+        alert: measuredV > 0,
         pins: `${k1} ↔ ${k2}`,
       }
     }
@@ -2085,7 +2170,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
 
         {/* Volumetric 3D / 2.5D Hardware Components */}
         {effectiveComponents.map((comp) => {
-          const isBreakerKind = comp.kind === 'mcb' || comp.kind === 'rcbo'
+          const isBreakerKind =
+            comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'rcbo'
           const isThisMcbClosed = isBreakerKind
             ? (mcbStates[comp.id] ?? mcbClosed)
             : mcbClosed
@@ -2109,6 +2195,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               isThisContactorLatched={sim.latchedContactorIds.includes(comp.id)}
               motorRunning={sim.motorRunning}
               motorDirection={sim.motorDirection}
+              motorPhaseLoss={sim.motorPhaseLoss}
               loadWatts={sim.loadWatts}
               loadAmps={sim.loadAmps}
               kwhTamperAlert={sim.kwhTamperAlert}
@@ -2181,6 +2268,10 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                   ? (slotIdx - (totalOnFromPin - 1) / 2) * 8.5
                   : 0
 
+              const row1Boxes: Row1Box[] = effectiveComponents
+                .filter((c) => c.y < 200)
+                .map((c) => ({ left: c.x, right: c.x + c.width }))
+
               const d = buildWirePath(
                 p1.x,
                 p1.y,
@@ -2190,6 +2281,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 wireRoutingStyle,
                 wire.waypoints,
                 pinFanX,
+                row1Boxes,
               )
               // Never fall back to live wireColorOverrides so changing Wire Color Studio
               // only affects newly drawn wires (and Paint mode), never existing wires.

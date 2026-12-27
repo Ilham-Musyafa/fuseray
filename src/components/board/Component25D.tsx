@@ -24,6 +24,7 @@ interface Component25DProps {
   isThisContactorLatched?: boolean
   motorRunning?: boolean
   motorDirection?: 'off' | 'cw' | 'ccw'
+  motorPhaseLoss?: boolean
   loadWatts?: number
   loadAmps?: number
   kwhTamperAlert?: boolean
@@ -81,6 +82,7 @@ export function Component25D({
   isThisContactorLatched,
   motorRunning = false,
   motorDirection = 'off',
+  motorPhaseLoss = false,
   loadWatts = 0,
   loadAmps = 0,
   kwhTamperAlert = false,
@@ -123,9 +125,11 @@ export function Component25D({
   const isLight = theme === 'light'
   const isPeBus = kind === 'pe-bus'
   const isNBus = kind === 'n-bus'
+  const isSupplyKind = kind === 'supply' || kind === 'supply-3p'
   const isDinHardware =
-    kind === 'supply' ||
+    isSupplyKind ||
     kind === 'mcb' ||
+    kind === 'mcb-3p' ||
     kind === 'elcb' ||
     kind === 'rcbo' ||
     kind === 'kwh-meter' ||
@@ -135,7 +139,14 @@ export function Component25D({
     kind === 'contactor' ||
     isPeBus ||
     isNBus
-  const cornerRx = kind === 'mcb' || kind === 'rcbo' || kind === 'impulse-relay' || kind === 'spd-1p' ? 6 : 10
+  const cornerRx =
+    kind === 'mcb' ||
+    kind === 'mcb-3p' ||
+    kind === 'rcbo' ||
+    kind === 'impulse-relay' ||
+    kind === 'spd-1p'
+      ? 6
+      : 10
   const boxWalls = proj.is3D
     ? buildBox3DWalls(width, height, proj.liftX, proj.liftY, cornerRx)
     : null
@@ -263,7 +274,7 @@ export function Component25D({
             y1={height + proj.liftY * 0.5}
             x2={width + proj.liftX * 0.5 - 10}
             y2={height + proj.liftY * 0.5}
-            stroke={kind === 'supply' ? '#475569' : '#64748B'}
+            stroke={isSupplyKind ? '#475569' : '#64748B'}
             strokeOpacity={0.42}
             strokeWidth={1.05}
             strokeLinecap="round"
@@ -275,7 +286,7 @@ export function Component25D({
               y1={boxWalls.bevelCrease.y1}
               x2={boxWalls.bevelCrease.x2}
               y2={boxWalls.bevelCrease.y2}
-              stroke={kind === 'supply' ? '#64748B' : '#FFFFFF'}
+              stroke={isSupplyKind ? '#64748B' : '#FFFFFF'}
               strokeOpacity={0.5}
               strokeWidth={1}
             />
@@ -317,7 +328,7 @@ export function Component25D({
               Z
             `}
             fill={
-              kind === 'supply' || kind === 'kwh-meter'
+              isSupplyKind || kind === 'kwh-meter'
                 ? '#141923'
                 : isPeBus
                   ? '#14532D'
@@ -325,7 +336,7 @@ export function Component25D({
                     ? '#0C4A6E'
                     : '#94A3B8'
             }
-            opacity={kind === 'supply' || kind === 'kwh-meter' ? 0.95 : isPeBus || isNBus ? 0.78 : 0.48}
+            opacity={isSupplyKind || kind === 'kwh-meter' ? 0.95 : isPeBus || isNBus ? 0.78 : 0.48}
           />
         </>
       )}
@@ -510,6 +521,259 @@ export function Component25D({
             {/* Molded insulating barrier fins between L1 / N / PE */}
             <rect x={57} y={102} width={3} height={33} rx={1} fill="#334155" />
             <rect x={103} y={102} width={3} height={33} rx={1} fill="#334155" />
+          </>
+        )}
+
+        {kind === 'supply-3p' && (
+          <>
+            {/* Industrial 400V 3-Phase PHB Main Distribution Feeder (R-S-T-N-PE) */}
+            <rect
+              width={width}
+              height={height}
+              rx={9}
+              fill="url(#supplyBody)"
+              stroke={isSelected ? '#FACC15' : '#475569'}
+              strokeWidth={isSelected ? 2.4 : 1.5}
+            />
+            <rect
+              x={3}
+              y={3}
+              width={width - 6}
+              height={height - 6}
+              rx={7}
+              fill="none"
+              stroke="#64748B"
+              strokeOpacity={0.45}
+              strokeWidth={1}
+            />
+            <circle cx={10} cy={10} r={2.2} fill="#94A3B8" stroke="#0F172A" strokeWidth={0.7} />
+            <circle cx={width - 10} cy={10} r={2.2} fill="#94A3B8" stroke="#0F172A" strokeWidth={0.7} />
+            <text
+              x={20}
+              y={13.5}
+              fill="#94A3B8"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={7}
+              fontWeight={700}
+              letterSpacing={0.5}
+            >
+              3Φ PHB · 400V/230V
+            </text>
+            {/* 3 live phase pilot LEDs (R / S / T) */}
+            <circle cx={width - 37} cy={11} r={2.5} fill="#EF4444" stroke="#FCA5A5" strokeWidth={0.6} />
+            <circle cx={width - 28} cy={11} r={2.5} fill="#D97706" stroke="#FDE68A" strokeWidth={0.6} />
+            <circle cx={width - 19} cy={11} r={2.5} fill="#22C55E" stroke="#86EFAC" strokeWidth={0.6} />
+
+            {/* Backlit 3-Phase Digital Panel Meter LCD */}
+            <rect x={10} y={19} width={width - 20} height={44} rx={5} fill="#0A1916" stroke="#475569" strokeWidth={1.3} />
+            <rect x={12.5} y={21.5} width={width - 25} height={39} rx={3.5} fill="#0E2620" stroke="#10B981" strokeOpacity={0.45} strokeWidth={0.8} />
+            <text
+              x={width / 2}
+              y={38}
+              textAnchor="middle"
+              fill="#FACC15"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={12.5}
+              fontWeight={700}
+            >
+              PLN 400V · 3Φ
+            </text>
+            <text
+              x={width / 2}
+              y={52}
+              textAnchor="middle"
+              fill="#6EE7B7"
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={8}
+              fontWeight={600}
+            >
+              L–L 400V · L–N 230V · 50Hz
+            </text>
+
+            {/* 5 Color-Coded Conductor Badges (R Red, S Brown, T Black, N Blue, PE Green-Yellow) */}
+            {[
+              { x: 9, label: 'R', bar: '#DC2626', stroke: '#DC2626', txt: '#FCA5A5' },
+              { x: 47, label: 'S', bar: '#92400E', stroke: '#B45309', txt: '#FDE68A' },
+              { x: 85, label: 'T', bar: '#334155', stroke: '#64748B', txt: '#E2E8F0' },
+              { x: 123, label: 'N', bar: '#0284C7', stroke: '#0284C7', txt: '#7DD3FC' },
+              { x: 161, label: 'PE', bar: '#16A34A', stroke: '#16A34A', txt: '#86EFAC', stripe: true },
+            ].map((b) => (
+              <g key={b.label}>
+                <rect x={b.x} y={70} width={28} height={18} rx={3} fill="#0F172A" stroke={b.stroke} strokeWidth={1} />
+                <rect x={b.x + 2} y={72} width={24} height={4.5} rx={1} fill={b.bar} />
+                {b.stripe && (
+                  <>
+                    <rect x={b.x + 6} y={72} width={4.5} height={4.5} fill="#FACC15" />
+                    <rect x={b.x + 15} y={72} width={4.5} height={4.5} fill="#FACC15" />
+                  </>
+                )}
+                <text
+                  x={b.x + 14}
+                  y={85}
+                  textAnchor="middle"
+                  fill={b.txt}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={7.2}
+                  fontWeight={700}
+                >
+                  {b.label}
+                </text>
+              </g>
+            ))}
+
+            {/* 5-Bay Recessed Brass Terminal Busbar with Insulating Barrier Ribs */}
+            <rect x={8} y={95} width={width - 16} height={46} rx={5} fill="#0B111C" stroke="#334155" strokeWidth={1} />
+            {[12, 50, 88, 126, 164].map((bx) => (
+              <rect key={bx} x={bx} y={125} width={20} height={12} rx={2} fill="#B45309" opacity={0.75} />
+            ))}
+            {[40, 78, 116, 154].map((fx) => (
+              <rect key={fx} x={fx} y={98} width={2.5} height={40} rx={1} fill="#334155" />
+            ))}
+          </>
+        )}
+
+        {kind === 'mcb-3p' && (
+          <>
+            {/* 3-Pole 54mm Ganged Industrial DIN-Rail Breaker (Schneider Acti9 / ABB 3P C16) */}
+            <rect
+              width={width}
+              height={height}
+              rx={6}
+              fill="url(#breakerBody)"
+              stroke={mcbTripped ? '#DC2626' : isSelected ? '#FACC15' : '#64748B'}
+              strokeWidth={mcbTripped || isSelected ? 2.4 : 1.4}
+            />
+            {/* Top 3-Pole Recessed Terminal Bays (1/L1, 3/L2, 5/L3) */}
+            {[14, 52, 90].map((tx) => (
+              <g key={`top-${tx}`}>
+                <rect x={tx} y={4} width={28} height={24} rx={3.5} fill="#1E293B" stroke="#475569" strokeWidth={0.9} />
+                <rect x={tx + 4} y={8} width={20} height={16} rx={2} fill="#0F172A" />
+                <rect x={tx + 8} y={11} width={12} height={10} rx={1.5} fill="#B45309" opacity={0.55} />
+              </g>
+            ))}
+            {/* Bottom 3-Pole Recessed Terminal Bays (2/T1, 4/T2, 6/T3) */}
+            {[14, 52, 90].map((tx) => (
+              <g key={`bot-${tx}`}>
+                <rect x={tx} y={132} width={28} height={25} rx={3.5} fill="#1E293B" stroke="#475569" strokeWidth={0.9} />
+                <rect x={tx + 4} y={136} width={20} height={17} rx={2} fill="#0F172A" />
+                <rect x={tx + 8} y={139} width={12} height={10} rx={1.5} fill="#B45309" opacity={0.55} />
+              </g>
+            ))}
+
+            {/* Raised Stepped 3-Pole DIN Front Escutcheon with Inter-Pole Molding Grooves */}
+            <g transform={proj.is3D ? `translate(${proj.liftX * 0.16}, -3.2)` : undefined}>
+              <rect x={4} y={32} width={width - 8} height={96} rx={4} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
+              <line x1={47} y1={33} x2={47} y2={127} stroke="#CBD5E1" strokeWidth={1} />
+              <line x1={85} y1={33} x2={85} y2={127} stroke="#CBD5E1" strokeWidth={1} />
+              <rect x={9} y={36} width={16} height={2.5} rx={1} fill="#16A34A" />
+              <text
+                x={66}
+                y={53}
+                textAnchor="middle"
+                fill="#0F172A"
+                fontFamily="Google Sans, system-ui, sans-serif"
+                fontSize={10}
+                fontWeight={800}
+              >
+                {tag} · 400V
+              </text>
+
+              {/* 3 Synchronized Mechanical Red/Green Contact Status Windows */}
+              {[15, 53, 91].map((wx, idx) => (
+                <g key={wx}>
+                  <rect
+                    x={wx}
+                    y={58}
+                    width={26}
+                    height={12}
+                    rx={2}
+                    fill={mcbTripped ? '#DC2626' : mcbClosed ? '#DC2626' : '#16A34A'}
+                    stroke="#334155"
+                    strokeWidth={0.9}
+                    className={mcbTripped ? 'trip-flash' : undefined}
+                  />
+                  <text
+                    x={wx + 13}
+                    y={66.8}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={6.8}
+                    fontWeight={700}
+                  >
+                    {mcbTripped ? 'TRP' : mcbClosed ? `I·${idx + 1}` : 'O'}
+                  </text>
+                </g>
+              ))}
+
+              {/* Interactive Ganged 3-Pole Tie-Bar Toggle Lever */}
+              <g
+                id="mcb-3p-toggle"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleMcb()
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                <rect
+                  x={12}
+                  y={74}
+                  width={108}
+                  height={37}
+                  rx={5}
+                  fill={mcbTripped ? '#FEE2E2' : '#CBD5E1'}
+                  stroke={mcbTripped ? '#DC2626' : '#64748B'}
+                  strokeWidth={mcbTripped ? 1.4 : 1}
+                />
+                {[20, 58, 96].map((tx) => (
+                  <rect key={tx} x={tx} y={78} width={16} height={29} rx={2.5} fill="#475569" />
+                ))}
+                {/* Unified Tie-Bar across all 3 poles */}
+                <g transform={proj.is3D ? `translate(${proj.liftX * 0.14}, -4)` : undefined}>
+                  <rect
+                    x={16}
+                    y={mcbTripped ? 85 : mcbClosed ? 77 : 93}
+                    width={100}
+                    height={16}
+                    rx={3.5}
+                    fill={mcbTripped ? '#7F1D1D' : mcbClosed ? '#1E293B' : '#334155'}
+                    stroke="#0F172A"
+                    strokeWidth={1.1}
+                  />
+                  <rect
+                    x={20}
+                    y={mcbTripped ? 87 : mcbClosed ? 79 : 95}
+                    width={92}
+                    height={3.2}
+                    rx={1.5}
+                    fill={mcbTripped ? '#FCA5A5' : mcbClosed ? '#F59E0B' : '#94A3B8'}
+                  />
+                  <text
+                    x={66}
+                    y={mcbTripped ? 98 : mcbClosed ? 90 : 106}
+                    textAnchor="middle"
+                    fill="#F8FAFC"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={7.2}
+                    fontWeight={700}
+                  >
+                    {mcbTripped ? 'TRIP · CLICK RESET' : mcbClosed ? 'I · 3Φ LIVE' : 'O · OFF'}
+                  </text>
+                </g>
+              </g>
+            </g>
+
+            {/* Side Brass PE DIN-Rail Chassis Earthing Lug */}
+            <rect
+              x={124}
+              y={132}
+              width={24}
+              height={25}
+              rx={3.5}
+              fill="#14532D"
+              stroke="#22C55E"
+              strokeWidth={1}
+            />
           </>
         )}
 
@@ -1599,6 +1863,108 @@ export function Component25D({
                     : true)
           const latchColor = id === 'km2' ? '#7C3AED' : '#16A34A'
           const latchBg = id === 'km2' ? '#F3E8FF' : '#DCFCE7'
+          const isFull3Phase = pins.length >= 10
+          if (isFull3Phase) {
+            return (
+              <>
+                <rect
+                  width={width}
+                  height={height}
+                  rx={10}
+                  fill="url(#breakerBody)"
+                  stroke={isThisLatched ? latchColor : isSelected ? '#FACC15' : '#64748B'}
+                  strokeWidth={isThisLatched || isSelected ? 2.2 : 1.3}
+                />
+                {/* Top & bottom recessed terminal rail bays */}
+                <rect x={8} y={5} width={width - 16} height={24} rx={4} fill="#1E293B" opacity={0.85} />
+                <rect x={8} y={height - 29} width={width - 16} height={24} rx={4} fill="#1E293B" opacity={0.85} />
+
+                {/* Central Industrial Contactor Nameplate (y=46..118, zero badge overlap) */}
+                <rect x={8} y={46} width={width - 16} height={72} rx={6} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
+                <rect x={12} y={50} width={width - 24} height={17} rx={4} fill="#0F172A" />
+                <text
+                  x={width / 2}
+                  y={61.5}
+                  textAnchor="middle"
+                  fill="#F8FAFC"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={8.5}
+                  fontWeight={700}
+                >
+                  {tag} · 400V 3Φ · COIL {standardSpec.voltage}V
+                </text>
+
+                {/* Left: Mechanical Armature Pull-In + 3-Phase Power Pole LEDs */}
+                <rect
+                  x={12}
+                  y={71}
+                  width={106}
+                  height={42}
+                  rx={5}
+                  fill={isThisLatched ? latchBg : '#E2E8F0'}
+                  stroke={isThisLatched ? latchColor : '#94A3B8'}
+                  strokeWidth={1.2}
+                />
+                <rect
+                  x={18}
+                  y={isThisLatched ? 76 : 79}
+                  width={94}
+                  height={16}
+                  rx={3.5}
+                  fill={isThisLatched ? latchColor : '#475569'}
+                />
+                <text
+                  x={65}
+                  y={isThisLatched ? 87 : 90}
+                  textAnchor="middle"
+                  fill="#FFFFFF"
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={8}
+                  fontWeight={700}
+                >
+                  {isThisLatched ? '● LATCHED' : '○ OPEN'}
+                </text>
+                <text
+                  x={65}
+                  y={107}
+                  textAnchor="middle"
+                  fill={isThisLatched ? latchColor : '#475569'}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={7.2}
+                  fontWeight={700}
+                >
+                  {isThisLatched ? '1-2 · 3-4 · 5-6 ON' : '3Φ POLES OPEN'}
+                </text>
+
+                {/* Right: Auxiliary NO 13-14 & NC 21-22 Electrical Interlock Live Readout */}
+                <rect x={124} y={71} width={100} height={19} rx={4} fill={isThisLatched ? '#DCFCE7' : '#F1F5F9'} stroke={isThisLatched ? '#16A34A' : '#94A3B8'} strokeWidth={1} />
+                <text
+                  x={174}
+                  y={83.5}
+                  textAnchor="middle"
+                  fill={isThisLatched ? '#15803D' : '#475569'}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={7.2}
+                  fontWeight={700}
+                >
+                  13–14 NO: {isThisLatched ? 'CLOSED' : 'OPEN'}
+                </text>
+                <rect x={124} y={94} width={100} height={19} rx={4} fill={isThisLatched ? '#FEF3C7' : '#DBEAFE'} stroke={isThisLatched ? '#D97706' : '#2563EB'} strokeWidth={1} />
+                <text
+                  x={174}
+                  y={106.5}
+                  textAnchor="middle"
+                  fill={isThisLatched ? '#B45309' : '#1D4ED8'}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={7.2}
+                  fontWeight={700}
+                >
+                  21–22 NC: {isThisLatched ? 'LOCK' : 'CLOSED'}
+                </text>
+              </>
+            )
+          }
+
           return (
             <>
               <rect
@@ -1824,8 +2190,20 @@ export function Component25D({
               height={height}
               rx={12}
               fill="url(#fixtureBody)"
-              stroke={motorRunning ? '#22C55E' : torTripped ? '#EF4444' : isSelected ? '#FACC15' : '#3B475C'}
-              strokeWidth={motorRunning || torTripped || isSelected ? 2.2 : 1.3}
+              stroke={
+                motorRunning
+                  ? '#22C55E'
+                  : torTripped
+                    ? '#EF4444'
+                    : motorPhaseLoss
+                      ? '#F59E0B'
+                      : isSelected
+                        ? '#FACC15'
+                        : '#3B475C'
+              }
+              strokeWidth={
+                motorRunning || torTripped || motorPhaseLoss || isSelected ? 2.2 : 1.3
+              }
             />
             {/* Cooling fins on motor housing */}
             <line x1={14} y1={58} x2={42} y2={58} stroke="#475569" strokeWidth={2} />
@@ -1839,7 +2217,7 @@ export function Component25D({
               cy={84}
               r={34}
               fill="#0F172A"
-              stroke={motorRunning ? '#22C55E' : '#475569'}
+              stroke={motorRunning ? '#22C55E' : motorPhaseLoss ? '#F59E0B' : '#475569'}
               strokeWidth={2.2}
             />
             <g transform={`translate(${width / 2}, 84)`}>
@@ -1852,13 +2230,43 @@ export function Component25D({
                     : undefined
                 }
               >
-                <rect x={-4} y={-26} width={8} height={52} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
-                <rect x={-26} y={-4} width={52} height={8} rx={3} fill={motorRunning ? (motorDirection === 'ccw' ? '#A855F7' : '#38BDF8') : '#64748B'} />
+                <rect
+                  x={-4}
+                  y={-26}
+                  width={8}
+                  height={52}
+                  rx={3}
+                  fill={
+                    motorRunning
+                      ? motorDirection === 'ccw'
+                        ? '#A855F7'
+                        : '#38BDF8'
+                      : motorPhaseLoss
+                        ? '#F59E0B'
+                        : '#64748B'
+                  }
+                />
+                <rect
+                  x={-26}
+                  y={-4}
+                  width={52}
+                  height={8}
+                  rx={3}
+                  fill={
+                    motorRunning
+                      ? motorDirection === 'ccw'
+                        ? '#A855F7'
+                        : '#38BDF8'
+                      : motorPhaseLoss
+                        ? '#F59E0B'
+                        : '#64748B'
+                  }
+                />
                 <circle r={8} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
               </g>
             </g>
 
-            {/* Pilot Indicator Lamps: RUN (Green) & TRIP (Red) */}
+            {/* Pilot Indicator Lamps: RUN (Green) & TRIP / PHASE FAULT (Red/Amber) */}
             <circle
               cx={width - 22}
               cy={64}
@@ -1882,28 +2290,36 @@ export function Component25D({
               cx={width - 22}
               cy={96}
               r={6}
-              fill={torTripped ? '#EF4444' : '#1E293B'}
+              fill={torTripped ? '#EF4444' : motorPhaseLoss ? '#F59E0B' : '#1E293B'}
               stroke="#64748B"
               strokeWidth={1.2}
-              className={torTripped ? 'trip-flash' : undefined}
+              className={torTripped || motorPhaseLoss ? 'trip-flash' : undefined}
             />
             <text
               x={width - 22}
               y={111}
               textAnchor="middle"
-              fill={torTripped ? '#FCA5A5' : '#64748B'}
+              fill={torTripped ? '#FCA5A5' : motorPhaseLoss ? '#FDE68A' : '#64748B'}
               fontFamily="JetBrains Mono, monospace"
               fontSize={7.5}
               fontWeight={700}
             >
-              TRIP
+              {motorPhaseLoss ? '1Φ!' : 'TRIP'}
             </text>
 
             <text
               x={width / 2}
               y={138}
               textAnchor="middle"
-              fill={motorRunning ? '#86EFAC' : '#CBD5E1'}
+              fill={
+                motorRunning
+                  ? '#86EFAC'
+                  : motorPhaseLoss
+                    ? '#FCD34D'
+                    : torTripped
+                      ? '#FCA5A5'
+                      : '#CBD5E1'
+              }
               fontFamily="JetBrains Mono, monospace"
               fontSize={9.5}
               fontWeight={700}
@@ -1914,7 +2330,9 @@ export function Component25D({
                   : 'M1 · CW ↻ 1500'
                 : torTripped
                   ? 'M1 · TOR TRIP!'
-                  : 'M1 · 1.5kW 3Φ'}
+                  : motorPhaseLoss
+                    ? '⚠ 1Φ LOSS · STALL'
+                    : 'M1 · 400V 3Φ'}
             </text>
           </>
         )}
@@ -2090,7 +2508,10 @@ export function Component25D({
             : (PIN_RING_COLOR[pin.role] ?? '#FACC15')
         const isTopPin = pin.dy < height / 2
         const isMcb = kind === 'mcb'
-        const badgeW = Math.max(22, Math.min(42, Math.ceil(pin.label.length * 6 + 8)))
+        const isDensePins = pins.length >= 10
+        const badgeW = isDensePins
+          ? Math.max(20, Math.min(34, Math.ceil(pin.label.length * 5.2 + 5)))
+          : Math.max(22, Math.min(42, Math.ceil(pin.label.length * 6 + 8)))
         const labelX = isMcb
           ? pin.id === 'PE'
             ? 23
@@ -2183,7 +2604,7 @@ export function Component25D({
                     : '#F1F5F9'
               }
               fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
+              fontSize={isDensePins ? 7.5 : 8.5}
               fontWeight={700}
               pointerEvents="none"
             >
@@ -2242,7 +2663,12 @@ export function Component25D({
         x={width / 2 + (y < 200 ? proj.liftX : 0)}
         y={
           y < 200
-            ? proj.liftY - (kind === 'mcb' || kind === 'rcbo' ? 22 : 16)
+            ? proj.liftY -
+              (kind === 'mcb-3p' || (kind === 'contactor' && pins.length >= 10)
+                ? 30
+                : kind === 'mcb' || kind === 'rcbo'
+                  ? 22
+                  : 16)
             : height + 24
         }
         textAnchor="middle"

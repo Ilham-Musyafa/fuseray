@@ -31,7 +31,9 @@ function wirePairKey(
 }
 
 function wireTypeName(wireType: WireType, locale: Locale): string {
-  if (wireType === 'L1') return locale === 'en' ? 'Phase (L1)' : 'Fase (L1)'
+  if (wireType === 'L1') return locale === 'en' ? 'Phase R (L1)' : 'Fase R (L1)'
+  if (wireType === 'L2') return locale === 'en' ? 'Phase S (L2)' : 'Fase S (L2)'
+  if (wireType === 'L3') return locale === 'en' ? 'Phase T (L3)' : 'Fase T (L3)'
   if (wireType === 'N') return locale === 'en' ? 'Neutral (N)' : 'Netral (N)'
   return locale === 'en' ? 'Earth (PE)' : 'Ground (PE)'
 }

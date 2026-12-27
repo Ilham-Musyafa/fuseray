@@ -429,16 +429,24 @@ export function App() {
       ? locale === 'en'
         ? 'Missing 13–14 Latch'
         : 'Lupa Pengunci 13–14'
-      : t.presetNeutralSwitch
+      : activeExercise === 'motor-fwd-rev'
+        ? locale === 'en'
+          ? 'Missing 21–22 NC Interlock'
+          : 'Tanpa Interlock 21–22 NC'
+        : t.presetNeutralSwitch
 
   const thirdPresetShort =
     activeExercise === 'motor-dol'
       ? locale === 'en'
         ? 'No 13–14'
         : 'Lupa 13–14'
-      : locale === 'en'
-        ? 'Neutral Fault'
-        : 'Salah Netral'
+      : activeExercise === 'motor-fwd-rev'
+        ? locale === 'en'
+          ? 'No Interlock'
+          : 'No Interlock'
+        : locale === 'en'
+          ? 'Neutral Fault'
+          : 'Salah Netral'
 
   const skillTierBadge =
     skillTier === 'beginner'
@@ -446,6 +454,10 @@ export function App() {
       : skillTier === 'technician'
         ? { dot: '#DC2626', label: locale === 'en' ? 'Pro' : 'Teknisi' }
         : { dot: '#D97706', label: locale === 'en' ? 'SMK' : 'SMK' }
+
+  const visibleWireSpecs = WIRE_SPECS.filter(
+    (wire) => activeModule === 'motor3p' || wire.availableInLighting,
+  )
 
   return (
     <div className="pro-shell" data-theme={theme} data-mobile-view={mobileView}>
@@ -626,7 +638,7 @@ export function App() {
 
       {/* Style 3 Floating Bottom Conductor, Custom Color & Power Dock */}
       <footer className="floating-dock" aria-label="Wiring controls">
-        {WIRE_SPECS.map((wire) => {
+        {visibleWireSpecs.map((wire) => {
           const activeHex = wireColorOverrides[wire.id] ?? wire.colorHex
           const isDefaultPe = wire.id === 'PE' && activeHex === DEFAULT_WIRE_COLORS.PE
           const swatchStyle =
@@ -636,6 +648,21 @@ export function App() {
                 }
               : { backgroundColor: activeHex }
 
+          const wireLabel =
+            activeModule === 'motor3p'
+              ? wire.id === 'L1'
+                ? 'L1 (R)'
+                : wire.id === 'L2'
+                  ? 'L2 (S)'
+                  : wire.id === 'L3'
+                    ? 'L3 (T)'
+                    : wire.id === 'N'
+                      ? 'N'
+                      : 'PE'
+              : locale === 'en'
+                ? wire.labelEn
+                : wire.labelId
+
           return (
             <button
               key={wire.id}
@@ -643,6 +670,7 @@ export function App() {
               type="button"
               className="wire-pill"
               aria-pressed={selectedWireType === wire.id}
+              title={locale === 'en' ? `${wire.labelEn} · ${wire.iecCode}` : `${wire.labelId} · ${wire.iecCode}`}
               onClick={() => setSelectedWireType(wire.id)}
             >
               <span
@@ -650,7 +678,7 @@ export function App() {
                 style={swatchStyle}
                 aria-hidden="true"
               />
-              <span>{locale === 'en' ? wire.labelEn : wire.labelId}</span>
+              <span>{wireLabel}</span>
             </button>
           )
         })}

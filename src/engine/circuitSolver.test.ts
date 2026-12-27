@@ -888,7 +888,121 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(resLeak.elcbTripped).toBe(true)
     expect(resLeak.energizedLampIds).toEqual([])
   })
+
+  it('runs authentic 3-phase 400V R-S-T motor without Neutral pin and tracks distinct L1/L2/L3 phase reachability', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const motor = dolLayout.components.find((c) => c.id === 'motor1')
+    expect(motor?.pins.map((p) => p.id)).toEqual(['U1', 'V1', 'W1', 'PE'])
+    expect(motor?.pins.some((p) => p.id === 'N')).toBe(false)
+
+    const wires = toWires(dolLayout.presets.correct)
+    const res = solveCircuit(
+      dolLayout.components,
+      wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+      false,
+    )
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.motorRunning).toBe(true)
+    expect(res.motorDirection).toBe('cw')
+    expect(res.motorPhaseLoss).toBe(false)
+    expect(res.phaseL1Nodes).toContain('motor1:U1')
+    expect(res.phaseL2Nodes).toContain('motor1:V1')
+    expect(res.phaseL3Nodes).toContain('motor1:W1')
+    expect(res.isSafePass).toBe(true)
+  })
+
+  it('detects SINGLE_PHASING_FAULT when one of the 3 stator phases (W1) is disconnected', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const missingW1Wires = toWires(
+      dolLayout.presets.correct.filter(
+        (w) => !(w.toComponentId === 'motor1' && w.toPinId === 'W1'),
+      ),
+    )
+    const res = solveCircuit(
+      dolLayout.components,
+      missingW1Wires,
+      true,
+      { 'pb-stop': false, 'pb-start': true },
+      false,
+    )
+
+    expect(res.shortCircuit).toBe(false)
+    expect(res.motorRunning).toBe(false)
+    expect(res.motorPhaseLoss).toBe(true)
+    expect(res.motorDirection).toBe('off')
+    const spFault = res.violations.find((v) => v.code === 'SINGLE_PHASING_FAULT')
+    expect(spFault).toBeDefined()
+    expect(spFault?.severity).toBe('error')
+    expect(spFault?.affectedPins).toContain('motor1:W1')
+    expect(res.isSafePass).toBe(false)
+  })
+
+  it('enforces 21-22 NC electrical cross-interlock on Fwd-Rev and trips 400V phase-to-phase short if interlock is omitted', () => {
+    const fwdRevLayout = LIGHTING_LAYOUTS['motor-fwd-rev']
+    const interlockedWires = toWires(fwdRevLayout.presets.correct)
+    const noInterlockWires = toWires(fwdRevLayout.presets['neutral-switch'])
+
+    // 1. With 21-22 NC cross-interlock: KM1 is latched CW -> pressing S2 REV is BLOCKED safely!
+    const pressedRevWhileKm1Latched = solveCircuit(
+      fwdRevLayout.components,
+      interlockedWires,
+      true,
+      { 'pb-stop': false, 'pb-start': false, 'pb-rev': true },
+      false,
+      false,
+      true,
+      { prevLatchedContactorIds: ['km1'] },
+    )
+    expect(pressedRevWhileKm1Latched.shortCircuit).toBe(false)
+    expect(pressedRevWhileKm1Latched.latchedContactorIds).toEqual(['km1'])
+    expect(pressedRevWhileKm1Latched.motorRunning).toBe(true)
+    expect(pressedRevWhileKm1Latched.motorDirection).toBe('cw')
+    expect(pressedRevWhileKm1Latched.isSafePass).toBe(true)
+
+    // 2. Without 21-22 NC cross-interlock: flags MISSING_INTERLOCK even when only KM1 runs
+    const unInterlockedSingle = solveCircuit(
+      fwdRevLayout.components,
+      noInterlockWires,
+      true,
+      { 'pb-stop': false, 'pb-start': true, 'pb-rev': false },
+      false,
+    )
+    expect(
+      unInterlockedSingle.violations.some((v) => v.code === 'MISSING_INTERLOCK'),
+    ).toBe(true)
+    expect(unInterlockedSingle.isSafePass).toBe(false)
+
+    // 3. Without 21-22 NC cross-interlock: pressing BOTH FWD + REV simultaneously causes real 400V L1 <-> L3 SHORT CIRCUIT!
+    const bothClosedExplosion = solveCircuit(
+      fwdRevLayout.components,
+      noInterlockWires,
+      true,
+      { 'pb-stop': false, 'pb-start': true, 'pb-rev': true },
+      false,
+    )
+    expect(bothClosedExplosion.shortCircuit).toBe(true)
+    expect(bothClosedExplosion.mcbTripped).toBe(true)
+    expect(bothClosedExplosion.motorRunning).toBe(false)
+    const scFault = bothClosedExplosion.violations.find((v) => v.code === 'SHORT_CIRCUIT')
+    expect(scFault?.titleEn).toContain('400V Phase-to-Phase Short Circuit')
+  })
+
+  it('trips MCB 3P instantaneously on 400V Phase-to-Phase short preset', () => {
+    const dolLayout = LIGHTING_LAYOUTS['motor-dol']
+    const shortWires = toWires(dolLayout.presets.short)
+    const res = solveCircuit(dolLayout.components, shortWires, true, {})
+
+    expect(res.shortCircuit).toBe(true)
+    expect(res.mcbTripped).toBe(true)
+    expect(res.trippedMcbIds).toEqual(['mcb1'])
+    const sc = res.violations.find((v) => v.code === 'SHORT_CIRCUIT')
+    expect(sc?.titleEn).toContain('400V Phase-to-Phase Short Circuit (L1 ↔ L2)')
+  })
 })
+
 
 
 

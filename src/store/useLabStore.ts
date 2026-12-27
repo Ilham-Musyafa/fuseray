@@ -345,6 +345,11 @@ export const useLabStore = create<LabState>((set, get) => ({
       selectedComponentId: null,
       highlightedPins: [],
       editLayoutMode: activeExercise === 'lighting-sandbox',
+      selectedWireType:
+        activeModule !== 'motor3p' &&
+        (state.selectedWireType === 'L2' || state.selectedWireType === 'L3')
+          ? 'L1'
+          : state.selectedWireType,
       examMode: false,
       examStartedAt: null,
       examPassedSeconds: null,

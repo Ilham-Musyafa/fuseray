@@ -29,7 +29,19 @@ export function pickExamFaultPreset(
     }
   }
 
-  if (exerciseId === 'motor-dol' || exerciseId === 'motor-fwd-rev') {
+  if (exerciseId === 'motor-fwd-rev') {
+    return {
+      preset: 'neutral-switch',
+      titleEn: 'Fault Case: Missing 21–22 NC Interlock (400V Hazard)',
+      titleId: 'Kasus Gangguan: Interlock 21–22 NC Belum Terpasang',
+      hintEn:
+        'KM1 and KM2 coils are wired without cross-interlock! Route KM1 coil through KM2 21–22 NC and KM2 coil through KM1 21–22 NC to prevent a 400V short.',
+      hintId:
+        'Koil KM1 & KM2 belum dipasang interlock silang! Lewatkan koil KM1 melalui KM2 21–22 NC dan koil KM2 melalui KM1 21–22 NC agar aman dari korsleting 400V.',
+    }
+  }
+
+  if (exerciseId === 'motor-dol') {
     return {
       preset: 'neutral-switch',
       titleEn: 'Fault Case: Motor Stops When Start Released',

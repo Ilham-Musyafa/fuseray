@@ -51,10 +51,12 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'kwh-meter':
     case 'contactor':
     case 'tor':
+    case 'mcb-3p':
       return 38
     case 'mcb':
     case 'impulse-relay':
     case 'spd-1p':
+    case 'supply-3p':
       return 36
     case 'supply':
       return 34
@@ -123,8 +125,8 @@ export function computeExtrusionProjection(
   const heightZ = getComponentHeightZ(kind)
 
   if (!view3d.enabled) {
-    const baseWallX = kind === 'mcb' ? 5 : 6
-    const baseWallY = kind === 'mcb' ? 6 : 7
+    const baseWallX = kind === 'mcb' || kind === 'mcb-3p' ? 5 : 6
+    const baseWallY = kind === 'mcb' || kind === 'mcb-3p' ? 6 : 7
     return {
       is3D: false,
       heightZ,
@@ -197,6 +199,7 @@ export function getPinLiftOffset(
 export function getExtrusionPalette(kind: ComponentKind): ExtrusionPalette {
   if (
     kind === 'supply' ||
+    kind === 'supply-3p' ||
     kind === 'kwh-meter' ||
     kind === 'motor3p' ||
     kind === 'tor' ||

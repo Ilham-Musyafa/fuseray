@@ -261,6 +261,12 @@ function buildFallbackTroubleshooter(
   const hasMissingSelfHolding = sim.violations.some(
     (v) => v.code === 'MISSING_SELF_HOLDING',
   )
+  const interlockViolation = sim.violations.find(
+    (v) => v.code === 'MISSING_INTERLOCK',
+  )
+  const singlePhaseViolation = sim.violations.find(
+    (v) => v.code === 'SINGLE_PHASING_FAULT',
+  )
   const hasTorTripped = sim.violations.some((v) => v.code === 'TOR_TRIPPED')
 
   if (overloadViolation) {
@@ -309,6 +315,38 @@ function buildFallbackTroubleshooter(
         'Periksa beban motor dari kelebihan arus/macet, lalu klik RESET pada Thermal Overload Relay F2 (95–96 NC) agar rangkaian kontrol menutup kembali.',
       focusPins: ['tor1:95', 'tor1:96'],
     })
+  }
+
+  if (singlePhaseViolation) {
+    steps.push({
+      id: 'fix-single-phasing',
+      actionEn:
+        'Restore all 3 distinct phases (L1 Red → U1, L2 Brown → V1, L3 Black → W1) through MCB 3P and Contactor poles 1–2 / 3–4 / 5–6 so the motor stops stalling.',
+      actionId:
+        'Pastikan ketiga fasa berbeda (L1 Merah → U1, L2 Cokelat → V1, L3 Hitam → W1) tersambung utuh melewati MCB 3P dan kontak daya 1–2 / 3–4 / 5–6 agar motor tidak mendengung/macet.',
+      focusPins: singlePhaseViolation.affectedPins,
+    })
+  }
+
+  if (interlockViolation) {
+    steps.push(
+      {
+        id: 'fix-interlock-1',
+        actionEn:
+          'Route KM1 coil through KM2 NC interlock: S1 FWD (4) → KM2 21 NC → KM2 22 NC → KM1 A1.',
+        actionId:
+          'Lewatkan koil KM1 melalui kontak NC KM2: S1 FWD (4) → KM2 21 NC → KM2 22 NC → KM1 A1.',
+        focusPins: ['km2:21', 'km2:22', 'km1:A1'],
+      },
+      {
+        id: 'fix-interlock-2',
+        actionEn:
+          'Route KM2 coil through KM1 NC interlock: S2 REV (4) → KM1 21 NC → KM1 22 NC → KM2 A1.',
+        actionId:
+          'Lewatkan koil KM2 melalui kontak NC KM1: S2 REV (4) → KM1 21 NC → KM1 22 NC → KM2 A1.',
+        focusPins: ['km1:21', 'km1:22', 'km2:A1'],
+      },
+    )
   }
 
   if (hasMissingSelfHolding) {
@@ -390,28 +428,36 @@ function buildFallbackTroubleshooter(
         ? overloadViolation.detailEn
         : elcbViolation
           ? elcbViolation.detailEn
-          : hasTorTripped
-            ? 'Thermal Overload Relay F2 (95–96 NC) opened due to overload trip, cutting control power to KM1 coil A1–A2.'
-            : hasMissingSelfHolding
-              ? 'Contactor KM1 auxiliary NO contact (13–14) is not wired in parallel with Start PB, so the motor drops out when Start is released.'
-              : hasNeutralSwitch
-                ? 'The switch interrupts Neutral instead of Phase, leaving live voltage at the lamp socket even when switched OFF.'
-                : seriesViolation
-                  ? seriesViolation.detailEn
+          : singlePhaseViolation
+            ? singlePhaseViolation.detailEn
+            : interlockViolation
+              ? interlockViolation.detailEn
+              : hasTorTripped
+                ? 'Thermal Overload Relay F2 (95–96 NC) opened due to overload trip, cutting control power to KM1 coil A1–A2.'
+                : hasMissingSelfHolding
+                  ? 'Contactor KM1 auxiliary NO contact (13–14) is not wired in parallel with Start PB, so the motor drops out when Start is released.'
+                  : hasNeutralSwitch
+                    ? 'The switch interrupts Neutral instead of Phase, leaving live voltage at the lamp socket even when switched OFF.'
+                    : seriesViolation
+                      ? seriesViolation.detailEn
                   : 'Safety protection or grounding rules from IEC 60364 / PUIL are incomplete.',
       rootCauseId: overloadViolation
         ? overloadViolation.detailId
         : elcbViolation
           ? elcbViolation.detailId
-          : hasTorTripped
-            ? 'Thermal Overload Relay F2 (95–96 NC) terbuka akibat beban lebih, memutus arus kontrol ke koil KM1 A1–A2.'
-            : hasMissingSelfHolding
-              ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
-              : hasNeutralSwitch
-                ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan meski saklar dimatikan.'
-                : seriesViolation
-                  ? seriesViolation.detailId
-                  : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
+          : singlePhaseViolation
+            ? singlePhaseViolation.detailId
+            : interlockViolation
+              ? interlockViolation.detailId
+              : hasTorTripped
+                ? 'Thermal Overload Relay F2 (95–96 NC) terbuka akibat beban lebih, memutus arus kontrol ke koil KM1 A1–A2.'
+                : hasMissingSelfHolding
+                  ? 'Kontak bantu NO 13–14 pada KM1 belum diparalel dengan tombol Start, sehingga motor langsung mati saat Start dilepas.'
+                  : hasNeutralSwitch
+                    ? 'Saklar memutus jalur Netral, bukan Fase—sehingga fiting lampu tetap bertegangan meski saklar dimatikan.'
+                    : seriesViolation
+                      ? seriesViolation.detailId
+                      : 'Aturan proteksi MCB atau pembumian (PE) sesuai PUIL/IEC 60364 belum lengkap.',
       steps,
     }
   }
