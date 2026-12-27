@@ -34,12 +34,19 @@ function wirePairKey(
   return left < right ? `${left}<->${right}` : `${right}<->${left}`
 }
 
-function wireTypeName(wireType: WireType, locale: Locale): string {
-  if (wireType === 'L1') return locale === 'en' ? 'Phase R (L1)' : 'Fase R (L1)'
+function wireTypeName(
+  wireType: WireType,
+  locale: Locale,
+  isThreePhase = false,
+): string {
+  if (wireType === 'L1') {
+    if (isThreePhase) return locale === 'en' ? 'Phase R (L1)' : 'Fase R (L1)'
+    return locale === 'en' ? 'Red (Phase)' : 'Merah (Fasa)'
+  }
   if (wireType === 'L2') return locale === 'en' ? 'Phase S (L2)' : 'Fase S (L2)'
   if (wireType === 'L3') return locale === 'en' ? 'Phase T (L3)' : 'Fase T (L3)'
-  if (wireType === 'N') return locale === 'en' ? 'Neutral (N)' : 'Netral (N)'
-  return locale === 'en' ? 'Earth (PE)' : 'Ground (PE)'
+  if (wireType === 'N') return locale === 'en' ? 'Blue (Neutral)' : 'Biru (Netral)'
+  return locale === 'en' ? 'Green-Yellow (Ground)' : 'Kuning-Hijau (Ground)'
 }
 
 function classifyGuidedStage(
@@ -189,6 +196,7 @@ export function getNextGuidedStep(
   const fromTag = fromComp?.tag ?? nextWire.fromComponentId
   const toTag = toComp?.tag ?? nextWire.toComponentId
   const stageMeta = classifyGuidedStage(nextWire, fromComp, toComp)
+  const isThreePhase = Boolean(stageMeta.stageEn)
 
   return {
     stepNumber: completedSteps + 1,
@@ -199,8 +207,8 @@ export function getNextGuidedStep(
     fromPinKey: `${nextWire.fromComponentId}:${nextWire.fromPinId}`,
     toPinKey: `${nextWire.toComponentId}:${nextWire.toPinId}`,
     wireType: nextWire.wireType,
-    instructionEn: `Connect ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) using ${wireTypeName(nextWire.wireType, 'en')}`,
-    instructionId: `Hubungkan ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) pakai kabel ${wireTypeName(nextWire.wireType, 'id')}`,
+    instructionEn: `Connect ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) using ${wireTypeName(nextWire.wireType, 'en', isThreePhase)}`,
+    instructionId: `Hubungkan ${fromTag} (${fromPinLabel}) → ${toTag} (${toPinLabel}) pakai kabel ${wireTypeName(nextWire.wireType, 'id', isThreePhase)}`,
     ...stageMeta,
   }
 }

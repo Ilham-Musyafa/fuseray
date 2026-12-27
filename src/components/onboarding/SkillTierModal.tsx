@@ -322,7 +322,17 @@ export function SkillTierModal({
             {isEn ? currentStep.descEn : currentStep.descId}
           </p>
           <div className="tour-tooltip-tip">
-            💡 {isEn ? currentStep.tipEn : currentStep.tipId}
+            💡{' '}
+            {currentStep.id === 'wire' &&
+            typeof window !== 'undefined' &&
+            (window.innerWidth <= 640 ||
+              window.matchMedia?.('(pointer: coarse)').matches)
+              ? isEn
+                ? 'Tip: Tap any wire then tap Delete to remove it.'
+                : 'Tips: Ketuk kabel lalu pilih Hapus untuk melepasnya.'
+              : isEn
+                ? currentStep.tipEn
+                : currentStep.tipId}
           </div>
 
           <div className="tour-tooltip-foot">

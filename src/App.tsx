@@ -14,6 +14,7 @@ import {
   ChevronDown,
   Cpu,
   Download,
+  GraduationCap,
   Moon,
   MoreHorizontal,
   PanelRightOpen,
@@ -58,6 +59,11 @@ const AgenticWebModal = lazy(() =>
 const SkillTierModal = lazy(() =>
   import('./components/onboarding/SkillTierModal').then((m) => ({
     default: m.SkillTierModal,
+  })),
+)
+const LabReportPreviewModal = lazy(() =>
+  import('./components/report/LabReportPreviewModal').then((m) => ({
+    default: m.LabReportPreviewModal,
   })),
 )
 import { BEGINNER_SCENARIOS } from './data/beginnerScenarios'
@@ -720,6 +726,7 @@ export function App() {
   ])
 
   const [agenticWebOpen, setAgenticWebOpen] = useState(false)
+  const [reportPreviewOpen, setReportPreviewOpen] = useState(false)
 
   // Live Open Agentic Web site-actions bridge for public/site-actions.js
   useEffect(() => {
@@ -903,8 +910,10 @@ export function App() {
               <option key={ex.id} value={ex.id} disabled={!ex.ready}>
                 {completedExercises.includes(ex.id) ? '✓ ' : ''}
                 {ex.moduleId === 'lighting'
-                  ? `M1 · L${ex.level} — `
-                  : 'M2 · 3Φ — '}
+                  ? `Level ${ex.level} · `
+                  : locale === 'en'
+                    ? 'Industry · '
+                    : 'Industri · '}
                 {locale === 'en' ? ex.titleEn : ex.titleId}
                 {!ex.ready ? ` (${t.comingSoon})` : ''}
               </option>
@@ -923,7 +932,7 @@ export function App() {
             aria-controls="mobile-presets-menu"
             title={t.presetsHeading}
           >
-            <span>Preset</span>
+            <span>{locale === 'en' ? 'Examples' : 'Contoh'}</span>
             <ChevronDown size={13} />
           </button>
 
@@ -946,7 +955,7 @@ export function App() {
               }}
             >
               <CheckCircle2 size={15} color="#16A34A" />
-              <span>{locale === 'en' ? 'Correct Circuit' : 'Rangkaian Benar'}</span>
+              <span>{locale === 'en' ? 'Correct Example' : 'Contoh Benar'}</span>
             </button>
             <button
               id="mobile-preset-short"
@@ -959,7 +968,7 @@ export function App() {
               }}
             >
               <AlertTriangle size={15} color="#DC2626" />
-              <span>{locale === 'en' ? 'Short Circuit' : 'Korsleting'}</span>
+              <span>{locale === 'en' ? 'Short-Circuit Demo' : 'Simulasi Korslet'}</span>
             </button>
             <button
               id="mobile-preset-neutral"
@@ -985,7 +994,7 @@ export function App() {
               onClick={() => loadPreset('correct')}
             >
               <CheckCircle2 size={14} color="#16A34A" />
-              <span>{locale === 'en' ? 'Correct' : 'Benar'}</span>
+              <span>{locale === 'en' ? 'Correct' : 'Contoh Benar'}</span>
             </button>
             <button
               id="preset-short"
@@ -995,7 +1004,7 @@ export function App() {
               onClick={() => loadPreset('short')}
             >
               <AlertTriangle size={14} color="#DC2626" />
-              <span>{locale === 'en' ? 'Short' : 'Korslet'}</span>
+              <span>{locale === 'en' ? 'Short Demo' : 'Korslet'}</span>
             </button>
             <button
               id="preset-neutral"
@@ -1011,6 +1020,21 @@ export function App() {
         </div>
 
         <div className="topbar-right">
+          <button
+            id="btn-desktop-onboarding"
+            type="button"
+            className="preset-chip desktop-only-control onboarding-topbar-btn"
+            onClick={() => setShowOnboarding(true)}
+            title={
+              locale === 'en'
+                ? 'Open Beginner Guide & Interactive Feature Tour'
+                : 'Buka Panduan Pemula & Tur Fitur Interaktif'
+            }
+          >
+            <GraduationCap size={14} />
+            <span>{locale === 'en' ? 'Starter Guide' : 'Panduan Pemula'}</span>
+          </button>
+
           <select
             id="standard-selector"
             className="standard-select desktop-only-control"
@@ -1269,6 +1293,23 @@ export function App() {
                 ? wire.labelEn
                 : wire.labelId
 
+          const wireTooltip =
+            wire.id === 'L1'
+              ? locale === 'en'
+                ? 'Phase (L1) — Live power input (230V)'
+                : 'Fasa (L1) — Kabel listrik masuk bertegangan 230V'
+              : wire.id === 'N'
+                ? locale === 'en'
+                  ? 'Neutral (N) — Return path (0V)'
+                  : 'Netral (N) — Jalur balik arus (0V)'
+                : wire.id === 'PE'
+                  ? locale === 'en'
+                    ? 'Ground (PE) — Anti-shock safety earth'
+                    : 'Ground (PE) — Kabel pengaman anti-setrum'
+                  : locale === 'en'
+                    ? `${wire.labelEn} · ${wire.iecCode}`
+                    : `${wire.labelId} · ${wire.iecCode}`
+
           return (
             <button
               key={wire.id}
@@ -1276,7 +1317,7 @@ export function App() {
               type="button"
               className="wire-pill"
               aria-pressed={selectedWireType === wire.id}
-              title={locale === 'en' ? `${wire.labelEn} · ${wire.iecCode}` : `${wire.labelId} · ${wire.iecCode}`}
+              title={wireTooltip}
               onClick={() => setSelectedWireType(wire.id)}
             >
               <span
@@ -1614,12 +1655,12 @@ export function App() {
             className="dock-menu-item"
             onClick={() => {
               dockMenuRef.current?.hidePopover()
-              window.print()
+              setReportPreviewOpen(true)
             }}
             title={
               locale === 'en'
-                ? 'Print or Save PDF Vocational Lab Report'
-                : 'Cetak atau Simpan PDF Laporan Praktikum'
+                ? 'Preview, Print, or Save PDF Lab Report'
+                : 'Pratinjau, Cetak, atau Simpan PDF Laporan Praktikum'
             }
           >
             <Printer size={14} />
@@ -1674,6 +1715,25 @@ export function App() {
             onClose={() => setSaveModalOpen(false)}
           />
         )}
+
+        {reportPreviewOpen && (
+          <LabReportPreviewModal
+            open={reportPreviewOpen}
+            locale={locale}
+            exerciseId={activeExercise}
+            regionalStandard={regionalStandard}
+            components={activeComponents}
+            wires={wires}
+            sim={sim}
+            mentorReport={mentorReport}
+            completedCount={completedExercises.length}
+            onPrint={() => {
+              setReportPreviewOpen(false)
+              window.setTimeout(() => window.print(), 120)
+            }}
+            onClose={() => setReportPreviewOpen(false)}
+          />
+        )}
       </Suspense>
 
       <LabReportPrint
@@ -1713,7 +1773,7 @@ export function App() {
               <span className="mobile-fault-dot" aria-hidden="true" />
             )}
           </span>
-          <span>{locale === 'en' ? 'AI Mentor' : 'AI Mentor'}</span>
+          <span>{locale === 'en' ? 'AI Mentor' : 'Mentor AI'}</span>
         </button>
         <button
           id="mobile-tab-tools"
@@ -1723,7 +1783,7 @@ export function App() {
           onClick={() => setMobileView('tools')}
         >
           <SlidersHorizontal size={18} />
-          <span>{locale === 'en' ? 'Tools' : 'Alat & Warna'}</span>
+          <span>{locale === 'en' ? 'Tools & Wire' : 'Alat & Kabel'}</span>
         </button>
       </nav>
     </div>

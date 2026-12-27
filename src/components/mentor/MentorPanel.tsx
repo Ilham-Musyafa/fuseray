@@ -90,6 +90,7 @@ export function MentorPanel({
     paintMode,
     testpenMode,
     multimeterMode,
+    editLayoutMode,
     guidedMode,
     setActiveMentorTab,
     setHighlightedPins,
@@ -100,6 +101,7 @@ export function MentorPanel({
     togglePaintMode,
     toggleTestpenMode,
     toggleMultimeterMode,
+    toggleEditLayoutMode,
     toggleGuidedMode,
     toggleMcb,
   } = useLabStore()
@@ -221,6 +223,31 @@ export function MentorPanel({
         ? 'var(--accent-ray)'
         : 'var(--status-safe)'
 
+  const riskLabel =
+    locale === 'en'
+      ? risk
+      : risk === 'CRITICAL'
+        ? 'BAHAYA'
+        : risk === 'WARNING'
+          ? 'PERINGATAN'
+          : 'AMAN'
+
+  const formatHumanPinList = (pinKeys: string[], separator = ' · '): string =>
+    pinKeys
+      .map((key) => {
+        const [compId, pinId] = key.split(':')
+        if (!compId || !pinId) return key
+        const comp = components.find((c) => c.id === compId)
+        if (!comp) return key
+        const pin = comp.pins.find((p) => p.id === pinId)
+        const compName = (locale === 'en' ? comp.labelEn : comp.labelId)
+          .replace(/\s*\([^)]*\)/g, '')
+          .trim()
+        const pinLabel = pin?.label ?? (pinId === 'COM' ? 'IN' : pinId)
+        return `${compName} (${pinLabel})`
+      })
+      .join(separator)
+
   const troubleshooterBadge =
     report?.troubleshooter.provider === 'adaption-api'
       ? { label: 'Adaption Live', isLive: true }
@@ -236,7 +263,7 @@ export function MentorPanel({
       ? true
       : wireStudioOverride && wireStudioOverride.tab === activeMentorTab
         ? wireStudioOverride.open
-        : activeMentorTab !== 'coach'
+        : false
 
   return (
     <aside
@@ -339,10 +366,10 @@ export function MentorPanel({
           <div className="score-strip">
             <div className="score-row">
               <span className="score-label">
-                {locale === 'en' ? 'PUIL / IEC Score' : 'Skor Standar PUIL'}
+                {locale === 'en' ? 'PUIL / IEC Score' : 'Skor Keamanan Listrik'}
               </span>
               <span className="score-value" style={{ color: scoreColor }}>
-                {score}/100 · {risk}
+                {score}/100 · {riskLabel}
               </span>
             </div>
             <div className="score-track" aria-hidden="true">
@@ -471,11 +498,11 @@ export function MentorPanel({
                       className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
                       onClick={() => toggleFocusPins(v.affectedPins)}
                     >
-                      <Crosshair size={11} />
+                      <Crosshair size={12} />
                       <span>
                         {locale === 'en'
-                          ? `Highlight (${v.affectedPins.slice(0, 2).join(', ')})`
-                          : `Sorot Pin (${v.affectedPins.slice(0, 2).join(', ')})`}
+                          ? `Highlight: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`
+                          : `Sorot Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`}
                       </span>
                     </button>
                   )}
@@ -508,11 +535,11 @@ export function MentorPanel({
                         className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
                         onClick={() => toggleFocusPins(focusPins)}
                       >
-                        <Crosshair size={11} />
+                        <Crosshair size={12} />
                         <span>
                           {locale === 'en'
-                            ? `Highlight Pin (${focusPins.join(', ')})`
-                            : `Sorot Pin (${focusPins.join(', ')})`}
+                            ? `Highlight: ${formatHumanPinList(focusPins, ', ')}`
+                            : `Sorot Pin: ${formatHumanPinList(focusPins, ', ')}`}
                         </span>
                       </button>
                     )}
@@ -528,7 +555,7 @@ export function MentorPanel({
               >
                 <span>
                   {locale === 'en'
-                    ? 'Open Pin-by-Pin Fix Plan'
+                    ? 'Open Step-by-Step Fix Plan'
                     : 'Lihat Langkah Perbaikan Pin'}
                 </span>
                 <ArrowRight size={14} />
@@ -544,8 +571,8 @@ export function MentorPanel({
               <MessageSquare size={13} />
               <span>
                 {locale === 'en'
-                  ? 'Ask AI Electrician (Socratic Q&A)'
-                  : 'Tanya Teknisi AI (Mentor Sokratik)'}
+                  ? 'Ask AI Electrician (Guided Q&A)'
+                  : 'Tanya Teknisi AI (Belajar Bertahap)'}
               </span>
               <ArrowRight size={13} />
             </button>
@@ -599,7 +626,7 @@ export function MentorPanel({
                       {step.focusPins.length > 0 && (
                         <span className="repair-pin-hint">
                           <Crosshair size={11} />
-                          {step.focusPins.join(' · ')}
+                          {formatHumanPinList(step.focusPins)}
                         </span>
                       )}
                     </span>
@@ -792,8 +819,8 @@ export function MentorPanel({
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder={
                     locale === 'en'
-                      ? 'Ask about lamps, MCB Watts, pins, or PUIL...'
-                      : 'Tanya lampu, batas Watt MCB, pin, atau PUIL...'
+                      ? 'Ask about wiring, MCB, or lamps...'
+                      : 'Tanya soal kabel, MCB, atau lampu...'
                   }
                   disabled={isChatLoading}
                 />
@@ -920,13 +947,16 @@ export function MentorPanel({
               {/* Telemetry Summary Strip */}
               <div className="trace-metrics-row">
                 <span className="trace-metric-chip">
-                  Score: <strong>{report.inspector.complianceScore}/100</strong>
+                  {locale === 'en' ? 'Score' : 'Skor'}:{' '}
+                  <strong>{report.inspector.complianceScore}/100</strong>
                 </span>
                 <span className="trace-metric-chip">
-                  Load: <strong>{sim.loadWatts}W ({sim.loadAmps.toFixed(2)}A)</strong>
+                  {locale === 'en' ? 'Load' : 'Beban'}:{' '}
+                  <strong>{sim.loadWatts}W ({sim.loadAmps.toFixed(2)}A)</strong>
                 </span>
                 <span className="trace-metric-chip">
-                  Wires: <strong>{wires.length}</strong>
+                  {locale === 'en' ? 'Wires' : 'Kabel'}:{' '}
+                  <strong>{wires.length}</strong>
                 </span>
               </div>
 
@@ -937,11 +967,19 @@ export function MentorPanel({
                     8,
                     Math.min(100, Math.round((step.durationMs / totalMs) * 100)),
                   )
+                  const localizedAgentName =
+                    locale === 'en'
+                      ? step.agentName
+                      : step.step === 1
+                        ? 'Inspektor Keamanan & Jalur'
+                        : step.step === 2
+                          ? 'Diagnosa Gangguan'
+                          : 'Pelatih Praktikum'
                   return (
                     <div key={step.step} className="trace-row">
                       <div className="trace-row-head">
                         <strong>
-                          {step.step}. {step.agentName}
+                          {step.step}. {localizedAgentName}
                         </strong>
                         <span className={`trace-dot trace-${step.status}`}>
                           {step.durationMs}ms
@@ -965,7 +1003,54 @@ export function MentorPanel({
         )}
       </div>
 
-      {/* Collapsible Native <details> Accordion for Wire Color Studio (Auto-collapses during Tanya AI chat; duplicates removed) */}
+      {/* Mobile Tools Tab Quick Instruments & Tips (eliminates 60% empty void on 390x844) */}
+      {mobileView === 'tools' && (
+        <div className="mobile-tools-quick-card">
+          <div className="mobile-tools-quick-title">
+            {locale === 'en' ? 'Quick Electrical Tools' : 'Alat Ukur & Papan Cepat'}
+          </div>
+          <div className="mobile-tools-quick-grid">
+            <button
+              type="button"
+              className={`mobile-tool-tile ${testpenMode ? 'mobile-tool-tile-active' : ''}`}
+              onClick={toggleTestpenMode}
+            >
+              <Zap size={16} />
+              <strong>{locale === 'en' ? 'Testpen' : 'Tespen'}</strong>
+              <span>{locale === 'en' ? 'Check live 230V' : 'Cek arus 230V'}</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-tool-tile ${multimeterMode ? 'mobile-tool-tile-active' : ''}`}
+              onClick={toggleMultimeterMode}
+            >
+              <Gauge size={16} />
+              <strong>{locale === 'en' ? 'Multimeter' : 'Multimeter (AVO)'}</strong>
+              <span>{locale === 'en' ? 'Measure Volts' : 'Ukur tegangan'}</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-tool-tile ${editLayoutMode ? 'mobile-tool-tile-active' : ''}`}
+              onClick={toggleEditLayoutMode}
+            >
+              <Compass size={16} />
+              <strong>{locale === 'en' ? 'Move Parts' : 'Geser Alat'}</strong>
+              <span>{locale === 'en' ? 'Drag & align' : 'Atur posisi'}</span>
+            </button>
+            <button
+              type="button"
+              className={`mobile-tool-tile ${paintMode ? 'mobile-tool-tile-active' : ''}`}
+              onClick={togglePaintMode}
+            >
+              <Paintbrush size={16} />
+              <strong>{locale === 'en' ? 'Repaint Wire' : 'Cat Kabel'}</strong>
+              <span>{locale === 'en' ? 'Change color' : 'Ganti warna'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Collapsible Native <details> Accordion for Wire Color Studio (Collapsed by default on desktop) */}
       <details
         className="wire-color-panel wire-color-accordion"
         open={effectiveWireStudioOpen}
@@ -988,7 +1073,7 @@ export function MentorPanel({
             <span className="wire-summary-title">
               {locale === 'en'
                 ? 'Wire Color Studio'
-                : 'Pengaturan Warna Kabel'}
+                : 'Warna Kabel'}
             </span>
           </span>
           <span className="wire-color-head-right">
@@ -1094,7 +1179,7 @@ export function MentorPanel({
               if (matched) {
                 return locale === 'en'
                   ? `${matched.nameEn} · ${matched.usageEn}`
-                  : `${matched.nameId} · ${matched.usageId}`
+                  : `${matched.nameId} — ${matched.usageId}`
               }
               return locale === 'en'
                 ? `Custom cable color (${wireColorOverrides[selectedWireType].toUpperCase()})`
@@ -1114,7 +1199,7 @@ export function MentorPanel({
               aria-pressed={wireRoutingStyle === 'duct90'}
               onClick={() => setWireRoutingStyle('duct90')}
             >
-              {locale === 'en' ? '90° Panel Duct' : 'Tekuk 90° Panel'}
+              {locale === 'en' ? '90° Neat Duct' : 'Kabel Rapi Siku (90°)'}
             </button>
             <button
               id="btn-route-curved"
