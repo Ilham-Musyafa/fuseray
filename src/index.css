@@ -3807,6 +3807,300 @@
       display: none;
     }
   }
+
+  /* =========================================================================
+     PR #30 — Interactive Circuit-Aware Socratic AI Electrician Chat
+     ========================================================================= */
+  .provider-badge-live {
+    background-color: rgba(22, 163, 74, 0.16);
+    border-color: rgba(22, 163, 74, 0.45);
+    color: #15803d;
+  }
+
+  [data-theme='dark'] .provider-badge-live {
+    color: #86efac;
+  }
+
+  .ask-ai-shortcut-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    inline-size: 100%;
+    padding: 0.52rem 0.75rem;
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, #16a34a 36%, var(--border-subtle));
+    background-color: color-mix(in srgb, #16a34a 8%, var(--bg-elevated));
+    color: var(--text-primary);
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+  }
+
+  .ask-ai-shortcut-btn:hover {
+    border-color: #16a34a;
+    background-color: color-mix(in srgb, #16a34a 14%, var(--bg-elevated));
+    transform: translateY(-1px);
+  }
+
+  .socratic-chat-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.52rem;
+    padding: 0.65rem;
+    border-radius: 14px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-elevated);
+  }
+
+  .socratic-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .socratic-head-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+    font-size: 0.8rem;
+    color: var(--text-primary);
+  }
+
+  .socratic-clear-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.24rem;
+    padding: 0.16rem 0.46rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.67rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .socratic-clear-btn:hover {
+    color: var(--status-danger);
+    border-color: var(--status-danger);
+  }
+
+  .socratic-chips-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.32rem;
+  }
+
+  .socratic-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.26rem;
+    padding: 0.26rem 0.54rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid color-mix(in srgb, var(--accent-primary) 34%, var(--border-subtle));
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-size: 0.69rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  }
+
+  .socratic-chip:hover:not(:disabled) {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-primary-soft);
+    color: var(--accent-primary);
+  }
+
+  .socratic-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 0.48rem;
+    max-block-size: 235px;
+    overflow-y: auto;
+    padding-inline-end: 0.15rem;
+  }
+
+  .socratic-empty-tip {
+    padding: 0.52rem 0.62rem;
+    border-radius: 10px;
+    border: 1px dashed var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    font-size: 0.74rem;
+    line-height: 1.42;
+    color: var(--text-primary);
+  }
+
+  .socratic-empty-tip p {
+    margin: 0 0 0.34rem;
+    font-weight: 600;
+  }
+
+  .socratic-empty-tip span {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+  }
+
+  .socratic-msg-user {
+    align-self: flex-end;
+    max-inline-size: 90%;
+    padding: 0.42rem 0.64rem;
+    border-radius: 12px 12px 3px 12px;
+    background-color: var(--accent-primary);
+    color: #ffffff;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.38;
+  }
+
+  .socratic-msg-ai {
+    display: flex;
+    flex-direction: column;
+    gap: 0.38rem;
+    padding: 0.56rem 0.64rem;
+    border-radius: 12px 12px 12px 3px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+  }
+
+  .socratic-msg-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .socratic-rule-pill {
+    padding: 0.1rem 0.42rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .socratic-answer-text {
+    margin: 0;
+    font-size: 0.74rem;
+    line-height: 1.44;
+    color: var(--text-primary);
+  }
+
+  .socratic-question-box {
+    padding: 0.4rem 0.52rem;
+    border-radius: 9px;
+    background-color: rgba(245, 158, 11, 0.11);
+    border-inline-start: 3px solid #f59e0b;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.38;
+    color: var(--text-primary);
+  }
+
+  .socratic-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .socratic-pin-btn,
+  .socratic-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem 0.48rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.67rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  .socratic-pin-btn {
+    border: 1px solid rgba(37, 99, 235, 0.4);
+    background-color: rgba(37, 99, 235, 0.1);
+    color: var(--accent-primary);
+  }
+
+  .socratic-pin-btn:hover {
+    background-color: var(--accent-primary);
+    color: #ffffff;
+  }
+
+  .socratic-tool-btn {
+    border: 1px solid rgba(22, 163, 74, 0.42);
+    background-color: rgba(22, 163, 74, 0.1);
+    color: #15803d;
+  }
+
+  [data-theme='dark'] .socratic-tool-btn {
+    color: #86efac;
+  }
+
+  .socratic-tool-btn:hover {
+    background-color: #16a34a;
+    color: #ffffff;
+  }
+
+  .socratic-typing {
+    font-size: 0.71rem;
+    font-style: italic;
+    color: var(--text-secondary);
+    padding-inline: 0.3rem;
+  }
+
+  .socratic-input-form {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .socratic-input {
+    flex: 1;
+    min-inline-size: 0;
+    padding: 0.42rem 0.65rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    outline: none;
+  }
+
+  .socratic-input:focus {
+    border-color: var(--accent-primary);
+  }
+
+  .socratic-send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 30px;
+    block-size: 30px;
+    border-radius: 50%;
+    border: none;
+    background-color: var(--accent-primary);
+    color: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 120ms ease, transform 120ms ease;
+  }
+
+  .socratic-send-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .socratic-send-btn:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
 }
 
 

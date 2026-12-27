@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LIGHTING_LAYOUTS } from '../data/lightingExercises'
 import { solveCircuit } from '../engine/circuitSolver'
 import type { WireConnection } from '../types/circuit'
@@ -10,6 +10,10 @@ function toWires(items: Omit<WireConnection, 'id'>[]): WireConnection[] {
 
 describe('FuseRay 3-Agent AI Mentor Pipeline', () => {
   const singleLayout = LIGHTING_LAYOUTS['lighting-single']
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
   it('returns SAFE 100/100 score and 3-stage trace for valid lighting circuit', async () => {
     const wires = toWires(singleLayout.presets.correct)
@@ -145,6 +149,87 @@ describe('FuseRay 3-Agent AI Mentor Pipeline', () => {
     expect(result.troubleshooter.steps.some((s) => s.id === 'fix-elcb-balance')).toBe(
       true,
     )
+  })
+
+  it('sends full component manifest to /api/adaption-troubleshoot, accepts gemini-live, and strips hallucinated pins', async () => {
+    const wires = toWires(singleLayout.presets.short)
+    const sim = solveCircuit(singleLayout.components, wires, true, { sw1: true })
+
+    let sentBody: Record<string, unknown> | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
+        sentBody = JSON.parse(init?.body ?? '{}') as Record<string, unknown>
+        return {
+          ok: true,
+          json: async () => ({
+            provider: 'gemini-live',
+            rootCauseEn: 'Direct phase-to-neutral short on MCB output.',
+            rootCauseId: 'Korsleting langsung fasa-ke-netral pada output MCB.',
+            steps: [
+              {
+                id: 'g1',
+                actionEn: 'Disconnect the shorting wire.',
+                actionId: 'Lepas kabel korslet.',
+                focusPins: ['mcb1:OUT', 'fake_part:X99'],
+              },
+            ],
+          }),
+        }
+      }),
+    )
+
+    const result = await runMentorPipeline({
+      exerciseId: 'lighting-single',
+      locale: 'en',
+      skillTier: 'beginner',
+      supplyVoltage: 120,
+      components: singleLayout.components,
+      wires,
+      mcbClosed: true,
+      sim,
+      selectedComponentId: null,
+      useLiveAdaption: true,
+    })
+
+    expect(sentBody).not.toBeNull()
+    expect((sentBody as unknown as { skillTier: string }).skillTier).toBe('beginner')
+    expect((sentBody as unknown as { supplyVoltage: number }).supplyVoltage).toBe(120)
+    expect(Array.isArray((sentBody as unknown as { components: unknown[] }).components)).toBe(true)
+    expect(result.troubleshooter.provider).toBe('gemini-live')
+    expect(result.troubleshooter.steps[0].focusPins).toEqual(['mcb1:OUT'])
+  })
+
+  it('recommends lighting-elcb after lighting-dual-group and lighting-ldr after lighting-elcb', async () => {
+    const dualLayout = LIGHTING_LAYOUTS['lighting-dual-group']
+    const dualWires = toWires(dualLayout.presets.correct)
+    const dualSim = solveCircuit(dualLayout.components, dualWires, true, { sw1: true })
+    const resDual = await runMentorPipeline({
+      exerciseId: 'lighting-dual-group',
+      locale: 'en',
+      components: dualLayout.components,
+      wires: dualWires,
+      mcbClosed: true,
+      sim: dualSim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+    expect(resDual.coach.nextExerciseId).toBe('lighting-elcb')
+
+    const elcbLayout = LIGHTING_LAYOUTS['lighting-elcb']
+    const elcbWires = toWires(elcbLayout.presets.correct)
+    const elcbSim = solveCircuit(elcbLayout.components, elcbWires, true, { sw1: true })
+    const resElcb = await runMentorPipeline({
+      exerciseId: 'lighting-elcb',
+      locale: 'en',
+      components: elcbLayout.components,
+      wires: elcbWires,
+      mcbClosed: true,
+      sim: elcbSim,
+      selectedComponentId: null,
+      useLiveAdaption: false,
+    })
+    expect(resElcb.coach.nextExerciseId).toBe('lighting-ldr')
   })
 })
 

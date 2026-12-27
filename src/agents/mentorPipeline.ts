@@ -3,6 +3,7 @@ import type {
   ExerciseId,
   Locale,
   SimulationResult,
+  SkillTier,
   WireConnection,
 } from '../types/circuit'
 
@@ -24,7 +25,7 @@ export interface InspectorReport {
 }
 
 export interface TroubleshooterReport {
-  provider: 'adaption-api' | 'adaption-deterministic-fallback'
+  provider: 'adaption-api' | 'gemini-live' | 'adaption-deterministic-fallback'
   rootCauseEn: string
   rootCauseId: string
   steps: RepairStep[]
@@ -61,6 +62,8 @@ export interface MentorPipelineResult {
 export interface MentorPipelineInput {
   exerciseId: ExerciseId
   locale: Locale
+  skillTier?: SkillTier
+  supplyVoltage?: number
   components: BoardComponentDef[]
   wires: WireConnection[]
   mcbClosed: boolean
@@ -451,7 +454,7 @@ function buildFallbackTroubleshooter(
 }
 
 /**
- * Agent 2: Fault Troubleshooter (Adaption API Layer + Seamless Deterministic Fallback)
+ * Agent 2: Fault Troubleshooter (Multi-Provider Adaption / Gemini Helium + Seamless Deterministic Fallback)
  */
 async function runTroubleshooterAgent(
   input: MentorPipelineInput,
@@ -459,6 +462,13 @@ async function runTroubleshooterAgent(
 ): Promise<{ report: TroubleshooterReport; trace: AgentTraceStep }> {
   const t0 = nowMs()
   const fallback = buildFallbackTroubleshooter(input)
+
+  const validPins = new Set<string>()
+  for (const c of input.components) {
+    for (const p of c.pins) {
+      validPins.add(`${c.id}:${p.id}`)
+    }
+  }
 
   let report = fallback
   if (input.useLiveAdaption && typeof fetch === 'function') {
@@ -469,9 +479,38 @@ async function runTroubleshooterAgent(
         body: JSON.stringify({
           exerciseId: input.exerciseId,
           locale: input.locale,
+          skillTier: input.skillTier ?? 'student',
+          supplyVoltage: input.supplyVoltage ?? 230,
+          mcbClosed: input.mcbClosed,
           riskLevel: inspector.riskLevel,
           complianceScore: inspector.complianceScore,
-          violations: input.sim.violations.map((v) => v.code),
+          components: input.components.map((c) => ({
+            id: c.id,
+            kind: c.kind,
+            tag: c.tag,
+            label: input.locale === 'en' ? c.labelEn : c.labelId,
+            watts: c.watts,
+            ratingAmps: c.ratingAmps,
+            pins: c.pins.map((p) => ({ id: p.id, label: p.label, role: p.role })),
+          })),
+          violations: input.sim.violations.map((v) => ({
+            code: v.code,
+            severity: v.severity,
+            affectedPins: v.affectedPins,
+          })),
+          simSummary: {
+            shortCircuit: input.sim.shortCircuit,
+            mcbTripped: input.sim.mcbTripped,
+            trippedMcbIds: input.sim.trippedMcbIds,
+            elcbTripped: input.sim.elcbTripped,
+            torTripped: input.sim.torTripped,
+            kwhTamperAlert: input.sim.kwhTamperAlert,
+            loadWatts: input.sim.loadWatts,
+            loadAmps: input.sim.loadAmps,
+            energizedLampIds: input.sim.energizedLampIds,
+            openNeutralLiveNodes: input.sim.openNeutralLiveNodes,
+            isSafePass: input.sim.isSafePass,
+          },
           wires: input.wires.map((w) => ({
             from: `${w.fromComponentId}:${w.fromPinId}`,
             to: `${w.toComponentId}:${w.toPinId}`,
@@ -480,21 +519,33 @@ async function runTroubleshooterAgent(
         }),
       })
       if (response.ok) {
-        const data = (await response.json()) as Partial<TroubleshooterReport>
-        if (data.rootCauseEn && data.rootCauseId) {
+        const data = (await response.json()) as Partial<TroubleshooterReport> & {
+          fallback?: boolean
+        }
+        if (!data.fallback && data.rootCauseEn && data.rootCauseId) {
+          const sanitizedSteps =
+            Array.isArray(data.steps) && data.steps.length > 0
+              ? data.steps.map((s, idx) => ({
+                  id: s.id || `live-step-${idx + 1}`,
+                  actionEn: s.actionEn,
+                  actionId: s.actionId,
+                  focusPins: Array.isArray(s.focusPins)
+                    ? s.focusPins.filter((pin) => validPins.has(pin))
+                    : [],
+                }))
+              : fallback.steps
+
           report = {
-            provider: 'adaption-api',
+            provider:
+              data.provider === 'gemini-live' ? 'gemini-live' : 'adaption-api',
             rootCauseEn: data.rootCauseEn,
             rootCauseId: data.rootCauseId,
-            steps:
-              Array.isArray(data.steps) && data.steps.length > 0
-                ? data.steps
-                : fallback.steps,
+            steps: sanitizedSteps,
           }
         }
       }
     } catch {
-      // Offline PWA or local dev without serverless Adaption endpoint falls back seamlessly
+      // Offline PWA or local dev without serverless endpoint falls back seamlessly
     }
   }
 
@@ -509,7 +560,7 @@ async function runTroubleshooterAgent(
       provider: report.provider,
       durationMs,
       status: input.sim.violations.length > 0 ? 'alert' : 'ok',
-      inputSummary: `Inspector(${inspector.riskLevel}, ${inspector.complianceScore}/100)`,
+      inputSummary: `Inspector(${inspector.riskLevel}, ${inspector.complianceScore}/100, ${input.components.length} parts)`,
       outputSummary: `${report.steps.length} pin-repair step(s) generated`,
     },
   }
@@ -558,12 +609,24 @@ function runLabCoachAgent(
       nextChallengeId = 'Saklar Silang 3 Titik lulus! Lanjut ke Level 5: Panel 2 Grup MCB (6A + 10A).'
       nextExerciseId = 'lighting-dual-group'
     } else if (input.exerciseId === 'lighting-dual-group') {
-      nextChallengeEn = 'All 5 Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
-      nextChallengeId = 'Semua 5 latihan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
+      nextChallengeEn = 'Dual-Group selectivity passed! Level up to Level 6: 30mA ELCB / RCCB Shock Protection.'
+      nextChallengeId = 'Panel 2 Grup MCB lulus! Lanjut ke Level 6: Proteksi Anti-Kesetrum ELCB / RCCB 30mA.'
+      nextExerciseId = 'lighting-elcb'
+    } else if (input.exerciseId === 'lighting-elcb') {
+      nextChallengeEn = 'ELCB 30mA balance passed! Level up to Level 7: Automated LDR Dusk-to-Dawn Lighting.'
+      nextChallengeId = 'Proteksi ELCB 30mA lulus! Lanjut ke Level 7: Lampu Otomatis Sensor Cahaya (LDR).'
+      nextExerciseId = 'lighting-ldr'
+    } else if (input.exerciseId === 'lighting-ldr') {
+      nextChallengeEn = 'All Module 1 lighting circuits mastered! Level up to Module 2: 3-Phase Motor DOL Starter.'
+      nextChallengeId = 'Semua latihan penerangan Modul 1 dikuasai! Lanjut ke Modul 2: Kontrol Motor 3-Phase DOL.'
       nextExerciseId = 'motor-dol'
+    } else if (input.exerciseId === 'motor-dol') {
+      nextChallengeEn = '3-Phase DOL Starter mastered! Level up to Forward–Reverse Motor Control.'
+      nextChallengeId = 'Starter DOL 3-Phase lulus! Lanjut ke Kontrol Motor Maju–Mundur (Forward–Reverse).'
+      nextExerciseId = 'motor-fwd-rev'
     } else {
-      nextChallengeEn = '3-Phase DOL Starter mastered! Test Thermal Overload F2 (TEST TRIP) or Stop PB to verify industrial safety.'
-      nextChallengeId = 'Starter DOL 3-Phase lulus! Coba klik TEST TRIP pada TOR F2 atau Tombol Stop untuk menguji proteksi motor.'
+      nextChallengeEn = 'Industrial circuit mastered! Open Catalog or Challenge Mode to run timed fault-finding drills.'
+      nextChallengeId = 'Rangkaian industri dikuasai! Buka Katalog atau Mode Tantangan untuk uji diagnosa gangguan berwaktu.'
     }
   } else if (inspector.riskLevel === 'CRITICAL') {
     nextChallengeEn = 'Follow the Fault Fix pin steps above until Compliance Score reaches 100/100.'

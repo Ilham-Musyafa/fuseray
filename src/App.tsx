@@ -366,6 +366,8 @@ export function App() {
       const result = await runMentorPipeline({
         exerciseId: activeExercise,
         locale,
+        skillTier,
+        supplyVoltage,
         components: activeComponents,
         wires,
         mcbClosed,
@@ -380,6 +382,8 @@ export function App() {
   }, [
     activeExercise,
     locale,
+    skillTier,
+    supplyVoltage,
     activeComponents,
     wires,
     mcbClosed,
@@ -392,6 +396,8 @@ export function App() {
     void runMentorPipeline({
       exerciseId: activeExercise,
       locale,
+      skillTier,
+      supplyVoltage,
       components: activeComponents,
       wires,
       mcbClosed,
@@ -409,6 +415,8 @@ export function App() {
   }, [
     activeExercise,
     locale,
+    skillTier,
+    supplyVoltage,
     activeComponents,
     wires,
     mcbClosed,
@@ -608,6 +616,7 @@ export function App() {
 
         <MentorPanel
           sim={sim}
+          components={activeComponents}
           report={mentorReport}
           isRunning={isAnalyzing}
           onRunAnalysis={() => void handleManualAnalyze()}
