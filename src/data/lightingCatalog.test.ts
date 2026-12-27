@@ -10,16 +10,16 @@ import { solveCircuit } from '../engine/circuitSolver'
 import type { ExerciseId, WireConnection } from '../types/circuit'
 
 describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
-  it('contains all 17 residential switch types, 16 loads/sockets, and 13 protection/control items (46 total)', () => {
+  it('contains all 18 residential switch/timer types, 16 loads/sockets, and 13 protection/control items (47 total)', () => {
     const mech = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-mech')
     const smart = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-smart')
     const prot = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'protection-junction')
     const loads = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'loads-sockets')
     expect(mech.length).toBe(9)
-    expect(smart.length).toBe(8)
+    expect(smart.length).toBe(9)
     expect(prot.length).toBe(13)
     expect(loads.length).toBe(16)
-    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(46)
+    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(47)
   })
 
   it('swaps an existing single-pole switch in-place to a PIR Motion Sensor cleanly', () => {
@@ -189,6 +189,78 @@ describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
     expect(useLabStore.getState().wires.filter((w) => w.wireType === 'N').length).toBe(
       initialNeutral,
     )
+  })
+
+  it('simulates IEC 5-pin DIN-rail Digital Timer (A1-A2 coil + 15 COM -> 16 NC / 18 NO dry changeover)', () => {
+    const layout = LIGHTING_LAYOUTS['lighting-single']
+    const pln = layout.components.find((c) => c.id === 'pln')!
+    const mcb = layout.components.find((c) => c.id === 'mcb1')!
+    const timer = instantiateCatalogComponent('sw-timer', 5)!
+    const lampNc = instantiateCatalogComponent('load-lamp', 6)!
+    const lampNo = instantiateCatalogComponent('load-lamp', 7)!
+    const components = [pln, mcb, timer, lampNc, lampNo]
+
+    expect(timer.pins.map((p) => p.id)).toEqual(['A1', 'A2', '15', '16', '18'])
+
+    const wires: WireConnection[] = [
+      { id: 'w1', fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { id: 'w2', fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: timer.id, toPinId: 'A1', wireType: 'L1' },
+      { id: 'w3', fromComponentId: 'pln', fromPinId: 'N', toComponentId: timer.id, toPinId: 'A2', wireType: 'N' },
+      { id: 'w4', fromComponentId: timer.id, fromPinId: 'A1', toComponentId: timer.id, toPinId: '15', wireType: 'L1' },
+      { id: 'w5', fromComponentId: timer.id, fromPinId: '16', toComponentId: lampNc.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w6', fromComponentId: timer.id, fromPinId: '18', toComponentId: lampNo.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w7', fromComponentId: 'pln', fromPinId: 'N', toComponentId: lampNc.id, toPinId: 'N', wireType: 'N' },
+      { id: 'w8', fromComponentId: 'pln', fromPinId: 'N', toComponentId: lampNo.id, toPinId: 'N', wireType: 'N' },
+    ]
+
+    // At rest (timer OFF): 15-16 (NC) is closed, 15-18 (NO) is open
+    const restRes = solveCircuit(components, wires, true, { [timer.id]: false })
+    expect(restRes.shortCircuit).toBe(false)
+    expect(restRes.energizedLampIds).toEqual([lampNc.id])
+
+    // When timer schedule activates (ON + coil powered): 15-18 (NO) closes, 15-16 (NC) opens
+    const activeRes = solveCircuit(components, wires, true, { [timer.id]: true })
+    expect(activeRes.shortCircuit).toBe(false)
+    expect(activeRes.energizedLampIds).toEqual([lampNo.id])
+  })
+
+  it('simulates IEC 8-pin Industrial Timer Relay H3CR-A8 + PF083A (coil 2-7 + dual DPDT 1-4/1-3 & 8-5/8-6)', () => {
+    const layout = LIGHTING_LAYOUTS['lighting-single']
+    const pln = layout.components.find((c) => c.id === 'pln')!
+    const mcb = layout.components.find((c) => c.id === 'mcb1')!
+    const h3cr = instantiateCatalogComponent('sw-timer-h3cr', 8)!
+    const lampNc1 = instantiateCatalogComponent('load-lamp', 9)!
+    const lampNo1 = instantiateCatalogComponent('load-lamp', 10)!
+    const lampNo2 = instantiateCatalogComponent('load-lamp', 11)!
+    const components = [pln, mcb, h3cr, lampNc1, lampNo1, lampNo2]
+
+    expect(h3cr.pins.map((p) => p.id)).toEqual(['8', '7', '2', '1', '6', '5', '4', '3'])
+
+    const wiresWithoutCoilN: WireConnection[] = [
+      { id: 'w1', fromComponentId: 'pln', fromPinId: 'L', toComponentId: 'mcb1', toPinId: 'IN', wireType: 'L1' },
+      { id: 'w2', fromComponentId: 'mcb1', fromPinId: 'OUT', toComponentId: h3cr.id, toPinId: '2', wireType: 'L1' },
+      { id: 'w3', fromComponentId: h3cr.id, fromPinId: '2', toComponentId: h3cr.id, toPinId: '1', wireType: 'L1' },
+      { id: 'w4', fromComponentId: h3cr.id, fromPinId: '2', toComponentId: h3cr.id, toPinId: '8', wireType: 'L1' },
+      { id: 'w5', fromComponentId: h3cr.id, fromPinId: '4', toComponentId: lampNc1.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w6', fromComponentId: h3cr.id, fromPinId: '3', toComponentId: lampNo1.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w7', fromComponentId: h3cr.id, fromPinId: '6', toComponentId: lampNo2.id, toPinId: 'L', wireType: 'L1' },
+      { id: 'w8', fromComponentId: 'pln', fromPinId: 'N', toComponentId: lampNc1.id, toPinId: 'N', wireType: 'N' },
+      { id: 'w9', fromComponentId: 'pln', fromPinId: 'N', toComponentId: lampNo1.id, toPinId: 'N', wireType: 'N' },
+      { id: 'w10', fromComponentId: 'pln', fromPinId: 'N', toComponentId: lampNo2.id, toPinId: 'N', wireType: 'N' },
+    ]
+
+    // Without Neutral on pin 7, coil cannot energize -> stays on NC (1-4) even if switchStates[id] is true
+    const noCoilRes = solveCircuit(components, wiresWithoutCoilN, true, { [h3cr.id]: true })
+    expect(noCoilRes.energizedLampIds).toEqual([lampNc1.id])
+
+    // With Neutral on pin 7 + timer OUT active -> both NO1 (1-3) and NO2 (8-6) energize, NC1 (1-4) opens
+    const fullWires: WireConnection[] = [
+      ...wiresWithoutCoilN,
+      { id: 'w11', fromComponentId: 'pln', fromPinId: 'N', toComponentId: h3cr.id, toPinId: '7', wireType: 'N' },
+    ]
+    const outRes = solveCircuit(components, fullWires, true, { [h3cr.id]: true })
+    expect(outRes.shortCircuit).toBe(false)
+    expect(outRes.energizedLampIds).toEqual([lampNo1.id, lampNo2.id])
   })
 })
 

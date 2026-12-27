@@ -385,13 +385,16 @@ export function ExtraHardware25D({
         )}
         {kind === 'switch-timer' && (
           <>
-            <rect x={24} y={44} width={width - 48} height={26} rx={4} fill={active ? '#DCFCE7' : '#E2E8F0'} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.3} />
-            <text x={width / 2} y={61} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={12} fontWeight={700} fill={active ? '#14532D' : '#334155'}>
+            <rect x={24} y={38} width={width - 48} height={24} rx={4} fill={active ? '#DCFCE7' : '#E2E8F0'} stroke={active ? '#16A34A' : '#64748B'} strokeWidth={1.3} />
+            <text x={width / 2} y={54} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={12} fontWeight={700} fill={active ? '#14532D' : '#334155'}>
               06:00
             </text>
-            {[42, 58, 74, 90].map((cx) => (
-              <circle key={cx} cx={cx} cy={80} r={3.5} fill="#CBD5E1" stroke="#475569" strokeWidth={1} />
+            {[46, 66, 86, 106].map((cx) => (
+              <circle key={cx} cx={cx} cy={71} r={3.2} fill="#CBD5E1" stroke="#475569" strokeWidth={1} />
             ))}
+            <text x={width / 2} y={84} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={700} fill="#475569">
+              {active ? '15→18 (NO CLOSED)' : '15→16 (NC CLOSED)'}
+            </text>
           </>
         )}
         {kind === 'switch-remote' && (
@@ -431,9 +434,9 @@ export function ExtraHardware25D({
         >
           <rect
             x={18}
-            y={98}
+            y={kind === 'switch-timer' ? 91 : 98}
             width={width - 36}
-            height={26}
+            height={kind === 'switch-timer' ? 24 : 26}
             rx={6}
             fill={active ? '#16A34A' : '#334155'}
             stroke={active ? '#86EFAC' : '#64748B'}
@@ -441,7 +444,7 @@ export function ExtraHardware25D({
           />
           <text
             x={width / 2}
-            y={115}
+            y={kind === 'switch-timer' ? 106.5 : 115}
             textAnchor="middle"
             fill="#FFFFFF"
             fontFamily="JetBrains Mono, monospace"
@@ -449,6 +452,123 @@ export function ExtraHardware25D({
             fontWeight={700}
           >
             {active ? onText : offText}
+          </text>
+        </g>
+      </>
+    )
+  }
+
+  if (kind === 'timer-h3cr') {
+    // Authentic Omron H3CR-A8 Analog Time Delay Relay mounted on PF083A 8-Pin Octal Socket
+    const cx = width / 2 + 12
+    const cy = 83
+    return (
+      <>
+        {/* Black PF083A 8-Pin DIN Socket Base with yellow DIN release clip */}
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="#1E293B"
+          stroke={active ? '#F59E0B' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={active || isSelected ? 2 : 1.5}
+        />
+        {/* PF083A screw terminal channel dividers (top & bottom) */}
+        {[54, 98, 142].map((dx) => (
+          <g key={dx}>
+            <line x1={dx} y1={4} x2={dx} y2={30} stroke="#334155" strokeWidth={1.6} />
+            <line x1={dx} y1={height - 30} x2={dx} y2={height - 4} stroke="#334155" strokeWidth={1.6} />
+          </g>
+        ))}
+        {/* Amber DIN rail lock tab */}
+        <rect x={width / 2 - 14} y={height - 5} width={28} height={5} rx={1.5} fill="#F59E0B" />
+
+        {/* Cream H3CR-A8 relay body seated inside PF083A socket */}
+        <rect
+          x={14}
+          y={33}
+          width={width - 28}
+          height={height - 66}
+          rx={7}
+          fill="#F5F1E6"
+          stroke="#CBD5E1"
+          strokeWidth={1.5}
+        />
+        {/* Left status panel: POWER & OUT LEDs + model label */}
+        <text x={24} y={49} fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={800} fill="#334155">
+          POWER
+        </text>
+        <rect x={24} y={53} width={16} height={5} rx={2.5} fill="#22C55E" stroke="#15803D" strokeWidth={0.8} />
+        <text x={24} y={70} fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={800} fill="#334155">
+          OUT
+        </text>
+        <rect
+          x={24}
+          y={74}
+          width={16}
+          height={5}
+          rx={2.5}
+          fill={active ? '#F97316' : '#94A3B8'}
+          stroke={active ? '#C2410C' : '#64748B'}
+          strokeWidth={0.8}
+        />
+        <text x={24} y={96} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={800} fill="#475569">
+          H3CR
+        </text>
+
+        {/* Rotary Time Dial (Black scale ring + white center knob + red pointer needle) */}
+        <circle cx={cx} cy={cy} r={34} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.4} />
+        <circle cx={cx} cy={cy} r={29} fill="#1E293B" stroke="#475569" strokeWidth={1.2} />
+        {/* Scale tick marks */}
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+          const rad = (deg * Math.PI) / 180
+          const x1 = cx + Math.cos(rad) * 23
+          const y1 = cy + Math.sin(rad) * 23
+          const x2 = cx + Math.cos(rad) * 28
+          const y2 = cy + Math.sin(rad) * 28
+          return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#E2E8F0" strokeWidth={1.3} />
+        })}
+        {/* Red pointer needle (rotates when OUT is active) */}
+        <line
+          x1={cx}
+          y1={cy}
+          x2={active ? cx + 18 : cx - 10}
+          y2={active ? cy - 15 : cy - 21}
+          stroke="#EF4444"
+          strokeWidth={2.6}
+          strokeLinecap="round"
+        />
+        <circle cx={cx} cy={cy} r={11} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={1.4} />
+        <circle cx={cx} cy={cy} r={4.5} fill="#E2E8F0" />
+
+        {/* Interactive Clickable Trigger Pill */}
+        <g
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSwitch(id)
+          }}
+          style={{ cursor: 'pointer' }}
+        >
+          <rect
+            x={22}
+            y={108}
+            width={width - 44}
+            height={21}
+            rx={5}
+            fill={active ? '#EA580C' : '#334155'}
+            stroke={active ? '#FDBA74' : '#64748B'}
+            strokeWidth={1}
+          />
+          <text
+            x={width / 2}
+            y={121.5}
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={8}
+            fontWeight={700}
+          >
+            {active ? 'OUT ON · 1-3 / 8-6' : 'DELAY · 1-4 / 8-5 NC'}
           </text>
         </g>
       </>

@@ -268,6 +268,72 @@ export function describePinRole(
     }`
   }
 
+  if (comp.kind === 'timer-h3cr') {
+    const h3crMap: Record<string, { en: string; id: string }> = {
+      '2': {
+        en: `Timer Coil Input (${voltage}V Phase — powers H3CR timing circuit)`,
+        id: `Koil Timer Masuk (Fasa ${voltage}V — menyalakan mesin timer H3CR)`,
+      },
+      '7': {
+        en: 'Timer Coil Return (Neutral 0V — completes coil circuit with pin 2)',
+        id: 'Koil Timer Netral (0V — pasangan pin 2 agar timer menyala)',
+      },
+      '1': {
+        en: 'Group 1 Common (COM1 — jumper Phase here to feed pin 3 NO / pin 4 NC)',
+        id: 'Common Grup 1 (COM1 — sambung Fasa ke sini untuk umpan pin 3 NO / 4 NC)',
+      },
+      '3': {
+        en: 'Group 1 Normally Open (NO1 — closes to pin 1 when timer OUT activates)',
+        id: 'Kontak NO Grup 1 (menutup ke pin 1 saat waktu timer aktif / OUT ON)',
+      },
+      '4': {
+        en: 'Group 1 Normally Closed (NC1 — connected to pin 1 at rest, opens on OUT)',
+        id: 'Kontak NC Grup 1 (tersambung ke pin 1 saat standby, terputus saat OUT ON)',
+      },
+      '8': {
+        en: 'Group 2 Common (COM2 — jumper Phase here to feed pin 6 NO / pin 5 NC)',
+        id: 'Common Grup 2 (COM2 — sambung Fasa ke sini untuk umpan pin 6 NO / 5 NC)',
+      },
+      '6': {
+        en: 'Group 2 Normally Open (NO2 — closes to pin 8 when timer OUT activates)',
+        id: 'Kontak NO Grup 2 (menutup ke pin 8 saat waktu timer aktif / OUT ON)',
+      },
+      '5': {
+        en: 'Group 2 Normally Closed (NC2 — connected to pin 8 at rest, opens on OUT)',
+        id: 'Kontak NC Grup 2 (tersambung ke pin 8 saat standby, terputus saat OUT ON)',
+      },
+    }
+    const info = h3crMap[pin.id]
+    if (info) return `${comp.tag} · ${pin.label} — ${info[locale]}`
+  }
+
+  if (comp.kind === 'switch-timer') {
+    const timerMap: Record<string, { en: string; id: string }> = {
+      A1: {
+        en: `Timer Supply Phase (${voltage}V — powers internal digital clock)`,
+        id: `Suplai Fasa Timer (${voltage}V — menyalakan jam digital internal)`,
+      },
+      A2: {
+        en: 'Timer Supply Neutral (0V — return path for digital clock)',
+        id: 'Suplai Netral Timer (0V — jalur balik jam digital)',
+      },
+      '15': {
+        en: 'Common Dry Contact (COM — jumper Phase here to feed 18 NO / 16 NC)',
+        id: 'Terminal Common (COM — jumper Fasa ke sini untuk umpan 18 NO / 16 NC)',
+      },
+      '16': {
+        en: 'Normally Closed Output (NC — ON at rest, turns OFF when schedule active)',
+        id: 'Output Normally Closed (NC — nyala saat standby, mati saat jadwal aktif)',
+      },
+      '18': {
+        en: 'Normally Open Output (NO — sends Phase to lamp when schedule is ON)',
+        id: 'Output Normally Open (NO — mengalirkan Fasa ke lampu saat jadwal aktif)',
+      },
+    }
+    const info = timerMap[pin.id]
+    if (info) return `${comp.tag} · ${pin.label} — ${info[locale]}`
+  }
+
   if (beginnerFriendly) {
     const simpleMap: Record<PinDef['role'], { en: string; id: string }> = {
       phase: {

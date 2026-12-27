@@ -195,6 +195,19 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <text x="53" y="55" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#F8FAFC">AUTO</text>
         </>
       )}
+      {kind === 'timer-h3cr' && (
+        <>
+          {/* Real Omron H3CR-A8 8-Pin Analog Time Relay on black PF083A socket */}
+          <rect x="14" y="10" width="14" height="48" rx="3" fill="#1E293B" stroke="#475569" strokeWidth="1.2" />
+          <rect x="24" y="6" width="56" height="56" rx="5" fill="#F5F1E6" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="56" cy="36" r="19" fill="#1E293B" stroke="#CBD5E1" strokeWidth="2.4" />
+          <line x1="56" y1="36" x2="50" y2="21" stroke="#EF4444" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="56" cy="36" r="6.5" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.2" />
+          <rect x="29" y="12" width="8" height="3.2" rx="1.5" fill="#22C55E" />
+          <rect x="29" y="19" width="8" height="3.2" rx="1.5" fill="#F97316" />
+          <text x="37" y="57" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="#475569">H3CR</text>
+        </>
+      )}
       {kind === 'switch-touch' && (
         <>
           {/* Real Tempered Glass Capacitive Touch Wall Switch */}

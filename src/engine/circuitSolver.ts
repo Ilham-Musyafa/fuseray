@@ -50,6 +50,7 @@ const SMART_NEUTRAL_RELAY_KINDS = new Set([
   'ldr',
   'switch-pir',
   'switch-timer',
+  'timer-h3cr',
   'switch-remote',
   'switch-smart',
   'switch-keycard',
@@ -190,9 +191,33 @@ function buildConductiveGraph(
       switchStates[comp.id]
     ) {
       addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'L1'))
+    } else if (comp.kind === 'switch-timer') {
+      // IEC 61812 DIN-Rail Digital Time Switch (A1/A2 coil + dry-contact 15 COM, 16 NC, 18 NO)
+      const isEnergizedOut = Boolean(switchStates[comp.id] && poweredSmartIds.has(comp.id))
+      const hasIecPins = comp.pins.some((p) => p.id === '15')
+      if (hasIecPins) {
+        if (isEnergizedOut) {
+          addEdge(adj, pinKey(comp.id, '15'), pinKey(comp.id, '18')) // NO closes
+        } else {
+          addEdge(adj, pinKey(comp.id, '15'), pinKey(comp.id, '16')) // NC closed at rest
+        }
+      } else if (isEnergizedOut) {
+        // Legacy 3-pin saved project compatibility (L -> LOAD)
+        addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'LOAD'))
+      }
+    } else if (comp.kind === 'timer-h3cr') {
+      // IEC Octal 8-Pin Industrial Time Delay Relay (Omron H3CR-A8 + PF083A Socket)
+      // Coil: pins 2 & 7 | Group 1: 1 (COM1) -> 4 (NC1) / 3 (NO1) | Group 2: 8 (COM2) -> 5 (NC2) / 6 (NO2)
+      const isTimedOut = Boolean(switchStates[comp.id] && poweredSmartIds.has(comp.id))
+      if (isTimedOut) {
+        addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '3')) // NO1 closes
+        addEdge(adj, pinKey(comp.id, '8'), pinKey(comp.id, '6')) // NO2 closes
+      } else {
+        addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '4')) // NC1 closed at rest
+        addEdge(adj, pinKey(comp.id, '8'), pinKey(comp.id, '5')) // NC2 closed at rest
+      }
     } else if (
       (comp.kind === 'switch-pir' ||
-        comp.kind === 'switch-timer' ||
         comp.kind === 'switch-remote' ||
         comp.kind === 'switch-smart' ||
         comp.kind === 'switch-keycard') &&
@@ -436,10 +461,33 @@ export function solveCircuit(
     let neutralNodes = bfsReachable(adj, neutralSeedKey)
     const earthNodes = bfsReachable(adj, earthSeedKey)
 
-    // Powered smart/sensor relays (LDR, PIR, Timer, RF, Wi-Fi, Keycard) require Neutral (N) wired
+    // Powered smart/sensor relays & IEC timers require full 230V coil supply (Phase + Neutral)
     const poweredSmartIds = new Set<string>()
     for (const c of components) {
-      if (SMART_NEUTRAL_RELAY_KINDS.has(c.kind)) {
+      if (c.kind === 'timer-h3cr') {
+        const p2 = pinKey(c.id, '2')
+        const p7 = pinKey(c.id, '7')
+        if (
+          (phaseNodes.has(p2) && neutralNodes.has(p7)) ||
+          (phaseNodes.has(p7) && neutralNodes.has(p2))
+        ) {
+          poweredSmartIds.add(c.id)
+        }
+      } else if (c.kind === 'switch-timer') {
+        const hasIecCoil = c.pins.some((p) => p.id === 'A1')
+        if (hasIecCoil) {
+          const a1 = pinKey(c.id, 'A1')
+          const a2 = pinKey(c.id, 'A2')
+          if (
+            (phaseNodes.has(a1) && neutralNodes.has(a2)) ||
+            (phaseNodes.has(a2) && neutralNodes.has(a1))
+          ) {
+            poweredSmartIds.add(c.id)
+          }
+        } else if (neutralNodes.has(pinKey(c.id, 'N'))) {
+          poweredSmartIds.add(c.id)
+        }
+      } else if (SMART_NEUTRAL_RELAY_KINDS.has(c.kind)) {
         if (neutralNodes.has(pinKey(c.id, 'N'))) {
           poweredSmartIds.add(c.id)
         }
@@ -1697,7 +1745,7 @@ export function solveCircuit(
       const allOnSwitchStates: Record<string, boolean> = { ...switchStates }
       const allOnDimmerLevels: Record<string, number> = { ...(dimmerLevels ?? {}) }
       const allOnImpulseStates: Record<string, boolean> = { ...(impulseStates ?? {}) }
-      const sensorKinds = new Set(['ldr', 'switch-pir', 'switch-timer'])
+      const sensorKinds = new Set(['ldr', 'switch-pir', 'switch-timer', 'timer-h3cr'])
       let hasStandbySensor = false
 
       for (const comp of components) {
@@ -1707,9 +1755,10 @@ export function solveCircuit(
           allOnSwitchStates[`${comp.id}:2`] = true
           allOnSwitchStates[`${comp.id}:3`] = true
         } else if (
-          comp.kind.startsWith('switch-') &&
-          comp.kind !== 'switch-hotel' &&
-          comp.kind !== 'switch-cross'
+          (comp.kind.startsWith('switch-') &&
+            comp.kind !== 'switch-hotel' &&
+            comp.kind !== 'switch-cross') ||
+          comp.kind === 'timer-h3cr'
         ) {
           allOnSwitchStates[comp.id] = true
         }
@@ -1723,7 +1772,9 @@ export function solveCircuit(
           hasStandbySensor = true
         }
         if (
-          (comp.kind === 'switch-pir' || comp.kind === 'switch-timer') &&
+          (comp.kind === 'switch-pir' ||
+            comp.kind === 'switch-timer' ||
+            comp.kind === 'timer-h3cr') &&
           !switchStates[comp.id]
         ) {
           hasStandbySensor = true

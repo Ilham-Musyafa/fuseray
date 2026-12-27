@@ -48,6 +48,7 @@ export type ComponentKind =
   | 'switch-dimmer'
   | 'switch-pir'
   | 'switch-timer'
+  | 'timer-h3cr'
   | 'switch-touch'
   | 'switch-remote'
   | 'switch-smart'
