@@ -18,6 +18,7 @@ interface ResLike {
 const TROUBLESHOOT_SYSTEM_PROMPT =
   'You are FuseRay Agent 2 (Fault Troubleshooter), an IEC 60364 / PUIL 2011 vocational electrical mentor. ' +
   'Ground every pin ID strictly in the provided components manifest (format "componentId:pinId"). Never invent pins. ' +
+  'Use the provided violations, live diagnostics (OPEN_NEUTRAL, OPEN_PHASE, SWITCH_IS_OFF, SAME_POTENTIAL_PHASE, SOCKET_UNGROUNDED), and activeScenario progress when present. Use Red (L1), Blue (N), Green-Yellow (PE) for 1-phase lighting guidance. ' +
   'Adapt explanation clarity to skillTier (beginner = plain everyday words; student/technician = precise IEC/PUIL terminology). ' +
   'Return strict JSON with keys: rootCauseEn, rootCauseId, and steps (array of {id, actionEn, actionId, focusPins}).'
 

@@ -6,6 +6,10 @@ import type {
   SkillTier,
   WireConnection,
 } from '../types/circuit'
+import {
+  type ActiveScenarioContext,
+  getDiagnosticFocusPins,
+} from './mentorPipeline'
 
 export type SocraticToolSuggestion = 'testpen' | 'avo' | 'guide' | 'mcb'
 
@@ -43,6 +47,7 @@ export interface SocraticMentorInput {
   switchStates: Record<string, boolean>
   sim: SimulationResult
   selectedComponentId: string | null
+  activeScenario?: ActiveScenarioContext | null
   useLiveApi?: boolean
 }
 
@@ -57,18 +62,31 @@ export interface SocraticMentorReply {
 
 /**
  * Generates contextual quick-ask prompt chips that adapt dynamically
- * to the student's live circuit state (faults, unlit lamps, selected hardware, or safe pass).
+ * to the student's live circuit state (active exercise, faults, unlit lamps, MCB capacity, sockets, or selected hardware).
  */
 export function buildQuickPromptChips(
   components: BoardComponentDef[],
   sim: SimulationResult,
   selectedComponentId: string | null,
   wiresCount: number,
+  activeScenario?: ActiveScenarioContext | null,
 ): SocraticPromptChip[] {
   const chips: SocraticPromptChip[] = []
   const selected = components.find((c) => c.id === selectedComponentId)
 
   const hasMotor3p = components.some((c) => c.kind === 'motor3p')
+  const hasSocket = components.some((c) => c.kind === 'socket')
+  const hasMcb1p = components.some((c) => c.kind === 'mcb' || c.kind === 'rcbo')
+
+  if (activeScenario && !activeScenario.passed) {
+    chips.push({
+      id: 'chip-scenario-guide',
+      labelEn: `Guide Exercise #${activeScenario.number}`,
+      labelId: `Bimbing Soal #${activeScenario.number}`,
+      questionEn: `Guide me on the next requirement for Exercise #${activeScenario.number} (${activeScenario.titleEn}) without giving away the entire answer.`,
+      questionId: `Bimbing saya menyelesaikan syarat berikutnya pada Soal #${activeScenario.number} (${activeScenario.titleId}) tanpa langsung membocorkan semua kabel.`,
+    })
+  }
 
   if (sim.shortCircuit || sim.violations.length > 0) {
     chips.push({
@@ -80,22 +98,23 @@ export function buildQuickPromptChips(
     })
   } else if (
     wiresCount === 0 ||
+    sim.diagnostics.length > 0 ||
     (hasMotor3p ? !sim.motorRunning : sim.energizedLampIds.length === 0)
   ) {
     chips.push({
       id: 'chip-why-off',
       labelEn: hasMotor3p
         ? "Why isn't my 3Φ motor spinning?"
-        : "Why isn't my lamp turning on?",
+        : "Why is lamp off when MCB ON?",
       labelId: hasMotor3p
         ? 'Kenapa motor 3Φ belum berputar?'
-        : 'Kenapa lampu belum menyala?',
+        : 'Kenapa lampu mati padahal MCB ON?',
       questionEn: hasMotor3p
         ? "Why isn't my 3-phase motor spinning right now? What should I inspect first?"
-        : "Why isn't my circuit or lamp turning on right now? What should I inspect first?",
+        : "Why isn't my lamp turning on even with MCB ON? What should I inspect first?",
       questionId: hasMotor3p
         ? 'Kenapa motor 3-phase saya belum berputar sekarang? Apa yang harus saya cek duluan?'
-        : 'Kenapa rangkaian atau lampu saya belum menyala sekarang? Apa yang harus saya cek duluan?',
+        : 'Kenapa lampu saya belum menyala padahal MCB sudah ON? Apa yang harus saya cek duluan?',
     })
   } else {
     chips.push({
@@ -123,6 +142,14 @@ export function buildQuickPromptChips(
       questionEn: 'Explain how 3-phase motor reversal (L1-L3 swap) and 21-22 NC electrical interlock prevent 400V short circuits.',
       questionId: 'Jelaskan cara membalik arah motor 3-phase (tukar L1-L3) dan fungsi interlock 21-22 NC mencegah korsleting 400V.',
     })
+  } else if (hasMcb1p) {
+    chips.push({
+      id: 'chip-mcb-watt',
+      labelEn: 'Check MCB Watt limit',
+      labelId: 'Hitung batas Watt MCB saya',
+      questionEn: 'Calculate the maximum Watt capacity of my MCB (6A/10A) and check whether my current lighting load is safely within limits.',
+      questionId: 'Hitung batas daya Watt maksimal MCB (6A/10A) di papan saya dan cek apakah total beban lampu sekarang masih aman.',
+    })
   } else {
     chips.push({
       id: 'chip-explain-switch',
@@ -133,13 +160,23 @@ export function buildQuickPromptChips(
     })
   }
 
-  chips.push({
-    id: 'chip-why-pe',
-    labelEn: 'Why is Ground (PE) needed?',
-    labelId: 'Bahaya tanpa Ground (PE)?',
-    questionEn: 'What happens in real life if I skip the Green-Yellow Ground (PE) wire on sockets or metal fixtures?',
-    questionId: 'Apa bahayanya di dunia nyata jika saya tidak memasang kabel Ground (PE) pada stop kontak atau bodi logam?',
-  })
+  chips.push(
+    hasSocket && !hasMotor3p
+      ? {
+          id: 'chip-why-pe',
+          labelEn: 'Check parallel & Socket PE',
+          labelId: 'Cek paralel & Ground PE',
+          questionEn: 'Check if my wall socket is wired in parallel with live Phase/Neutral and why Ground (PE) is mandatory on sockets.',
+          questionId: 'Apakah stop kontak saya sudah paralel dengan Fasa/Netral dan kenapa Ground (PE) wajib dipasang pada stop kontak?',
+        }
+      : {
+          id: 'chip-why-pe',
+          labelEn: 'Why is Ground (PE) needed?',
+          labelId: 'Bahaya tanpa Ground (PE)?',
+          questionEn: 'What happens in real life if I skip the Green-Yellow Ground (PE) wire on sockets or metal fixtures?',
+          questionId: 'Apa bahayanya di dunia nyata jika saya tidak memasang kabel Ground (PE) pada stop kontak atau bodi logam?',
+        },
+  )
 
   return chips
 }
@@ -169,7 +206,7 @@ function findFirstPin(
 
 /**
  * Deterministic circuit-grounded Socratic mentor fallback.
- * Reads real live solver results, netlist wires, open-neutral nodes, and active hardware
+ * Reads real live solver results, netlist wires, diagnostics, active beginner exercises, and active hardware
  * so students get zero-hallucination, pin-accurate Socratic coaching even 100% offline.
  */
 export function buildLocalSocraticReply(
@@ -186,23 +223,113 @@ export function buildLocalSocraticReply(
     switchStates,
     sim,
     selectedComponentId,
+    activeScenario,
   } = input
 
   const q = question.toLowerCase()
   const isEn = locale === 'en'
   const selected = components.find((c) => c.id === selectedComponentId)
 
+  // 0a. Active Beginner Exercise Guidance question
+  if (
+    activeScenario &&
+    /\b(soal|latihan|misi|checklist|syarat|target|exercise|scenario|bimbing|guide me)\b/i.test(
+      q,
+    )
+  ) {
+    const firstDiag = sim.diagnostics[0]
+    const diagPins = firstDiag ? getDiagnosticFocusPins(firstDiag, components) : []
+    const fallbackPins =
+      diagPins.length > 0
+        ? diagPins
+        : ([
+            findFirstPin(components, ['supply'], 'L1') ??
+              findFirstPin(components, ['supply'], 'L'),
+            findFirstPin(components, ['mcb', 'rcbo'], 'IN'),
+          ].filter(Boolean) as string[])
+
+    if (activeScenario.passed) {
+      return {
+        provider: 'socratic-local',
+        answer: isEn
+          ? `Congratulations! You already passed all ${activeScenario.totalCount}/${activeScenario.totalCount} checks for Exercise #${activeScenario.number} (${activeScenario.titleEn}) at ${supplyVoltage}V with zero PUIL violations.`
+          : `Selamat! Anda sudah memenuhi semua ${activeScenario.totalCount}/${activeScenario.totalCount} syarat pada Soal #${activeScenario.number} (${activeScenario.titleId}) dengan aman tanpa pelanggaran PUIL.`,
+        socraticQuestion: isEn
+          ? 'Try toggling every switch on the board or checking L–N voltage with the AVO Meter before advancing to the next lighting exercise!'
+          : 'Coba uji setiap saklar di papan atau ukur tegangan L–N pakai AVO Meter sebelum lanjut ke soal penerangan berikutnya!',
+        focusPins: [],
+        suggestedTool: 'avo',
+        referencedRule: `Soal #${activeScenario.number} · LULUS`,
+      }
+    }
+
+    const nextCheckEn = activeScenario.remainingChecksEn[0] ?? activeScenario.briefEn
+    const nextCheckId = activeScenario.remainingChecksId[0] ?? activeScenario.briefId
+    return {
+      provider: 'socratic-local',
+      answer: isEn
+        ? `For Exercise #${activeScenario.number} (${activeScenario.titleEn}), you have completed ${activeScenario.passedCount}/${activeScenario.totalCount} checks. Focus next on: "${nextCheckEn}". Practical tip: ${activeScenario.hintEn}`
+        : `Untuk Soal #${activeScenario.number} (${activeScenario.titleId}), progres Anda baru ${activeScenario.passedCount}/${activeScenario.totalCount} syarat. Fokus selanjutnya: "${nextCheckId}". Petunjuk praktikum: ${activeScenario.hintId}`,
+      socraticQuestion: isEn
+        ? `Which Red Phase (L1), Blue Neutral (N), or Green-Yellow PE terminal needs to be completed first to satisfy "${nextCheckEn}"?`
+        : `Terminal kabel Fasa (Merah), Netral (Biru), atau Ground (Hijau-Kuning) mana yang perlu dilengkapi dulu agar syarat "${nextCheckId}" terpenuhi?`,
+      focusPins: fallbackPins,
+      suggestedTool: mcbClosed ? 'testpen' : 'mcb',
+      referencedRule: `Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount})`,
+    }
+  }
+
+  // 0b. MCB Watt / Ampere Capacity Calculator (P = V × I)
+  if (
+    /\b(watt|daya|kapasitas|batas|ampere|6a|10a|16a|hitung|capacity|limit)\b/i.test(
+      q,
+    ) &&
+    !sim.shortCircuit
+  ) {
+    const mcbs = components.filter((c) => c.kind === 'mcb' || c.kind === 'rcbo')
+    const primaryMcb = mcbs[0]
+    const ratingAmps = primaryMcb?.ratingAmps ?? 10
+    const maxWatts = Math.round(supplyVoltage * ratingAmps)
+    const safeContinuousWatts = Math.round(maxWatts * 0.8)
+    const remainingWatts = Math.max(0, maxWatts - sim.loadWatts)
+    const mcbSummary = mcbs
+      .map((m) => {
+        const a = m.ratingAmps ?? 10
+        return `${m.tag} (C${a} = ${Math.round(supplyVoltage * a)}W)`
+      })
+      .join(', ')
+    const mcbPins = primaryMcb
+      ? primaryMcb.pins.slice(0, 2).map((p) => `${primaryMcb.id}:${p.id}`)
+      : []
+
+    return {
+      provider: 'socratic-local',
+      answer: isEn
+        ? `Using P = V × I at ${supplyVoltage}V: ${mcbSummary || `MCB C${ratingAmps} = ${maxWatts}W`}. Your board currently draws ${sim.loadWatts}W (${sim.loadAmps}A), leaving ${remainingWatts}W headroom before trip (PUIL recommends staying below 80% continuous load ≈ ${safeContinuousWatts}W).`
+        : `Dengan rumus P = V × I pada ${supplyVoltage}V: ${mcbSummary || `MCB C${ratingAmps} = ${maxWatts}W`}. Saat ini beban aktif di papan sebesar ${sim.loadWatts}W (${sim.loadAmps}A), tersisa ruang ${remainingWatts}W sebelum trip (rekomendasi beban kontinu PUIL 80% ≈ ${safeContinuousWatts}W).`,
+      socraticQuestion: isEn
+        ? `If you add a 1200W water heater or iron to a 6A lighting breaker (${Math.round(supplyVoltage * 6)}W max), why does PUIL require separating lighting (6A) and power sockets (10A/16A)?`
+        : `Jika setrika 1.200W dicolokkan ke grup MCB lampu 6A (maks ${Math.round(supplyVoltage * 6)}W), kenapa standar PUIL memisahkan grup MCB penerangan (6A) dan stop kontak (10A/16A)?`,
+      focusPins: mcbPins,
+      suggestedTool: 'avo',
+      referencedRule: `PUIL · P = V × I (${supplyVoltage}V)`,
+    }
+  }
+
   // 1. Ground / PE / Shock / Arde / Kesetrum question
   if (
     /\b(pe|ground|grounding|earth|arde|setrum|kesetrum|shock|hijau|green)\b/i.test(q)
   ) {
     const missingPeViolation = sim.violations.find((v) => v.code === 'MISSING_EARTH_PE')
+    const socketUngroundedDiag = sim.diagnostics.find((d) => d.code === 'SOCKET_UNGROUNDED')
     const pePins = missingPeViolation?.affectedPins.length
       ? missingPeViolation.affectedPins
-      : ([
-          findFirstPin(components, ['supply'], 'PE'),
-          findFirstPin(components, ['socket', 'ceiling-fan', 'spd-1p', 'kwh-meter', 'mcb'], 'PE'),
-        ].filter(Boolean) as string[])
+      : socketUngroundedDiag
+        ? getDiagnosticFocusPins(socketUngroundedDiag, components)
+        : ([
+            findFirstPin(components, ['supply'], 'PE'),
+            findFirstPin(components, ['socket', 'ceiling-fan', 'spd-1p', 'kwh-meter', 'mcb'], 'PE'),
+          ].filter(Boolean) as string[])
 
     return {
       provider: 'socratic-local',
@@ -213,13 +340,14 @@ export function buildLocalSocraticReply(
         : skillTier === 'beginner'
           ? `Bayangkan kabel Ground (PE) Hijau-Kuning seperti jalur darurat khusus untuk membuang listrik ${supplyVoltage}V yang bocor. Jika kabel di dalam kulkas atau stop kontak menyentuh bodi logam, arus bocor langsung dibuang ke tanah sehingga MCB/ELCB cepat trip dan tubuh kita tidak tersengat.`
           : `Sesuai PUIL 2011 §3.18 / IEC 60364-4-41, kabel Pembumian (PE) membentuk jalur impedansi rendah dari bagian logam terbuka (stop kontak, lampu outdoor/kipas plafon, SPD, kWh meter) ke tanah agar MCB atau ELCB/RCBO 30mA memutus suplai seketika saat terjadi hubung bodi.`,
-      socraticQuestion: missingPeViolation
-        ? isEn
-          ? `Look at the highlighted PE pin on your board—which terminal on PLN Supply should it connect to, and which wire color is mandatory?`
-          : `Perhatikan pin PE yang saya sorot di papan—ke terminal mana di sumber PLN ia harus tersambung, dan warna kabel apa yang wajib dipakai?`
-        : isEn
-          ? `Check your socket or panel PE terminal—is it cleanly bonded back to PLN PE with a Green-Yellow conductor?`
-          : `Coba periksa terminal PE stop kontak/panel Anda—apakah sudah tersambung utuh ke PLN PE dengan kabel Hijau-Kuning?`,
+      socraticQuestion:
+        missingPeViolation || socketUngroundedDiag
+          ? isEn
+            ? `Look at the highlighted PE pin on your board—which terminal on PLN Supply should it connect to, and which wire color is mandatory?`
+            : `Perhatikan pin PE yang saya sorot di papan—ke terminal mana di sumber PLN ia harus tersambung, dan warna kabel apa yang wajib dipakai?`
+          : isEn
+            ? `Check your socket or panel PE terminal—is it cleanly bonded back to PLN PE with a Green-Yellow conductor?`
+            : `Coba periksa terminal PE stop kontak/panel Anda—apakah sudah tersambung utuh ke PLN PE dengan kabel Hijau-Kuning?`,
       focusPins: pePins,
       referencedRule: 'PUIL 2011 §3.18 · IEC 60364-4-41',
     }
@@ -473,6 +601,48 @@ export function buildLocalSocraticReply(
     }
   }
 
+  // Live circuit diagnostics (SAME_POTENTIAL_PHASE, OPEN_PHASE, SENSOR_STANDBY, SOCKET_UNGROUNDED, UNWIRED_LOAD, SWITCH_IS_OFF)
+  const activeDiag = sim.diagnostics.find((d) => d.code !== 'MCB_OFF')
+  if (activeDiag) {
+    const diagPins = getDiagnosticFocusPins(activeDiag, components)
+    const suggestedTool: SocraticToolSuggestion =
+      activeDiag.code === 'SAME_POTENTIAL_PHASE' ||
+      activeDiag.code === 'SAME_POTENTIAL_NEUTRAL'
+        ? 'avo'
+        : 'testpen'
+
+    return {
+      provider: 'socratic-local',
+      answer: isEn
+        ? `${activeDiag.titleEn}: ${activeDiag.detailEn}`
+        : `${activeDiag.titleId}: ${activeDiag.detailId}`,
+      socraticQuestion:
+        activeDiag.code === 'SWITCH_IS_OFF'
+          ? isEn
+            ? 'Click the switch rocker on the board (or check live voltage at its COM pin with Testpen). Does the lamp light up once closed?'
+            : 'Coba klik tuas saklar di papan (atau cek tegangan di pin COM pakai Testpen). Apakah lampu langsung menyala setelah ditutup?'
+          : activeDiag.code === 'SENSOR_STANDBY'
+            ? isEn
+              ? 'Try toggling the Night / Motion sensor button on the component body—what changes on its switched output pin?'
+              : 'Coba aktifkan tombol Malam / Gerak pada bodi sensor—apa yang berubah pada pin output saklarnya?'
+            : activeDiag.code === 'SAME_POTENTIAL_PHASE' ||
+                activeDiag.code === 'SAME_POTENTIAL_NEUTRAL'
+              ? isEn
+                ? `Measure between L and N on the highlighted load with the AVO Meter—why is voltage 0V when both pins share the same line?`
+                : `Coba ukur tegangan antara L dan N pada beban yang disorot memakai AVO Meter—kenapa terbaca 0V saat kedua pin terhubung ke jalur yang sama?`
+              : activeDiag.code === 'SOCKET_UNGROUNDED'
+                ? isEn
+                  ? 'Which Green-Yellow conductor completes the safety path from the highlighted socket PE lug back to PLN PE?'
+                  : 'Kabel Hijau-Kuning mana yang melengkapi jalur pengaman dari terminal PE stop kontak yang disorot menuju PLN PE?'
+                : isEn
+                  ? `Probe the highlighted terminal with Testpen—where does ${supplyVoltage}V Phase stop along PLN L1 → MCB → Switch → Load?`
+                  : `Coba cek terminal yang disorot dengan Testpen—di titik mana tegangan Fasa ${supplyVoltage}V terputus pada jalur PLN L1 → MCB → Saklar → Beban?`,
+      focusPins: diagPins,
+      suggestedTool,
+      referencedRule: `Diagnosa · ${activeDiag.code}`,
+    }
+  }
+
   // Check if any switch is currently OFF
   const offSwitch = components.find(
     (c) =>
@@ -552,6 +722,7 @@ export async function askSocraticMentor(
         regionalLabel: input.regionalLabel,
         mcbClosed: input.mcbClosed,
         selectedComponentId: input.selectedComponentId,
+        activeScenario: input.activeScenario ?? null,
         components: input.components.map((c) => ({
           id: c.id,
           kind: c.kind,
@@ -584,6 +755,14 @@ export async function askSocraticMentor(
             severity: v.severity,
             title: input.locale === 'en' ? v.titleEn : v.titleId,
             affectedPins: v.affectedPins,
+          })),
+          diagnostics: input.sim.diagnostics.map((d) => ({
+            code: d.code,
+            severity: d.severity,
+            componentId: d.componentId,
+            title: input.locale === 'en' ? d.titleEn : d.titleId,
+            detail: input.locale === 'en' ? d.detailEn : d.detailId,
+            focusPins: getDiagnosticFocusPins(d, input.components),
           })),
         },
       }),
