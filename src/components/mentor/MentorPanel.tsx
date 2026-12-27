@@ -1,27 +1,48 @@
+import { useRef, useState } from 'react'
 import {
   Activity,
   ArrowRight,
   Bot,
+  Compass,
   Crosshair,
   Gauge,
   GraduationCap,
+  HelpCircle,
+  MessageSquare,
   Move,
   Paintbrush,
   Palette,
+  Power,
   RotateCcw,
+  Send,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Wrench,
   Zap,
 } from 'lucide-react'
 import type { MentorPipelineResult } from '../../agents/mentorPipeline'
-import { MARKET_WIRE_COLORS } from '../../data/regionalStandards'
+import {
+  askSocraticMentor,
+  buildQuickPromptChips,
+  type SocraticChatMessage,
+  type SocraticToolSuggestion,
+} from '../../agents/socraticMentor'
+import {
+  MARKET_WIRE_COLORS,
+  REGIONAL_STANDARDS,
+} from '../../data/regionalStandards'
 import { EXERCISES, TRANSLATIONS } from '../../i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from '../../store/useLabStore'
-import type { MentorTabId, SimulationResult } from '../../types/circuit'
+import type {
+  BoardComponentDef,
+  MentorTabId,
+  SimulationResult,
+} from '../../types/circuit'
 
 interface MentorPanelProps {
   sim: SimulationResult
+  components: BoardComponentDef[]
   report: MentorPipelineResult | null
   isRunning: boolean
   onRunAnalysis: () => void
@@ -30,6 +51,7 @@ interface MentorPanelProps {
 
 export function MentorPanel({
   sim,
+  components,
   report,
   isRunning,
   onRunAnalysis,
@@ -37,15 +59,23 @@ export function MentorPanel({
 }: MentorPanelProps) {
   const {
     locale,
+    regionalStandard,
+    skillTier,
+    activeExercise,
     activeMentorTab,
     highlightedPins,
     selectedWireType,
     wireColorOverrides,
     wireRoutingStyle,
+    wires,
+    mcbClosed,
+    switchStates,
+    selectedComponentId,
     paintMode,
     testpenMode,
     multimeterMode,
     editLayoutMode,
+    guidedMode,
     setActiveMentorTab,
     setHighlightedPins,
     setActiveExercise,
@@ -56,14 +86,98 @@ export function MentorPanel({
     toggleTestpenMode,
     toggleMultimeterMode,
     toggleEditLayoutMode,
+    toggleGuidedMode,
+    toggleMcb,
   } = useLabStore()
 
+  const [chatMessages, setChatMessages] = useState<SocraticChatMessage[]>([])
+  const [chatInput, setChatInput] = useState('')
+  const [isChatLoading, setIsChatLoading] = useState(false)
+  const chatEndRef = useRef<HTMLDivElement | null>(null)
+
   const t = TRANSLATIONS[locale]
+  const standardSpec = REGIONAL_STANDARDS[regionalStandard]
+  const quickChips = buildQuickPromptChips(
+    components,
+    sim,
+    selectedComponentId,
+    wires.length,
+  )
+
+  const sendSocraticQuestion = async (rawQuestion: string) => {
+    const trimmed = rawQuestion.trim()
+    if (!trimmed || isChatLoading) return
+
+    const userMsg: SocraticChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      text: trimmed,
+      timestamp: new Date().toISOString(),
+    }
+    const nextHistory = [...chatMessages, userMsg]
+    setChatMessages(nextHistory)
+    setChatInput('')
+    setIsChatLoading(true)
+
+    try {
+      const reply = await askSocraticMentor({
+        question: trimmed,
+        history: nextHistory.map((m) => ({ role: m.role, text: m.text })),
+        exerciseId: activeExercise,
+        locale,
+        skillTier,
+        supplyVoltage: standardSpec.voltage,
+        regionalLabel: standardSpec.shortLabel,
+        components,
+        wires,
+        mcbClosed,
+        switchStates,
+        sim,
+        selectedComponentId,
+        useLiveApi: true,
+      })
+
+      const aiMsg: SocraticChatMessage = {
+        id: `ai-${Date.now()}`,
+        role: 'assistant',
+        text: reply.answer,
+        socraticQuestion: reply.socraticQuestion,
+        focusPins: reply.focusPins,
+        suggestedTool: reply.suggestedTool,
+        referencedRule: reply.referencedRule,
+        provider: reply.provider,
+        timestamp: new Date().toISOString(),
+      }
+      setChatMessages((prev) => [...prev, aiMsg])
+      if (reply.focusPins.length > 0) {
+        setHighlightedPins(reply.focusPins)
+      }
+      window.setTimeout(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }, 40)
+    } finally {
+      setIsChatLoading(false)
+    }
+  }
+
+  const triggerSuggestedTool = (tool: SocraticToolSuggestion) => {
+    if (tool === 'testpen' && !testpenMode) toggleTestpenMode()
+    if (tool === 'avo' && !multimeterMode) toggleMultimeterMode()
+    if (tool === 'guide' && !guidedMode) toggleGuidedMode()
+    if (tool === 'mcb') toggleMcb()
+  }
+
+  const getSuggestedToolLabel = (tool: SocraticToolSuggestion) => {
+    if (tool === 'testpen') return locale === 'en' ? 'Open Testpen' : 'Aktifkan Testpen'
+    if (tool === 'avo') return locale === 'en' ? 'Open AVO Meter' : 'Buka AVO Meter'
+    if (tool === 'guide') return locale === 'en' ? 'Start Step Guide' : 'Nyalakan Panduan'
+    return locale === 'en' ? 'Toggle Main MCB' : 'Ubah Saklar MCB'
+  }
 
   const mentorTabs: { id: MentorTabId; label: string }[] = [
     { id: 'inspector', label: t.tabInspector },
     { id: 'troubleshooter', label: t.tabTroubleshooter },
-    { id: 'coach', label: t.tabCoach },
+    { id: 'coach', label: locale === 'en' ? 'Ask AI' : 'Tanya AI' },
     { id: 'trace', label: t.tabTrace },
   ]
 
@@ -76,6 +190,13 @@ export function MentorPanel({
       : risk === 'WARNING'
         ? 'var(--accent-ray)'
         : 'var(--status-safe)'
+
+  const troubleshooterBadge =
+    report?.troubleshooter.provider === 'adaption-api'
+      ? { label: 'Adaption Live', isLive: true }
+      : report?.troubleshooter.provider === 'gemini-live'
+        ? { label: 'Gemini Live', isLive: true }
+        : { label: 'Netlist Solver', isLive: false }
 
   return (
     <aside
@@ -189,10 +310,25 @@ export function MentorPanel({
               <ArrowRight size={14} />
             </button>
           )}
+
+          <button
+            id="btn-inspector-ask-ai"
+            type="button"
+            className="ask-ai-shortcut-btn"
+            onClick={() => setActiveMentorTab('coach')}
+          >
+            <MessageSquare size={13} />
+            <span>
+              {locale === 'en'
+                ? 'Ask AI Electrician (Socratic Q&A)'
+                : 'Tanya Teknisi AI (Mentor Sokratik)'}
+            </span>
+            <ArrowRight size={13} />
+          </button>
         </div>
       )}
 
-      {/* TAB 2: FAULT TROUBLESHOOTER (ADAPTION LAYER) */}
+      {/* TAB 2: FAULT TROUBLESHOOTER (ADAPTION / GEMINI LIVE LAYER) */}
       {activeMentorTab === 'troubleshooter' && report && (
         <div className="agent-stack" role="tabpanel">
           <article className="agent-card agent-card-active">
@@ -201,10 +337,14 @@ export function MentorPanel({
                 <Wrench size={15} color="#2563EB" aria-hidden="true" />
                 {t.agent2Title}
               </h3>
-              <span className="provider-badge">
-                {report.troubleshooter.provider === 'adaption-api'
-                  ? 'Adaption Live'
-                  : 'Adaption Local'}
+              <span
+                className={
+                  troubleshooterBadge.isLive
+                    ? 'provider-badge provider-badge-live'
+                    : 'provider-badge'
+                }
+              >
+                {troubleshooterBadge.label}
               </span>
             </div>
             <p className="agent-card-desc">
@@ -246,30 +386,203 @@ export function MentorPanel({
         </div>
       )}
 
-      {/* TAB 3: LAB COACH */}
+      {/* TAB 3: INTERACTIVE SOCRATIC AI ELECTRICIAN & LAB COACH */}
       {activeMentorTab === 'coach' && report && (
         <div className="agent-stack" role="tabpanel">
-          <article className="agent-card agent-card-active">
-            <h3 className="agent-card-title">
-              <GraduationCap size={15} color="#16A34A" aria-hidden="true" />
-              {t.agent3Title}
-            </h3>
-            <p className="agent-card-desc">
-              {locale === 'en' ? report.coach.tipEn : report.coach.tipId}
-            </p>
-          </article>
+          <section
+            id="socratic-chat-section"
+            className="socratic-chat-section"
+            aria-label={locale === 'en' ? 'Ask AI Electrician' : 'Tanya Teknisi AI'}
+          >
+            <div className="socratic-head">
+              <div className="socratic-head-title">
+                <GraduationCap size={15} color="#16A34A" aria-hidden="true" />
+                <strong>
+                  {locale === 'en' ? 'Ask AI Electrician' : 'Tanya Teknisi AI'}
+                </strong>
+              </div>
+              {chatMessages.length > 0 && (
+                <button
+                  id="btn-clear-socratic-chat"
+                  type="button"
+                  className="socratic-clear-btn"
+                  onClick={() => setChatMessages([])}
+                  title={locale === 'en' ? 'Clear chat' : 'Bersihkan obrolan'}
+                >
+                  <Trash2 size={11} />
+                  <span>{locale === 'en' ? 'Clear' : 'Hapus'}</span>
+                </button>
+              )}
+            </div>
 
-          <article className="agent-card">
-            <h3 className="agent-card-title">
-              <Sparkles size={14} color="var(--accent-ray)" aria-hidden="true" />
-              {locale === 'en' ? 'Next Challenge' : 'Tantangan Berikutnya'}
-            </h3>
-            <p className="agent-card-desc">
-              {locale === 'en'
-                ? report.coach.nextChallengeEn
-                : report.coach.nextChallengeId}
-            </p>
-            {report.coach.nextExerciseId && (
+            {/* Context-Aware Quick-Ask Prompt Chips */}
+            <div className="socratic-chips-row">
+              {quickChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  id={chip.id}
+                  type="button"
+                  className="socratic-chip"
+                  disabled={isChatLoading}
+                  onClick={() =>
+                    void sendSocraticQuestion(
+                      locale === 'en' ? chip.questionEn : chip.questionId,
+                    )
+                  }
+                >
+                  <HelpCircle size={11} />
+                  <span>{locale === 'en' ? chip.labelEn : chip.labelId}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Live Circuit-Grounded Socratic Conversation Thread */}
+            <div id="socratic-chat-messages" className="socratic-thread">
+              {chatMessages.length === 0 ? (
+                <div className="socratic-empty-tip">
+                  <p>
+                    {locale === 'en' ? report.coach.tipEn : report.coach.tipId}
+                  </p>
+                  <span>
+                    {locale === 'en'
+                      ? 'Tap a question chip above or type anything — I read your live wires & highlight pins without spoiling the fun.'
+                      : 'Klik pertanyaan cepat di atas atau ketik apa saja — saya membaca kabel live Anda & menyorot pin secara Sokratik.'}
+                  </span>
+                </div>
+              ) : (
+                chatMessages.map((msg) =>
+                  msg.role === 'user' ? (
+                    <div key={msg.id} className="socratic-msg-user">
+                      {msg.text}
+                    </div>
+                  ) : (
+                    <div key={msg.id} className="socratic-msg-ai">
+                      <div className="socratic-msg-meta">
+                        <span
+                          className={
+                            msg.provider === 'adaption-api' ||
+                            msg.provider === 'gemini-live'
+                              ? 'provider-badge provider-badge-live'
+                              : 'provider-badge'
+                          }
+                        >
+                          {msg.provider === 'adaption-api'
+                            ? 'Adaption Live'
+                            : msg.provider === 'gemini-live'
+                              ? 'Gemini Live'
+                              : 'Socratic Netlist'}
+                        </span>
+                        {msg.referencedRule && (
+                          <span className="socratic-rule-pill">
+                            {msg.referencedRule}
+                          </span>
+                        )}
+                      </div>
+                      <p className="socratic-answer-text">{msg.text}</p>
+                      {msg.socraticQuestion && (
+                        <div className="socratic-question-box">
+                          <strong>💡 </strong>
+                          <span>{msg.socraticQuestion}</span>
+                        </div>
+                      )}
+                      {((msg.focusPins && msg.focusPins.length > 0) ||
+                        msg.suggestedTool) && (
+                        <div className="socratic-actions-row">
+                          {msg.focusPins && msg.focusPins.length > 0 && (
+                            <button
+                              type="button"
+                              className="socratic-pin-btn"
+                              onClick={() => {
+                                const alreadyFocused = msg.focusPins!.every((p) =>
+                                  highlightedPins.includes(p),
+                                )
+                                setHighlightedPins(
+                                  alreadyFocused ? [] : msg.focusPins!,
+                                )
+                              }}
+                            >
+                              <Crosshair size={11} />
+                              <span>
+                                {locale === 'en'
+                                  ? `Highlight (${msg.focusPins.join(', ')})`
+                                  : `Sorot (${msg.focusPins.join(', ')})`}
+                              </span>
+                            </button>
+                          )}
+                          {msg.suggestedTool && (
+                            <button
+                              type="button"
+                              className="socratic-tool-btn"
+                              onClick={() =>
+                                triggerSuggestedTool(msg.suggestedTool!)
+                              }
+                            >
+                              {msg.suggestedTool === 'testpen' && <Zap size={11} />}
+                              {msg.suggestedTool === 'avo' && <Gauge size={11} />}
+                              {msg.suggestedTool === 'guide' && <Compass size={11} />}
+                              {msg.suggestedTool === 'mcb' && <Power size={11} />}
+                              <span>{getSuggestedToolLabel(msg.suggestedTool)}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                )
+              )}
+              {isChatLoading && (
+                <div className="socratic-typing">
+                  {locale === 'en'
+                    ? 'Inspecting live netlist...'
+                    : 'Membaca rangkaian live...'}
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
+
+            <form
+              className="socratic-input-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void sendSocraticQuestion(chatInput)
+              }}
+            >
+              <input
+                id="socratic-chat-input"
+                type="text"
+                className="socratic-input"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder={
+                  locale === 'en'
+                    ? 'Ask about your wires, pins, or PUIL...'
+                    : 'Tanya soal kabel, pin, atau standar PUIL...'
+                }
+                disabled={isChatLoading}
+              />
+              <button
+                id="socratic-chat-send"
+                type="submit"
+                className="socratic-send-btn"
+                disabled={isChatLoading || chatInput.trim().length === 0}
+                aria-label={locale === 'en' ? 'Send question' : 'Kirim pertanyaan'}
+              >
+                <Send size={13} />
+              </button>
+            </form>
+          </section>
+
+          {report.coach.nextExerciseId && (
+            <article className="agent-card">
+              <h3 className="agent-card-title">
+                <Sparkles size={14} color="var(--accent-ray)" aria-hidden="true" />
+                {locale === 'en' ? 'Next Challenge' : 'Tantangan Berikutnya'}
+              </h3>
+              <p className="agent-card-desc">
+                {locale === 'en'
+                  ? report.coach.nextChallengeEn
+                  : report.coach.nextChallengeId}
+              </p>
               <button
                 type="button"
                 className="next-action-btn"
@@ -284,8 +597,8 @@ export function MentorPanel({
                 </span>
                 <ArrowRight size={14} />
               </button>
-            )}
-          </article>
+            </article>
+          )}
         </div>
       )}
 
