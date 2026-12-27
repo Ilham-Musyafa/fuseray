@@ -12,6 +12,7 @@ import {
   REGIONAL_STANDARDS,
   type RegionalStandardId,
 } from '../data/regionalStandards'
+import type { PlugApplianceId } from '../data/plugAppliances'
 import type { SavedProject } from '../utils/projectStorage'
 import type {
   BoardComponentDef,
@@ -148,6 +149,7 @@ interface LabState {
   customComponents: BoardComponentDef[]
   componentSwaps: Record<string, string>
   wattageOverrides: Record<string, number>
+  socketAppliances: Record<string, PlugApplianceId>
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
   completedExercises: ExerciseId[]
@@ -228,6 +230,7 @@ interface LabState {
   loadSavedProject: (project: SavedProject) => void
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
+  setSocketAppliance: (componentId: string, applianceId: PlugApplianceId) => void
 }
 
 export const DEFAULT_WIRE_COLORS: Record<WireType, string> = {
@@ -283,6 +286,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   customComponents: [],
   componentSwaps: {},
   wattageOverrides: {},
+  socketAppliances: {},
   historyPast: [],
   historyFuture: [],
   completedExercises: loadCompletedExercises(),
@@ -720,6 +724,17 @@ export const useLabStore = create<LabState>((set, get) => ({
           [componentId]: watts,
         },
       }
+    }),
+
+  setSocketAppliance: (componentId, applianceId) =>
+    set((state) => {
+      const next = { ...state.socketAppliances }
+      if (applianceId === 'none') {
+        delete next[componentId]
+      } else {
+        next[componentId] = applianceId
+      }
+      return { socketAppliances: next }
     }),
 
   removeCustomComponent: (componentId) =>
