@@ -3,8 +3,8 @@ import type { ExerciseMeta, Locale, WireSpec } from '../types/circuit'
 export const WIRE_SPECS: WireSpec[] = [
   {
     id: 'L1',
-    labelEn: 'Phase / Line (L1)',
-    labelId: 'Fase / Line (L1)',
+    labelEn: 'Phase (L1)',
+    labelId: 'Fase (L1)',
     iecCode: 'Red · 230V / 400V R',
     colorHex: '#DC2626',
     availableInLighting: true,
@@ -35,8 +35,8 @@ export const WIRE_SPECS: WireSpec[] = [
   },
   {
     id: 'PE',
-    labelEn: 'Ground / Earth (PE)',
-    labelId: 'Ground / Pembumian (PE)',
+    labelEn: 'Ground (PE)',
+    labelId: 'Ground (PE)',
     iecCode: 'IEC Green-Yellow · Ground',
     colorHex: '#16A34A',
     stripeHex: '#FACC15',
@@ -259,7 +259,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     traceNote:
       'Multi-agent handoff trace (Inspector → Troubleshooter → Lab Coach) will stream live latency & JSON payloads here.',
     footerStatus: 'Offline-ready PWA · Built for ForgeHacks Dec 2026',
-    clearWires: 'Clear Wires',
+    clearWires: 'Reset Wires',
     wireCountLabel: 'Wires',
     wiringHint: 'Click a terminal pin to start wiring · Click any wire to inspect or edit · Click switch/MCB to toggle',
     pendingPinHint: 'Select destination terminal (or press Esc / click same pin to cancel)',
@@ -305,7 +305,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     traceNote:
       'Jejak koordinasi multi-agent (Inspector → Troubleshooter → Lab Coach) akan menampilkan latensi & JSON handoff secara langsung.',
     footerStatus: 'PWA Siap Offline · Dibangun untuk ForgeHacks Des 2026',
-    clearWires: 'Hapus Semua Kabel',
+    clearWires: 'Reset Kabel',
     wireCountLabel: 'Kabel',
     wiringHint: 'Klik pin terminal untuk tarik kabel · Klik kabel untuk inspeksi/edit · Klik saklar/MCB untuk ubah posisi',
     pendingPinHint: 'Klik terminal tujuan (atau tekan Esc / klik pin sama untuk batal)',

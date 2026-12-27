@@ -1392,6 +1392,65 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
           </button>
+          <span className="hud-sep" aria-hidden="true" />
+          <button
+            id="btn-hud-testpen"
+            type="button"
+            className={
+              testpenMode
+                ? 'board-tool-btn hud-tool-testpen-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={testpenMode}
+            onClick={toggleTestpenMode}
+            title={
+              locale === 'en'
+                ? 'Toggle Testpen phase detector (T)'
+                : 'Aktifkan Testpen cek fasa 230V (T)'
+            }
+          >
+            <Zap size={13} />
+            <span>Testpen</span>
+          </button>
+          <button
+            id="btn-hud-avo"
+            type="button"
+            className={
+              multimeterMode
+                ? 'board-tool-btn hud-tool-avo-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={multimeterMode}
+            onClick={toggleMultimeterMode}
+            title={
+              locale === 'en'
+                ? 'Toggle Digital AVO Meter (A)'
+                : 'Aktifkan AVO Meter Digital (A)'
+            }
+          >
+            <Gauge size={13} />
+            <span>AVO</span>
+          </button>
+          <button
+            id="btn-hud-move"
+            type="button"
+            className={
+              editLayoutMode
+                ? 'board-tool-btn hud-tool-move-active'
+                : 'board-tool-btn'
+            }
+            aria-pressed={editLayoutMode}
+            onClick={toggleEditLayoutMode}
+            title={
+              locale === 'en'
+                ? 'Move / arrange components on the board (M)'
+                : 'Geser / atur posisi komponen di papan (M)'
+            }
+          >
+            <Move size={13} />
+            <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
+          </button>
+          <span className="hud-sep" aria-hidden="true" />
           <button
             id="btn-room-night-mode"
             type="button"

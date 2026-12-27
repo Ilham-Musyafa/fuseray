@@ -4101,6 +4101,612 @@
   .socratic-send-btn:hover:not(:disabled) {
     transform: scale(1.06);
   }
+
+  /* =========================================================================
+     Desktop & Mobile Button Ergonomics Polish
+     ========================================================================= */
+  .wire-label-short,
+  .dock-label-short {
+    display: none;
+  }
+
+  /* Primary CTA contrast for main simulation toggle */
+  .mcb-dock-btn {
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    border-color: #1d4ed8;
+    color: #ffffff;
+    box-shadow:
+      0 4px 14px rgba(37, 99, 235, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition:
+      filter 140ms ease,
+      box-shadow 140ms ease,
+      background 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .mcb-dock-btn:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 6px 18px rgba(37, 99, 235, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  }
+
+  .mcb-dock-btn[aria-pressed='true'] {
+    background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+    border-color: #15803d;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.34);
+  }
+
+  .mcb-dock-btn[aria-pressed='true']:hover {
+    box-shadow: 0 6px 18px rgba(22, 163, 74, 0.44);
+  }
+
+  .mcb-dock-btn.mcb-dock-tripped,
+  .mcb-dock-btn.mcb-dock-tripped[aria-pressed='true'] {
+    background: #dc2626;
+    border-color: #fca5a5;
+    color: #ffffff;
+  }
+
+  /* Compact Dock Overflow Menu (native popover="auto" promoted to top layer) */
+  .dock-more-btn {
+    anchor-name: --dock-more-trigger;
+  }
+
+  .dock-more-menu {
+    margin: 0;
+    padding: 0.35rem;
+    min-inline-size: 185px;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-solid);
+    color: var(--text-primary);
+    box-shadow: 0 16px 38px rgba(15, 23, 42, 0.24);
+  }
+
+  .dock-more-menu:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  @supports (position-area: block-start) {
+    .dock-more-menu {
+      position: fixed;
+      inset: auto;
+      position-anchor: --dock-more-trigger;
+      position-area: block-start span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline;
+      margin-block-end: 8px;
+    }
+  }
+
+  .dock-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    inline-size: 100%;
+    min-block-size: 36px;
+    padding: 0.45rem 0.72rem;
+    border-radius: 9px;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .dock-menu-item:hover:not(:disabled),
+  .dock-menu-item:focus-visible:not(:disabled) {
+    background-color: var(--accent-primary-soft);
+    color: var(--accent-primary);
+    outline: none;
+  }
+
+  .dock-menu-item:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  /* Desktop 1-Row Floating Dock */
+  @media (min-width: 1081px) {
+    .floating-dock {
+      flex-wrap: nowrap;
+      max-inline-size: 100%;
+      gap: 0.42rem;
+      padding: 0.42rem 0.65rem;
+    }
+
+    .floating-dock > * {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .floating-dock .wire-pill,
+    .floating-dock .clear-dock-btn {
+      padding: 0.42rem 0.72rem;
+      font-size: 0.79rem;
+    }
+
+    .floating-dock .mcb-dock-btn {
+      padding: 0.45rem 0.92rem;
+      font-size: 0.8rem;
+    }
+  }
+
+  /* Canvas HUD Quick Tools (Testpen, AVO, Move) */
+  .hud-sep {
+    inline-size: 1px;
+    block-size: 18px;
+    background-color: var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .board-tool-btn {
+    padding: 0.28rem 0.56rem;
+    font-size: 0.76rem;
+    gap: 0.28rem;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 769px) {
+    .board-hud-right {
+      display: flex;
+      flex-wrap: nowrap;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .board-hud-right::-webkit-scrollbar {
+      display: none;
+    }
+
+    .board-hud-right > * {
+      flex-shrink: 0;
+    }
+  }
+
+  @media (min-width: 1081px) and (max-width: 1420px) {
+    .board-hud-right {
+      gap: 0.24rem;
+    }
+
+    .board-hud-right .board-tool-btn {
+      padding: 0.24rem 0.42rem;
+      font-size: 0.72rem;
+      gap: 0.22rem;
+    }
+
+    .board-hud-right .board-tool-icon-btn {
+      padding: 0.24rem 0.34rem;
+    }
+
+    .board-hud-right .board-progress-pill,
+    .board-hud-right .board-wire-count {
+      padding: 0.2rem 0.44rem;
+      font-size: 0.7rem;
+      white-space: nowrap;
+    }
+  }
+
+  .hud-tool-testpen-active {
+    background-color: #f59e0b;
+    border-color: #d97706;
+    color: #ffffff;
+  }
+
+  .hud-tool-testpen-active:hover:not(:disabled) {
+    background-color: #d97706;
+    border-color: #b45309;
+    color: #ffffff;
+  }
+
+  .hud-tool-avo-active {
+    background-color: #4f46e5;
+    border-color: #4338ca;
+    color: #ffffff;
+  }
+
+  .hud-tool-avo-active:hover:not(:disabled) {
+    background-color: #4338ca;
+    border-color: #3730a3;
+    color: #ffffff;
+  }
+
+  .hud-tool-move-active {
+    background-color: #2563eb;
+    border-color: #1d4ed8;
+    color: #ffffff;
+  }
+
+  .hud-tool-move-active:hover:not(:disabled) {
+    background-color: #1d4ed8;
+    border-color: #1e40af;
+    color: #ffffff;
+  }
+
+  /* 1-Row Mentor AI Header (no wrapping at 1280px & 1440px) */
+  .mentor-head {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    min-inline-size: 0;
+  }
+
+  .mentor-title {
+    margin: 0;
+    font-size: 0.96rem;
+    white-space: nowrap;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    gap: 0.36rem;
+  }
+
+  .mentor-title svg {
+    flex-shrink: 0;
+  }
+
+  .run-ai-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0.26rem 0.56rem;
+    font-size: 0.72rem;
+  }
+
+  /* Canvas Anti-Overlap Lanes */
+  .board-floating-bar {
+    inset-block-end: 3.9rem;
+    inline-size: max-content;
+    max-inline-size: calc(100% - 1.5rem);
+    z-index: 25;
+  }
+
+  .pin-hover-tooltip,
+  .board-micro-toast {
+    inset-block-end: 0.78rem;
+    inset-inline-start: 0.85rem;
+    max-inline-size: calc(100% - 19.5rem);
+  }
+
+  .board-mode-indicator {
+    inset-block-end: 0.75rem;
+    inset-inline-start: 0.85rem;
+    transform: none;
+    max-inline-size: calc(100% - 19.5rem);
+  }
+
+  .canvas-zoom-rail {
+    inset-block-end: 0.75rem;
+    inset-inline-end: 0.85rem;
+  }
+
+  @media (max-width: 640px) {
+    .board-floating-bar {
+      inset-block-end: 3.45rem;
+      inline-size: auto;
+      max-inline-size: calc(100% - 0.9rem);
+    }
+
+    .wire-swatch-dot {
+      inline-size: 24px;
+      block-size: 24px;
+    }
+  }
+
+  /* Mobile (<= 768px) Zero Overflow, Always-Visible Sim, No Dead Whitespace & >=36px Swatches */
+  @media (max-width: 768px) {
+    .pro-shell,
+    .pro-workspace,
+    .canvas-column,
+    .board-canvas-wrap,
+    .board-hud {
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      box-sizing: border-box;
+    }
+
+    .board-hud-right {
+      display: flex;
+      inline-size: 100%;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+      gap: 0.3rem;
+      padding-block: 0.1rem;
+    }
+
+    .board-hud-right > * {
+      flex-shrink: 0;
+      white-space: nowrap;
+      scroll-snap-align: start;
+    }
+
+    /* Compact mobile dock keeping L1 | N | PE + Start Sim always visible */
+    .wire-label-full,
+    .dock-label-full,
+    .dock-action-label {
+      display: none;
+    }
+
+    .wire-label-short,
+    .dock-label-short {
+      display: inline;
+    }
+
+    .floating-dock {
+      padding: 0.36rem 0.42rem;
+      gap: 0.28rem;
+      inset-block-end: calc(58px + env(safe-area-inset-bottom));
+    }
+
+    .floating-dock .dock-divider {
+      display: none;
+    }
+
+    .floating-dock .wire-pill {
+      padding: 0.34rem 0.48rem;
+      gap: 0.26rem;
+      font-size: 0.75rem;
+      min-block-size: 36px;
+    }
+
+    .floating-dock .wire-swatch {
+      inline-size: 10px;
+      block-size: 6px;
+    }
+
+    .floating-dock .mcb-dock-btn {
+      padding: 0.36rem 0.62rem;
+      gap: 0.28rem;
+      font-size: 0.76rem;
+      min-block-size: 36px;
+    }
+
+    .floating-dock .clear-dock-btn,
+    .floating-dock .save-dock-btn,
+    .floating-dock .dock-more-btn {
+      padding: 0.34rem 0.46rem;
+      min-inline-size: 34px;
+      min-block-size: 36px;
+      justify-content: center;
+    }
+
+    /* Compact topbar & eliminate dead whitespace below board card */
+    .pro-shell {
+      padding: 0.4rem 0.45rem calc(114px + env(safe-area-inset-bottom));
+      gap: 0.4rem;
+      overflow-x: clip;
+    }
+
+    .pro-shell[data-mobile-view='board'] {
+      block-size: 100dvh;
+      max-block-size: 100dvh;
+      overflow: hidden;
+    }
+
+    .pro-shell[data-mobile-view='mentor'],
+    .pro-shell[data-mobile-view='tools'] {
+      block-size: auto;
+      min-block-size: 100dvh;
+      padding-block-end: calc(68px + env(safe-area-inset-bottom));
+    }
+
+    .floating-topbar {
+      padding: 0.38rem 0.5rem;
+      gap: 0.32rem;
+      border-radius: 14px;
+    }
+
+    .brand-logo {
+      inline-size: 26px;
+      block-size: 26px;
+    }
+
+    .brand-title {
+      font-size: 0.96rem;
+    }
+
+    .tier-badge-topbar-btn {
+      padding: 0.2rem 0.44rem;
+      font-size: 0.68rem;
+    }
+
+    .theme-toggle-btn {
+      inline-size: 30px;
+      block-size: 30px;
+    }
+
+    .topbar-center {
+      gap: 0.28rem;
+    }
+
+    .exercise-select {
+      min-block-size: 34px;
+      padding: 0.28rem 0.56rem;
+      font-size: 0.78rem;
+    }
+
+    .preset-chip {
+      min-block-size: 28px;
+      padding: 0.22rem 0.52rem;
+      font-size: 0.71rem;
+    }
+
+    .pro-workspace[data-mobile-view='board'] {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      min-block-size: 0;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .canvas-column {
+      flex: 1;
+      min-block-size: 0;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .board-canvas-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      padding: 0.46rem 0.5rem;
+      gap: 0.32rem;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .board-hint {
+      display: none;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .board-stage-frame {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .board-svg-scroller {
+      flex: 1;
+      min-block-size: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .wiring-svg {
+      inline-size: 100%;
+      block-size: 100%;
+      min-block-size: 0;
+    }
+
+    .pro-workspace[data-mobile-view='board'] .board-zoomed .wiring-svg {
+      inline-size: 680px;
+      min-inline-size: 680px;
+      block-size: 100%;
+    }
+
+    .mobile-tab-bar {
+      padding: 0.28rem 0.45rem calc(0.28rem + env(safe-area-inset-bottom));
+    }
+
+    .mobile-tab-item {
+      min-block-size: 42px;
+    }
+
+    /* >=36px touch-friendly wire color swatches */
+    .color-picker-group {
+      grid-template-columns: repeat(5, 38px);
+      gap: 0.55rem;
+    }
+
+    .color-dot-btn {
+      inline-size: 38px;
+      block-size: 38px;
+      min-inline-size: 36px;
+      min-block-size: 36px;
+    }
+
+    .custom-color-wheel {
+      inline-size: 40px;
+      block-size: 40px;
+      min-inline-size: 36px;
+      min-block-size: 36px;
+    }
+
+    .custom-color-wheel input[type='color'] {
+      inline-size: 48px;
+      block-size: 48px;
+    }
+
+    .color-reset-btn {
+      inline-size: 36px;
+      block-size: 36px;
+    }
+
+    /* Compact mobile Onboarding Modal padding */
+    .modal-backdrop {
+      padding: 0.45rem;
+    }
+
+    .skill-modal-card {
+      inline-size: calc(100vw - 0.9rem);
+      max-block-size: 92dvh;
+      padding: 0.78rem 0.82rem;
+      gap: 0.55rem;
+      border-radius: 16px;
+    }
+
+    .skill-modal-head,
+    .skill-modal-brand {
+      gap: 0.48rem;
+    }
+
+    .skill-modal-title {
+      font-size: 0.95rem;
+    }
+
+    .skill-modal-sub {
+      font-size: 0.72rem;
+      margin-block-start: 0.14rem;
+    }
+
+    .skill-primer-strip {
+      gap: 0.36rem;
+    }
+
+    .primer-pill {
+      padding: 0.4rem 0.46rem;
+      gap: 0.35rem;
+      border-radius: 10px;
+    }
+
+    .primer-pill strong {
+      font-size: 0.69rem;
+    }
+
+    .primer-pill span {
+      font-size: 0.64rem;
+      line-height: 1.25;
+    }
+
+    .skill-tier-grid {
+      gap: 0.42rem;
+    }
+
+    .skill-tier-card {
+      padding: 0.66rem 0.72rem;
+      gap: 0.28rem;
+      border-radius: 12px;
+    }
+
+    .skill-tier-card h3 {
+      font-size: 0.84rem;
+      margin-block-start: 0.05rem;
+    }
+
+    .skill-tier-card p {
+      font-size: 0.71rem;
+      line-height: 1.34;
+    }
+
+    .skill-modal-foot {
+      padding: 0.42rem 0.58rem;
+      font-size: 0.69rem;
+    }
+  }
 }
 
 
