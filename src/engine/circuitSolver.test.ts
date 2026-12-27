@@ -264,8 +264,8 @@ describe('FuseRay deterministic circuitSolver', () => {
     expect(res.isSafePass).toBe(false)
     const fault = res.violations.find((v) => v.code === 'SHORT_CIRCUIT')
     expect(fault).toBeDefined()
-    expect(fault?.titleEn).toBe('Ground Fault (Phase → PE Earth) — Breaker Tripped!')
-    expect(fault?.titleId).toBe('Gangguan Hubung Tanah (Fase → Ground PE) — MCB Trip!')
+    expect(fault?.titleEn).toBe('Ground Fault (Phase › PE Earth) — Breaker Tripped!')
+    expect(fault?.titleId).toBe('Gangguan Hubung Tanah (Fase › Ground PE) — MCB Trip!')
     expect(fault?.affectedPins).toEqual(['pln:L', 'pln:PE'])
   })
 

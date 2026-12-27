@@ -67,7 +67,7 @@ const STARTER_PARTS: StarterPartCard[] = [
     color: '#D97706',
     nameEn: 'Thermal Overload Relay (95–96)',
     nameId: 'Thermal Overload Relay (95–96)',
-    terminals: '95 NC → 96 NC (Control Protection Loop)',
+    terminals: '95 NC › 96 NC (Control Protection Loop)',
     roleEn:
       'Protects motor windings from overheating or single-phasing by opening NC contact 95–96 to drop out the contactor coil.',
     roleId:
@@ -144,9 +144,9 @@ const TUTORIAL_PATHS: TutorialPathItem[] = [
     titleEn: 'Direct-On-Line (DOL) Motor Starter',
     titleId: 'Starter Motor DOL (Direct-On-Line)',
     descEn:
-      'Build the #1 industrial motor circuit step by step: 400V R-S-T power loop → 230V TOR + Stop/Start control → 13–14 self-holding latch.',
+      'Build the #1 industrial motor circuit step by step: 400V R-S-T power loop › 230V TOR + Stop/Start control › 13–14 self-holding latch.',
     descId:
-      'Rakit rangkaian motor industri #1 langkah demi langkah: Daya 400V R-S-T → Kontrol 230V TOR + Stop/Start → Pengunci 13–14.',
+      'Rakit rangkaian motor industri #1 langkah demi langkah: Daya 400V R-S-T › Kontrol 230V TOR + Stop/Start › Pengunci 13–14.',
     stepsCount: 18,
     outcomesEn: ['Power vs Control Loop', 'Self-Holding 13–14 NO', 'Single-Phase Fault Check'],
     outcomesId: ['Daya vs Kontrol', 'Pengunci 13–14 NO', 'Cek Hilang Fasa'],

@@ -270,7 +270,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     agent3Desc:
       'Click any component on the board to inspect its terminal functions and IEC/PUIL rules.',
     traceNote:
-      'Multi-agent handoff trace (Inspector → Troubleshooter → Lab Coach) will stream live latency & JSON payloads here.',
+      'Multi-agent handoff trace (Inspector › Troubleshooter › Lab Coach) will stream live latency & JSON payloads here.',
     footerStatus: 'Offline-ready PWA · Built for ForgeHacks Dec 2026',
     clearWires: 'Reset Wires',
     wireCountLabel: 'Wires',
@@ -316,7 +316,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     agent3Desc:
       'Klik komponen mana saja di papan untuk melihat fungsi terminal dan aturan PUIL-nya.',
     traceNote:
-      'Jejak koordinasi multi-agent (Inspector → Troubleshooter → Lab Coach) akan menampilkan latensi & JSON handoff secara langsung.',
+      'Jejak koordinasi multi-agent (Inspector › Troubleshooter › Lab Coach) akan menampilkan latensi & JSON handoff secara langsung.',
     footerStatus: 'PWA Siap Offline · Dibangun untuk ForgeHacks Des 2026',
     clearWires: 'Reset Kabel',
     wireCountLabel: 'Kabel',

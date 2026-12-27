@@ -296,7 +296,7 @@ export function BlueprintImportModal({
           >
             <FileText size={14} />
             <span>
-              {isEn ? '1. Text / BOM → Circuit (Offline)' : '1. Teks / Daftar Alat → Simulasi'}
+              {isEn ? '1. Text / BOM to Circuit (Offline)' : '1. Teks / Daftar Alat ke Simulasi'}
             </span>
           </button>
           <button

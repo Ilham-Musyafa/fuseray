@@ -663,12 +663,12 @@ export function solveCircuit(
       titleEn: shortPhaseToPhase
         ? `400V Phase-to-Phase Short Circuit (${collidedLabel}) — Breaker Tripped!`
         : shortToEarth
-          ? 'Ground Fault (Phase → PE Earth) — Breaker Tripped!'
+          ? 'Ground Fault (Phase › PE Earth) — Breaker Tripped!'
           : 'Direct Short Circuit (Phase L1 ↔ Neutral N)',
       titleId: shortPhaseToPhase
         ? `Korsleting Antar-Fasa 400V (${collidedLabel}) — MCB 3P Trip!`
         : shortToEarth
-          ? 'Gangguan Hubung Tanah (Fase → Ground PE) — MCB Trip!'
+          ? 'Gangguan Hubung Tanah (Fase › Ground PE) — MCB Trip!'
           : 'Korsleting Langsung (Fase L1 ↔ Netral N)',
       detailEn: shortPhaseToPhase
         ? trippedNow
@@ -677,7 +677,7 @@ export function solveCircuit(
         : shortToEarth
           ? trippedNow
             ? 'MCB tripped immediately due to a Phase-to-Earth Ground Fault! Remove the direct connection between live Phase (L) and Protective Earth (PE).'
-            : 'Dangerous Ground Fault path (Phase → PE Earth) detected before closing MCB. Remove the direct Phase-to-PE bridge before energizing.'
+            : 'Dangerous Ground Fault path (Phase › PE Earth) detected before closing MCB. Remove the direct Phase-to-PE bridge before energizing.'
           : trippedNow
             ? 'MCB tripped immediately to prevent fire! Remove the direct low-resistance path between Phase and Neutral.'
             : 'Dangerous short-circuit path detected before closing MCB. Do not energize until the direct Phase-to-Neutral bridge is removed.',
@@ -687,8 +687,8 @@ export function solveCircuit(
           : `Jalur korsleting antar-fasa 400V (${collidedLabel}) terdeteksi sebelum MCB 3P dinyalakan. Pisahkan kedua fasa terlebih dahulu.`
         : shortToEarth
           ? trippedNow
-            ? 'MCB langsung TRIP akibat gangguan hubung tanah (Fase → PE)! Lepas sambungan langsung antara kabel Fase dan Ground (PE).'
-            : 'Jalur gangguan hubung tanah (Fase → PE) terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Ground terlebih dahulu.'
+            ? 'MCB langsung TRIP akibat gangguan hubung tanah (Fase › PE)! Lepas sambungan langsung antara kabel Fase dan Ground (PE).'
+            : 'Jalur gangguan hubung tanah (Fase › PE) terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Ground terlebih dahulu.'
           : trippedNow
             ? 'MCB langsung TRIP untuk mencegah kebakaran! Lepas kabel yang menghubungkan Fase langsung ke Netral tanpa beban.'
             : 'Jalur korsleting terdeteksi sebelum MCB dinyalakan. Perbaiki sambungan langsung Fase ke Netral terlebih dahulu.',
@@ -1103,10 +1103,10 @@ export function solveCircuit(
       titleId: 'Rangkaian Tanpa Pengaman (Bypass MCB)',
       detailEn: isThreePhaseSupply
         ? 'Live Phase (L1/L2/L3) reaches downstream components without passing through MCB 3P. Always route all incoming phases through the 3-pole breaker first.'
-        : 'Phase (L1) reaches downstream components without passing through MCB (1·IN → 2·OUT). Always route supply Phase through the breaker first.',
+        : 'Phase (L1) reaches downstream components without passing through MCB (1·IN › 2·OUT). Always route supply Phase through the breaker first.',
       detailId: isThreePhaseSupply
         ? 'Kabel Fasa (R/S/T) langsung menuju beban/kontrol tanpa melewati MCB 3P. Wajib lewatkan seluruh fasa masuk MCB 3-kutub terlebih dahulu.'
-        : 'Kabel Fase (L1) langsung menuju saklar/beban tanpa melewati MCB (1·IN → 2·OUT). Fase wajib masuk MCB terlebih dahulu.',
+        : 'Kabel Fase (L1) langsung menuju saklar/beban tanpa melewati MCB (1·IN › 2·OUT). Fase wajib masuk MCB terlebih dahulu.',
       affectedPins: bypassedPins,
     })
   }
@@ -1932,8 +1932,8 @@ export function solveCircuit(
               componentId: comp.id,
               titleEn: `${comp.labelEn}: Neutral OK, Live Phase (L) Missing`,
               titleId: `${comp.labelId}: Netral Sudah Masuk, Jalur Fasa (L) Terputus`,
-              detailEn: `${comp.labelEn} is connected to Neutral (N), but no live Phase reaches pin L. Check your Phase wire path: Supply L1 → MCB → Switch → pin L.`,
-              detailId: `Kabel Netral (N) pada ${comp.labelId} sudah tersambung, tetapi pin Fasa (L) belum menerima aliran Fasa. Periksa jalur kabel Fasa: Sumber L1 → MCB → Saklar → pin L.`,
+              detailEn: `${comp.labelEn} is connected to Neutral (N), but no live Phase reaches pin L. Check your Phase wire path: Supply L1 › MCB › Switch › pin L.`,
+              detailId: `Kabel Netral (N) pada ${comp.labelId} sudah tersambung, tetapi pin Fasa (L) belum menerima aliran Fasa. Periksa jalur kabel Fasa: Sumber L1 › MCB › Saklar › pin L.`,
             })
           }
         } else if (!lWired && !nWired) {

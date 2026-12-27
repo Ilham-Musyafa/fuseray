@@ -38,7 +38,7 @@ const MCB_1P: BoardComponentDef = {
     { id: 'PE', label: 'PE', dx: 74, dy: 150, role: 'earth' },
   ],
   coachEn:
-    'Miniature Circuit Breaker (C10). Always wire Phase (L1) through IN (1) → OUT (2), and bond the DIN-rail panel chassis lug (PE) to Protective Earth. Trips automatically within milliseconds on a short circuit.',
+    'Miniature Circuit Breaker (C10). Always wire Phase (L1) through IN (1) › OUT (2), and bond the DIN-rail panel chassis lug (PE) to Protective Earth. Trips automatically within milliseconds on a short circuit.',
   coachId:
     'MCB 1-Phase C10 sebagai pengaman arus lebih & korsleting. Wajib dipasang di jalur Fase (L1): masuk pin IN (1), keluar pin OUT (2), serta hubungkan lug rel DIN (PE) ke pembumian.',
 }
@@ -87,9 +87,9 @@ const MCB_3P: BoardComponentDef = {
     { id: 'PE', label: 'PE', dx: 136, dy: 144, role: 'earth' },
   ],
   coachEn:
-    'Ganged 3-Pole Miniature Circuit Breaker (C16 · 400V). Disconnects all three phases (L1→T1, L2→T2, L3→T3) simultaneously on any 400V phase-to-phase short circuit, earth fault, or overload.',
+    'Ganged 3-Pole Miniature Circuit Breaker (C16 · 400V). Disconnects all three phases (L1›T1, L2›T2, L3›T3) simultaneously on any 400V phase-to-phase short circuit, earth fault, or overload.',
   coachId:
-    'MCB 3-Kutub C16 (400V) terkopel mekanis. Memutus ketiga fasa (L1→T1, L2→T2, L3→T3) secara serentak saat terjadi korsleting antar-fasa 400V, gangguan tanah, atau beban lebih.',
+    'MCB 3-Kutub C16 (400V) terkopel mekanis. Memutus ketiga fasa (L1›T1, L2›T2, L3›T3) secara serentak saat terjadi korsleting antar-fasa 400V, gangguan tanah, atau beban lebih.',
 }
 
 export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
@@ -207,9 +207,9 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
           { id: 'L2', label: 'OUT 2', dx: 114, dy: 18, role: 'switched' },
         ],
         coachEn:
-          '2-Gang series switch with shared Phase feed (COM) and two independent switched outputs (OUT 1 → H1, OUT 2 → H2).',
+          '2-Gang series switch with shared Phase feed (COM) and two independent switched outputs (OUT 1 › H1, OUT 2 › H2).',
         coachId:
-          'Saklar seri 2 tombol dengan satu input Fase bersama (COM) dan dua keluaran terpisah (OUT 1 → H1, OUT 2 → H2).',
+          'Saklar seri 2 tombol dengan satu input Fase bersama (COM) dan dua keluaran terpisah (OUT 1 › H1, OUT 2 › H2).',
       },
       {
         id: 'lamp1',
@@ -295,9 +295,9 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
           { id: 'T2', label: 'T2', dx: 112, dy: 18, role: 'traveler' },
         ],
         coachEn:
-          'First SPDT two-way switch. Feed Phase from MCB OUT into COM, then run two traveler wires (T1→T1, T2→T2) to Switch B.',
+          'First SPDT two-way switch. Feed Phase from MCB OUT into COM, then run two traveler wires (T1›T1, T2›T2) to Switch B.',
         coachId:
-          'Saklar tukar pertama (SPDT). Sambungkan Fase dari MCB OUT ke COM, lalu tarik 2 kabel traveler (T1→T1, T2→T2) ke Saklar B.',
+          'Saklar tukar pertama (SPDT). Sambungkan Fase dari MCB OUT ke COM, lalu tarik 2 kabel traveler (T1›T1, T2›T2) ke Saklar B.',
       },
       {
         id: 'sw-h2',
@@ -388,9 +388,9 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
           { id: 'N', label: 'N', dx: 78, dy: 108, role: 'neutral' },
         ],
         coachEn:
-          'Hallway lamp controlled independently from 3 switch locations (S1 SPDT → S2 Cross → S3 SPDT).',
+          'Hallway lamp controlled independently from 3 switch locations (S1 SPDT › S2 Cross › S3 SPDT).',
         coachId:
-          'Lampu lorong yang dapat dinyalakan/dimatikan bebas dari 3 titik (S1 Tukar → S2 Silang → S3 Tukar).',
+          'Lampu lorong yang dapat dinyalakan/dimatikan bebas dari 3 titik (S1 Tukar › S2 Silang › S3 Tukar).',
       },
       {
         id: 'sw-h1',
@@ -1207,9 +1207,9 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
           { id: 'A2', label: 'A2', dx: 213, dy: 144, role: 'neutral' },
         ],
         coachEn:
-          'Forward Contactor KM1. Delivers positive sequence L1→U1, L2→V1, L3→W1 (CW ↻). Its NC contact 21–22 opens when latched to electrically interlock KM2.',
+          'Forward Contactor KM1. Delivers positive sequence L1›U1, L2›V1, L3›W1 (CW ↻). Its NC contact 21–22 opens when latched to electrically interlock KM2.',
         coachId:
-          'Kontaktor Maju KM1. Mengalirkan urutan fasa R→U1, S→V1, T→W1 (CW ↻). Kontak NC 21–22 terbuka saat KM1 mengunci untuk mengunci-silang (interlock) KM2.',
+          'Kontaktor Maju KM1. Mengalirkan urutan fasa R›U1, S›V1, T›W1 (CW ↻). Kontak NC 21–22 terbuka saat KM1 mengunci untuk mengunci-silang (interlock) KM2.',
       },
       {
         id: 'km2',
@@ -1236,9 +1236,9 @@ export const LIGHTING_LAYOUTS: Record<ExerciseId, ExerciseLayout> = {
           { id: 'A2', label: 'A2', dx: 213, dy: 144, role: 'neutral' },
         ],
         coachEn:
-          'Reverse Contactor KM2. Swaps L1 ↔ L3 (L1→W1, L2→V1, L3→U1) to reverse the stator magnetic field (CCW ↺). NC 21–22 interlocks KM1 against 400V short circuits.',
+          'Reverse Contactor KM2. Swaps L1 ↔ L3 (L1›W1, L2›V1, L3›U1) to reverse the stator magnetic field (CCW ↺). NC 21–22 interlocks KM1 against 400V short circuits.',
         coachId:
-          'Kontaktor Mundur KM2. Menukar fasa R ↔ T (L1→W1, L2→V1, L3→U1) untuk membalik putaran medan stator (CCW ↺). Kontak NC 21–22 mencegah KM1 aktif bersamaan.',
+          'Kontaktor Mundur KM2. Menukar fasa R ↔ T (L1›W1, L2›V1, L3›U1) untuk membalik putaran medan stator (CCW ↺). Kontak NC 21–22 mencegah KM1 aktif bersamaan.',
       },
       {
         id: 'pb-stop',

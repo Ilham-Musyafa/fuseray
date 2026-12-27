@@ -393,7 +393,7 @@ export function ExtraHardware25D({
               <circle key={cx} cx={cx} cy={71} r={3.2} fill="#CBD5E1" stroke="#475569" strokeWidth={1} />
             ))}
             <text x={width / 2} y={84} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={700} fill="#475569">
-              {active ? '15→18 (NO CLOSED)' : '15→16 (NC CLOSED)'}
+              {active ? '15–18 (NO CLOSED)' : '15–16 (NC CLOSED)'}
             </text>
           </>
         )}

@@ -868,6 +868,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
       pinLabel: string
       x: number
       y: number
+      compX: number
+      compY: number
+      compW: number
+      compH: number
+      pinDx: number
+      pinDy: number
       dist: number
     } | null = null
     for (const comp of effectiveComponents) {
@@ -887,6 +893,12 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             pinLabel: pin.label,
             x: px,
             y: py,
+            compX: comp.x + lift.dx,
+            compY: comp.y + lift.dy,
+            compW: comp.width,
+            compH: comp.height,
+            pinDx: pin.dx,
+            pinDy: pin.dy,
             dist,
           }
         }
@@ -3005,6 +3017,18 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </feMerge>
           </filter>
 
+          <filter id="snapPopoverShadow" x="-25%" y="-35%" width="150%" height="190%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="4.5" />
+            <feOffset dx="0" dy="3" />
+            <feComponentTransfer>
+              <feFuncA type="linear" slope={isLight && !roomNightMode ? 0.16 : 0.48} />
+            </feComponentTransfer>
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
           <linearGradient id="panelBackplate" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={isLight ? '#FFFFFF' : '#141923'} />
             <stop offset="100%" stopColor={isLight ? '#F1F5F9' : '#0C1017'} />
@@ -3695,7 +3719,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               locale === 'en' ? ghostHint.labelEn : ghostHint.labelId
             const labelText =
               rawLabel.length > 34
-                ? `${ghostHint.fromComponentId.toUpperCase()} (${ghostHint.fromPinId}) → ${ghostHint.toComponentId.toUpperCase()} (${ghostHint.toPinId})`
+                ? `${ghostHint.fromComponentId.toUpperCase()} (${ghostHint.fromPinId}) › ${ghostHint.toComponentId.toUpperCase()} (${ghostHint.toPinId})`
                 : rawLabel
             const badgeW = Math.min(240, Math.max(128, labelText.length * 6.8 + 30))
             const badgeX = Math.max(
@@ -3787,41 +3811,140 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                 strokeLinecap="round"
                 pointerEvents="none"
               />
-              {snappedPin && (
-                <g
-                  transform={`translate(${snappedPin.x}, ${snappedPin.y})`}
-                  pointerEvents="none"
-                >
-                  <circle
-                    r={13}
-                    fill="rgba(16, 185, 129, 0.2)"
-                    stroke="#10B981"
-                    strokeWidth={2.2}
-                    className="magnetic-snap-ring"
-                  />
-                  <rect
-                    x={-48}
-                    y={-34}
-                    width={96}
-                    height={20}
-                    rx={6}
-                    fill="#065F46"
-                    stroke="#34D399"
-                    strokeWidth={1.2}
-                  />
-                  <text
-                    x={0}
-                    y={-20.5}
-                    textAnchor="middle"
-                    fill="#ECFDF5"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize={9.5}
-                    fontWeight={700}
-                  >
-                    → {snappedPin.tag}·{snappedPin.pinLabel}
-                  </text>
-                </g>
-              )}
+              {snappedPin && (() => {
+                const isLightSurface = isLight && !roomNightMode
+                const tagText = snappedPin.tag
+                const pinText = snappedPin.pinLabel
+                const pillH = 28
+                const pillW = Math.max(82, (tagText.length + pinText.length + 3) * 7.2 + 30)
+                const minX = camX + 10
+                const maxX = camX + camW - pillW - 10
+                const minY = camY + 10
+                const maxY = camY + camH - pillH - 10
+
+                const compLeft = snappedPin.compX
+                const compRight = snappedPin.compX + snappedPin.compW
+                const compTop = snappedPin.compY
+                const compBottom = snappedPin.compY + snappedPin.compH
+
+                const preferRight = snappedPin.pinDx >= snappedPin.compW / 2
+                const rightCandidateX = Math.max(snappedPin.x + 20, compRight + 12)
+                const leftCandidateX = Math.min(snappedPin.x - 20, compLeft - 12) - pillW
+                const canFitRight = rightCandidateX <= maxX
+                const canFitLeft = leftCandidateX >= minX
+
+                let pillX = rightCandidateX
+                let pillY = Math.max(minY, Math.min(maxY, snappedPin.y - pillH / 2))
+                let connX1 = snappedPin.x + 13
+                let connY1 = snappedPin.y
+                let connX2 = pillX
+                let connY2 = pillY + pillH / 2
+
+                if (preferRight && canFitRight) {
+                  pillX = rightCandidateX
+                  connX1 = snappedPin.x + 13
+                  connX2 = pillX
+                } else if (!preferRight && canFitLeft) {
+                  pillX = leftCandidateX
+                  connX1 = snappedPin.x - 13
+                  connX2 = pillX + pillW
+                } else if (canFitRight) {
+                  pillX = rightCandidateX
+                  connX1 = snappedPin.x + 13
+                  connX2 = pillX
+                } else if (canFitLeft) {
+                  pillX = leftCandidateX
+                  connX1 = snappedPin.x - 13
+                  connX2 = pillX + pillW
+                } else {
+                  pillX = Math.max(minX, Math.min(maxX, snappedPin.x - pillW / 2))
+                  const placeBelow = snappedPin.pinDy >= snappedPin.compH / 2
+                  pillY = placeBelow
+                    ? Math.min(maxY, Math.max(snappedPin.y + 18, compBottom + 8))
+                    : Math.max(minY, Math.min(snappedPin.y - 18, compTop - 8) - pillH)
+                  connX1 = snappedPin.x
+                  connY1 = placeBelow ? snappedPin.y + 13 : snappedPin.y - 13
+                  connX2 = pillX + pillW / 2
+                  connY2 = placeBelow ? pillY : pillY + pillH
+                }
+
+                const centerY = pillY + pillH / 2
+                return (
+                  <g id="magnetic-snap-popover" pointerEvents="none">
+                    <circle
+                      cx={snappedPin.x}
+                      cy={snappedPin.y}
+                      r={13}
+                      fill="rgba(16, 185, 129, 0.14)"
+                      stroke="#10B981"
+                      strokeWidth={2}
+                      className="magnetic-snap-ring"
+                    />
+                    <line
+                      x1={connX1}
+                      y1={connY1}
+                      x2={connX2}
+                      y2={connY2}
+                      stroke="#10B981"
+                      strokeWidth={1.4}
+                      strokeOpacity={0.7}
+                      strokeDasharray="3 3"
+                      strokeLinecap="round"
+                    />
+                    <g filter="url(#snapPopoverShadow)">
+                      <rect
+                        x={pillX}
+                        y={pillY}
+                        width={pillW}
+                        height={pillH}
+                        rx={14}
+                        fill={isLightSurface ? '#FFFFFF' : '#0F172A'}
+                        fillOpacity={isLightSurface ? 0.97 : 0.95}
+                        stroke={isLightSurface ? '#10B981' : '#34D399'}
+                        strokeWidth={1.3}
+                      />
+                      <circle
+                        cx={pillX + 14}
+                        cy={centerY}
+                        r={6}
+                        fill={
+                          isLightSurface
+                            ? 'rgba(16, 185, 129, 0.16)'
+                            : 'rgba(52, 211, 153, 0.22)'
+                        }
+                      />
+                      <circle
+                        cx={pillX + 14}
+                        cy={centerY}
+                        r={3.2}
+                        fill={isLightSurface ? '#10B981' : '#34D399'}
+                      />
+                      <text
+                        x={pillX + 25}
+                        y={centerY + 3.8}
+                        textAnchor="start"
+                        fontFamily="JetBrains Mono, ui-monospace, monospace"
+                        fontSize={10.5}
+                        fontWeight={700}
+                        letterSpacing="0.01em"
+                      >
+                        <tspan fill={isLightSurface ? '#0F172A' : '#F8FAFC'}>
+                          {tagText}
+                        </tspan>
+                        <tspan fill={isLightSurface ? '#94A3B8' : '#64748B'}>
+                          {' · '}
+                        </tspan>
+                        <tspan
+                          fill={isLightSurface ? '#059669' : '#6EE7B7'}
+                          fontWeight={800}
+                        >
+                          {pinText}
+                        </tspan>
+                      </text>
+                    </g>
+                  </g>
+                )
+              })()}
               {pendingWaypoints.map((pt, i) => (
                 <circle
                   key={`${pt.x}-${pt.y}-${i}`}
@@ -4365,8 +4488,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <span className="floating-bar-hint">
             {snappedPin
               ? locale === 'en'
-                ? `Snapped → ${snappedPin.tag}·${snappedPin.pinLabel} (Click to connect)`
-                : `Menempel → ${snappedPin.tag}·${snappedPin.pinLabel} (Klik untuk sambung)`
+                ? `Target ${snappedPin.tag} · ${snappedPin.pinLabel} (Click to connect)`
+                : `Target ${snappedPin.tag} · ${snappedPin.pinLabel} (Klik untuk sambung)`
               : locale === 'en'
                 ? 'Click target pin · Click board to bend · Right-click/Esc to cancel'
                 : 'Klik pin tujuan · Klik papan untuk tekuk · Klik kanan/Esc batal'}

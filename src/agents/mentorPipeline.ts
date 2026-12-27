@@ -243,7 +243,7 @@ function runInspectorAgent(input: MentorPipelineInput): {
     activeScenario &&
     !activeScenario.passed &&
     activeScenario.remainingChecksEn.length > 0
-      ? ` Exercise #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} checks): next → ${activeScenario.remainingChecksEn[0]}.`
+      ? ` Exercise #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} checks): next › ${activeScenario.remainingChecksEn[0]}.`
       : activeScenario?.passed
         ? ` Exercise #${activeScenario.number} (${activeScenario.titleEn}) PASSED!`
         : ''
@@ -252,14 +252,14 @@ function runInspectorAgent(input: MentorPipelineInput): {
     activeScenario &&
     !activeScenario.passed &&
     activeScenario.remainingChecksId.length > 0
-      ? ` Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} syarat): lanjut → ${activeScenario.remainingChecksId[0]}.`
+      ? ` Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount} syarat): lanjut › ${activeScenario.remainingChecksId[0]}.`
       : activeScenario?.passed
         ? ` Soal #${activeScenario.number} (${activeScenario.titleId}) LULUS!`
         : ''
 
   const summaryEn =
     wires.length === 0
-      ? `Board has 0 conductors. Start wiring PLN L1 → MCB IN → Switch IN → Lamp L, or load a preset.${scenarioSuffixEn}`
+      ? `Board has 0 conductors. Start wiring PLN L1 › MCB IN › Switch IN › Lamp L, or load a preset.${scenarioSuffixEn}`
       : sim.shortCircuit
         ? 'CRITICAL: Direct short circuit detected. MCB tripped to isolate the fault.'
         : errorCount > 0
@@ -276,7 +276,7 @@ function runInspectorAgent(input: MentorPipelineInput): {
 
   const summaryId =
     wires.length === 0
-      ? `Papan masih kosong (0 kabel). Mulai tarik PLN L1 → MCB IN → Saklar IN → Lampu L, atau klik preset.${scenarioSuffixId}`
+      ? `Papan masih kosong (0 kabel). Mulai tarik PLN L1 › MCB IN › Saklar IN › Lampu L, atau klik preset.${scenarioSuffixId}`
       : sim.shortCircuit
         ? 'KRITIS: Korsleting langsung terdeteksi. MCB otomatis TRIP untuk memutus bahaya.'
         : errorCount > 0
@@ -404,22 +404,22 @@ function buildFallbackTroubleshooter(
       steps: [
         {
           id: 'step-supply-mcb',
-          actionEn: 'Connect PLN L1 → MCB IN using Red Phase (L1) wire.',
-          actionId: 'Sambungkan PLN L1 → MCB IN memakai kabel Fasa Merah (L1).',
+          actionEn: 'Connect PLN L1 › MCB IN using Red Phase (L1) wire.',
+          actionId: 'Sambungkan PLN L1 › MCB IN memakai kabel Fasa Merah (L1).',
           focusPins: [supplyL, mcbIn],
         },
         {
           id: 'step-mcb-sw',
-          actionEn: 'Connect MCB OUT → Switch IN using Red Phase (L1) wire.',
-          actionId: 'Sambungkan MCB OUT → Saklar IN memakai kabel Fasa Merah (L1).',
+          actionEn: 'Connect MCB OUT › Switch IN using Red Phase (L1) wire.',
+          actionId: 'Sambungkan MCB OUT › Saklar IN memakai kabel Fasa Merah (L1).',
           focusPins: [mcbOut, swCom],
         },
         {
           id: 'step-sw-lamp',
           actionEn:
-            'Connect Switch OUT → Lamp L (Red) and PLN N → Lamp N (Blue).',
+            'Connect Switch OUT › Lamp L (Red) and PLN N › Lamp N (Blue).',
           actionId:
-            'Sambungkan Saklar OUT → Lampu L (Merah) dan PLN N → Lampu N (Biru).',
+            'Sambungkan Saklar OUT › Lampu L (Merah) dan PLN N › Lampu N (Biru).',
           focusPins: [swOut, lampL, supplyN, lampN],
         },
       ],
@@ -511,9 +511,9 @@ function buildFallbackTroubleshooter(
     steps.push({
       id: 'fix-bypass',
       actionEn:
-        'Disconnect the direct wire from PLN L1 to downstream pins. Route PLN L1 → MCB 1·IN first.',
+        'Disconnect the direct wire from PLN L1 to downstream pins. Route PLN L1 › MCB 1·IN first.',
       actionId:
-        'Lepas kabel langsung dari PLN L1 ke saklar/beban. Wajib lewatkan PLN L1 → MCB 1·IN dulu.',
+        'Lepas kabel langsung dari PLN L1 ke saklar/beban. Wajib lewatkan PLN L1 › MCB 1·IN dulu.',
       focusPins: ['pln:L', 'mcb1:IN'],
     })
   }
@@ -533,9 +533,9 @@ function buildFallbackTroubleshooter(
     steps.push({
       id: 'fix-single-phasing',
       actionEn:
-        'Restore all 3 distinct phases (L1 Red → U1, L2 Brown → V1, L3 Black → W1) through MCB 3P and Contactor poles 1–2 / 3–4 / 5–6 so the motor stops stalling.',
+        'Restore all 3 distinct phases (L1 Red › U1, L2 Brown › V1, L3 Black › W1) through MCB 3P and Contactor poles 1–2 / 3–4 / 5–6 so the motor stops stalling.',
       actionId:
-        'Pastikan ketiga fasa berbeda (L1 Merah → U1, L2 Cokelat → V1, L3 Hitam → W1) tersambung utuh melewati MCB 3P dan kontak daya 1–2 / 3–4 / 5–6 agar motor tidak mendengung/macet.',
+        'Pastikan ketiga fasa berbeda (L1 Merah › U1, L2 Cokelat › V1, L3 Hitam › W1) tersambung utuh melewati MCB 3P dan kontak daya 1–2 / 3–4 / 5–6 agar motor tidak mendengung/macet.',
       focusPins: singlePhaseViolation.affectedPins,
     })
   }
@@ -545,17 +545,17 @@ function buildFallbackTroubleshooter(
       {
         id: 'fix-interlock-1',
         actionEn:
-          'Route KM1 coil through KM2 NC interlock: S1 FWD (4) → KM2 21 NC → KM2 22 NC → KM1 A1.',
+          'Route KM1 coil through KM2 NC interlock: S1 FWD (4) › KM2 21 NC › KM2 22 NC › KM1 A1.',
         actionId:
-          'Lewatkan koil KM1 melalui kontak NC KM2: S1 FWD (4) → KM2 21 NC → KM2 22 NC → KM1 A1.',
+          'Lewatkan koil KM1 melalui kontak NC KM2: S1 FWD (4) › KM2 21 NC › KM2 22 NC › KM1 A1.',
         focusPins: ['km2:21', 'km2:22', 'km1:A1'],
       },
       {
         id: 'fix-interlock-2',
         actionEn:
-          'Route KM2 coil through KM1 NC interlock: S2 REV (4) → KM1 21 NC → KM1 22 NC → KM2 A1.',
+          'Route KM2 coil through KM1 NC interlock: S2 REV (4) › KM1 21 NC › KM1 22 NC › KM2 A1.',
         actionId:
-          'Lewatkan koil KM2 melalui kontak NC KM1: S2 REV (4) → KM1 21 NC → KM1 22 NC → KM2 A1.',
+          'Lewatkan koil KM2 melalui kontak NC KM1: S2 REV (4) › KM1 21 NC › KM1 22 NC › KM2 A1.',
         focusPins: ['km1:21', 'km1:22', 'km2:A1'],
       },
     )
@@ -566,17 +566,17 @@ function buildFallbackTroubleshooter(
       {
         id: 'fix-latch-1',
         actionEn:
-          'Connect PB Stop 2 NC → Contactor KM1 13 NO (parallel branch before Start PB).',
+          'Connect PB Stop 2 NC › Contactor KM1 13 NO (parallel branch before Start PB).',
         actionId:
-          'Sambungkan PB Stop 2 NC → Kontaktor KM1 13 NO (cabang paralel sebelum PB Start).',
+          'Sambungkan PB Stop 2 NC › Kontaktor KM1 13 NO (cabang paralel sebelum PB Start).',
         focusPins: ['pb-stop:2', 'km1:13'],
       },
       {
         id: 'fix-latch-2',
         actionEn:
-          'Connect Contactor KM1 14 NO → Contactor Coil KM1 A1 so KM1 stays latched after Start PB is released.',
+          'Connect Contactor KM1 14 NO › Contactor Coil KM1 A1 so KM1 stays latched after Start PB is released.',
         actionId:
-          'Sambungkan Kontaktor KM1 14 NO → Koil KM1 A1 agar kontaktor tetap mengunci setelah tombol Start dilepas.',
+          'Sambungkan Kontaktor KM1 14 NO › Koil KM1 A1 agar kontaktor tetap mengunci setelah tombol Start dilepas.',
         focusPins: ['km1:14', 'km1:A1'],
       },
     )
@@ -595,17 +595,17 @@ function buildFallbackTroubleshooter(
       {
         id: 'fix-neutral-2',
         actionEn:
-          'Route Phase (Red L1) through the switch: MCB OUT → Switch IN → Switch OUT → Lamp L.',
+          'Route Phase (Red L1) through the switch: MCB OUT › Switch IN › Switch OUT › Lamp L.',
         actionId:
-          'Lewatkan Fasa (Merah L1) ke saklar: MCB OUT → Saklar IN → Saklar OUT → Lampu L.',
+          'Lewatkan Fasa (Merah L1) ke saklar: MCB OUT › Saklar IN › Saklar OUT › Lampu L.',
         focusPins: [mcbOut, swCom, swOut, lampL],
       },
       {
         id: 'fix-neutral-3',
         actionEn:
-          'Wire Neutral (Blue) directly from PLN N → Lamp N so the socket is completely dead when the switch is OFF.',
+          'Wire Neutral (Blue) directly from PLN N › Lamp N so the socket is completely dead when the switch is OFF.',
         actionId:
-          'Sambung Netral (Biru) langsung dari PLN N → Lampu N agar fiting aman (0V) saat saklar OFF.',
+          'Sambung Netral (Biru) langsung dari PLN N › Lampu N agar fiting aman (0V) saat saklar OFF.',
         focusPins: [supplyN, lampN],
       },
     )
@@ -615,9 +615,9 @@ function buildFallbackTroubleshooter(
     steps.push({
       id: 'fix-series-load',
       actionEn:
-        'Remove the wire chaining Lamp A N → Lamp B L. Wire both lamps in PARALLEL (both L pins to switched Phase, both N pins to Neutral).',
+        'Remove the wire chaining Lamp A N › Lamp B L. Wire both lamps in PARALLEL (both L pins to switched Phase, both N pins to Neutral).',
       actionId:
-        'Lepas kabel yang men-seri Lampu A N → Lampu B L. Sambungkan kedua lampu secara PARALEL (keduanya dapat Fasa saklar di L dan Netral di N).',
+        'Lepas kabel yang men-seri Lampu A N › Lampu B L. Sambungkan kedua lampu secara PARALEL (keduanya dapat Fasa saklar di L dan Netral di N).',
       focusPins: seriesViolation.affectedPins,
     })
   }
@@ -626,9 +626,9 @@ function buildFallbackTroubleshooter(
     steps.push({
       id: 'fix-pe',
       actionEn:
-        'Select Green-Yellow (PE) conductor and connect PLN PE → Wall Socket / Panel PE lug.',
+        'Select Green-Yellow (PE) conductor and connect PLN PE › Wall Socket / Panel PE lug.',
       actionId:
-        'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE → terminal PE Stop Kontak / Rel DIN.',
+        'Pilih kabel Hijau-Kuning (PE) lalu sambungkan PLN PE › terminal PE Stop Kontak / Rel DIN.',
       focusPins: [supplyPe, sockPe],
     })
   }
@@ -957,7 +957,7 @@ function runLabCoachAgent(
       status: 'ok',
       inputSummary: `selected=${selected?.tag ?? 'none'}, score=${inspector.complianceScore}`,
       outputSummary: nextExerciseId
-        ? `recommends -> ${nextExerciseId}`
+        ? `recommends: ${nextExerciseId}`
         : 'active component & safety coaching',
     },
   }

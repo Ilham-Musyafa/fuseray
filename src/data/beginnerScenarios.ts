@@ -191,9 +191,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Wire the most fundamental bedroom lighting circuit: feed power from Mains through a 10A MCB to a Single Switch to safely turn on 1 Ceiling Lamp.',
     hintId:
-      'Alur Fasa (merah): PLN L1 → MCB IN, MCB OUT → Saklar COM, Saklar OUT → Lampu L. Alur Netral (biru): Lampu N → PLN N. Lalu klik Mulai Simulasi dan nyalakan saklar!',
+      'Alur Fasa (merah): PLN L1 › MCB IN, MCB OUT › Saklar COM, Saklar OUT › Lampu L. Alur Netral (biru): Lampu N › PLN N. Lalu klik Mulai Simulasi dan nyalakan saklar!',
     hintEn:
-      'Phase path (red): Mains L1 → MCB IN, MCB OUT → Switch COM, Switch OUT → Lamp L. Neutral (blue): Lamp N → Mains N. Start simulation and flip the switch ON!',
+      'Phase path (red): Mains L1 › MCB IN, MCB OUT › Switch COM, Switch OUT › Lamp L. Neutral (blue): Lamp N › Mains N. Start simulation and flip the switch ON!',
     toolsId: ['Sumber PLN 230V', 'MCB 10A', '1× Saklar Tunggal', '1× Lampu Plafon'],
     toolsEn: ['230V Mains', '10A MCB', '1× Single Switch', '1× Ceiling Lamp'],
     buildLoadout: () =>
@@ -282,9 +282,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'A living room has a Main Lamp and Porch Lamp. Wire both using 1 Dual-Gang Series Switch so each lamp is independently controlled.',
     hintId:
-      'Sambungkan Fasa dari MCB OUT ke pin COM Saklar Seri. Lalu OUT1 → Lampu Utama L, OUT2 → Lampu Teras L. Hubungkan pin N kedua lampu ke jalur Netral PLN.',
+      'Sambungkan Fasa dari MCB OUT ke pin COM Saklar Seri. Lalu OUT1 › Lampu Utama L, OUT2 › Lampu Teras L. Hubungkan pin N kedua lampu ke jalur Netral PLN.',
     hintEn:
-      'Feed MCB OUT to Series Switch COM. Wire OUT1 → Main Lamp L and OUT2 → Porch Lamp L. Tie both lamp N pins back to Mains Neutral.',
+      'Feed MCB OUT to Series Switch COM. Wire OUT1 › Main Lamp L and OUT2 › Porch Lamp L. Tie both lamp N pins back to Mains Neutral.',
     toolsId: ['Sumber PLN', 'MCB 10A', '1× Saklar Seri (2-Gang)', '2× Lampu Plafon'],
     toolsEn: ['230V Mains', '10A MCB', '1× Series Switch (2-Gang)', '2× Ceiling Lamps'],
     buildLoadout: () =>
@@ -395,9 +395,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Following IEC/PUIL best practice, split lighting and power circuits: use the 6A MCB exclusively for Switch + Lamp, and the 10A MCB exclusively for the Grounded Socket.',
     hintId:
-      'Hubungkan PLN L1 ke MCB 6A IN dan MCB 10A IN. Keluaran MCB 6A → Saklar → Lampu; keluaran MCB 10A → Stop Kontak L. Netral keduanya tetap bertemu di bus Netral PLN!',
+      'Hubungkan PLN L1 ke MCB 6A IN dan MCB 10A IN. Keluaran MCB 6A › Saklar › Lampu; keluaran MCB 10A › Stop Kontak L. Netral keduanya tetap bertemu di bus Netral PLN!',
     hintEn:
-      'Feed PLN L1 to both 6A MCB IN and 10A MCB IN. Wire 6A OUT → Switch → Lamp; 10A OUT → Socket L. Both loads share the Mains Neutral return.',
+      'Feed PLN L1 to both 6A MCB IN and 10A MCB IN. Wire 6A OUT › Switch › Lamp; 10A OUT › Socket L. Both loads share the Mains Neutral return.',
     toolsId: ['Sumber PLN', 'MCB 6A (Lampu)', 'MCB 10A (Daya)', '1× Saklar', '1× Lampu', '1× Stop Kontak'],
     toolsEn: ['230V Mains', '6A MCB (Lighting)', '10A MCB (Power)', '1× Switch', '1× Lamp', '1× Socket'],
     buildLoadout: () =>
@@ -449,9 +449,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Wire 1 Staircase Lamp controllable from 2 points (Ground Floor and 2nd Floor) using a pair of 2-Way (Hotel) Switches.',
     hintId:
-      'MCB OUT → COM Saklar Lantai 1. Hubungkan kabel traveler: T1↔T1 dan T2↔T2 antara kedua saklar. Lalu COM Saklar Lantai 2 → Lampu L, dan Lampu N → PLN N!',
+      'MCB OUT › COM Saklar Lantai 1. Hubungkan kabel traveler: T1↔T1 dan T2↔T2 antara kedua saklar. Lalu COM Saklar Lantai 2 › Lampu L, dan Lampu N › PLN N!',
     hintEn:
-      'MCB OUT → Floor 1 Switch COM. Connect travelers T1↔T1 and T2↔T2 between both switches. Route Floor 2 Switch COM → Lamp L, and Lamp N → Mains N!',
+      'MCB OUT › Floor 1 Switch COM. Connect travelers T1↔T1 and T2↔T2 between both switches. Route Floor 2 Switch COM › Lamp L, and Lamp N › Mains N!',
     toolsId: ['Sumber PLN', 'MCB 10A', '2× Saklar Tukar (Hotel)', '1× Lampu Tangga'],
     toolsEn: ['230V Mains', '10A MCB', '2× 2-Way Hotel Switches', '1× Staircase Lamp'],
     buildLoadout: () =>
@@ -488,13 +488,13 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     titleId: 'Kamar Mandi Anti-Setrum (Proteksi ELCB 30mA)',
     titleEn: 'Shock-Safe Bathroom Circuit (30mA ELCB Protection)',
     briefId:
-      'Area basah seperti kamar mandi wajib dilindungi ELCB 30mA. Rakit jalur PLN → MCB 10A → ELCB 30mA → Saklar & Lampu + Stop Kontak ber-Ground. Pastikan Netral beban kembali lewat N-OUT ELCB!',
+      'Area basah seperti kamar mandi wajib dilindungi ELCB 30mA. Rakit jalur PLN › MCB 10A › ELCB 30mA › Saklar & Lampu + Stop Kontak ber-Ground. Pastikan Netral beban kembali lewat N-OUT ELCB!',
     briefEn:
-      'Wet areas like bathrooms require 30mA ELCB protection. Wire Mains → 10A MCB → 30mA ELCB → Switch + Lamp & Grounded Socket. Ensure load Neutral returns through ELCB N-OUT!',
+      'Wet areas like bathrooms require 30mA ELCB protection. Wire Mains › 10A MCB › 30mA ELCB › Switch + Lamp & Grounded Socket. Ensure load Neutral returns through ELCB N-OUT!',
     hintId:
-      'PENTING: PLN L1 → MCB IN; MCB OUT → ELCB L-IN; PLN N → ELCB N-IN. Semua beban ambil Fasa dari ELCB L-OUT dan kembalikan Netral ke ELCB N-OUT agar ELCB tidak trip!',
+      'PENTING: PLN L1 › MCB IN; MCB OUT › ELCB L-IN; PLN N › ELCB N-IN. Semua beban ambil Fasa dari ELCB L-OUT dan kembalikan Netral ke ELCB N-OUT agar ELCB tidak trip!',
     hintEn:
-      'IMPORTANT: Mains L1 → MCB IN; MCB OUT → ELCB L-IN; Mains N → ELCB N-IN. Feed loads from ELCB L-OUT and return Neutral to ELCB N-OUT so the ELCB stays balanced!',
+      'IMPORTANT: Mains L1 › MCB IN; MCB OUT › ELCB L-IN; Mains N › ELCB N-IN. Feed loads from ELCB L-OUT and return Neutral to ELCB N-OUT so the ELCB stays balanced!',
     toolsId: ['Sumber PLN', 'MCB 10A', '1× ELCB 30mA', '1× Saklar', '1× Lampu', '1× Stop Kontak'],
     toolsEn: ['230V Mains', '10A MCB', '1× 30mA ELCB', '1× Switch', '1× Lamp', '1× Socket'],
     buildLoadout: () =>
@@ -546,9 +546,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Build a garden floodlight that turns on automatically at night using an LDR Photocell Sensor. Remember: an LDR needs both Phase (L) AND Neutral (N) to power its sensing circuit!',
     hintId:
-      'MCB OUT → LDR pin L. PLN N → LDR pin N DAN Lampu Taman pin N. Lalu LDR pin LOAD → Lampu Taman pin L. Setelah simulasi ON, klik sensor LDR ke mode Malam (🌙) untuk mengujinya!',
+      'MCB OUT › LDR pin L. PLN N › LDR pin N DAN Lampu Taman pin N. Lalu LDR pin LOAD › Lampu Taman pin L. Setelah simulasi ON, klik sensor LDR ke mode Malam (🌙) untuk mengujinya!',
     hintEn:
-      'MCB OUT → LDR pin L. Mains N → LDR pin N AND Lamp pin N. Then LDR LOAD → Lamp pin L. Once simulation is ON, click the LDR sensor to Night mode (🌙)!',
+      'MCB OUT › LDR pin L. Mains N › LDR pin N AND Lamp pin N. Then LDR LOAD › Lamp pin L. Once simulation is ON, click the LDR sensor to Night mode (🌙)!',
     toolsId: ['Sumber PLN', 'MCB 10A', '1× Sensor Cahaya LDR', '1× Lampu Sorot Taman'],
     toolsEn: ['230V Mains', '10A MCB', '1× LDR Photocell', '1× Garden Floodlight'],
     buildLoadout: () =>
@@ -588,9 +588,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Wire a family room featuring 1 Downlight controlled by a Rotary Dimmer Switch plus 1 Grounded Wall Socket for the TV.',
     hintId:
-      'Hubungkan MCB OUT ke pin L-IN Dimmer dan pin L Stop Kontak. Hubungkan pin DIM Dimmer → pin L Lampu Downlight. Sambungkan Netral ke Lampu & Stop Kontak, serta PE ke Stop Kontak. Putar tombol dimmer >0% saat simulasi!',
+      'Hubungkan MCB OUT ke pin L-IN Dimmer dan pin L Stop Kontak. Hubungkan pin DIM Dimmer › pin L Lampu Downlight. Sambungkan Netral ke Lampu & Stop Kontak, serta PE ke Stop Kontak. Putar tombol dimmer >0% saat simulasi!',
     hintEn:
-      'Feed MCB OUT to Dimmer L-IN and Socket L. Wire Dimmer DIM → Downlight L. Tie Neutral to Lamp & Socket and PE to Socket. Turn dimmer >0% during simulation!',
+      'Feed MCB OUT to Dimmer L-IN and Socket L. Wire Dimmer DIM › Downlight L. Tie Neutral to Lamp & Socket and PE to Socket. Turn dimmer >0% during simulation!',
     toolsId: ['Sumber PLN', 'MCB 10A', '1× Saklar Dimmer', '1× Downlight LED', '1× Stop Kontak TV'],
     toolsEn: ['230V Mains', '10A MCB', '1× Rotary Dimmer', '1× LED Downlight', '1× TV Socket'],
     buildLoadout: () =>
@@ -633,9 +633,9 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
     briefEn:
       'Beginner capstone! Wire a mini home with 2 separate groups: 6A MCB feeding a Series Switch (2 Room Lamps) + Bell Push & Chime, and a 10A MCB feeding a Grounded Socket.',
     hintId:
-      'MCB 6A OUT → COM Saklar Seri & COM Tombol Bel; OUT1 → Lampu 1, OUT2 → Lampu 2, OUT Tombol Bel → Bel Pintu. MCB 10A OUT → Stop Kontak L. Semua pin N ke Netral PLN, dan pin PE Stop Kontak ke Ground PLN!',
+      'MCB 6A OUT › COM Saklar Seri & COM Tombol Bel; OUT1 › Lampu 1, OUT2 › Lampu 2, OUT Tombol Bel › Bel Pintu. MCB 10A OUT › Stop Kontak L. Semua pin N ke Netral PLN, dan pin PE Stop Kontak ke Ground PLN!',
     hintEn:
-      '6A MCB OUT → Series Switch COM & Bell Push COM; OUT1 → Lamp 1, OUT2 → Lamp 2, Bell Push OUT → Door Chime. 10A MCB OUT → Socket L. Tie all N pins to Neutral and Socket PE to Ground!',
+      '6A MCB OUT › Series Switch COM & Bell Push COM; OUT1 › Lamp 1, OUT2 › Lamp 2, Bell Push OUT › Door Chime. 10A MCB OUT › Socket L. Tie all N pins to Neutral and Socket PE to Ground!',
     toolsId: [
       'Sumber PLN',
       'MCB 6A & MCB 10A',

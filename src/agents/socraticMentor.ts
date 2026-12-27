@@ -420,8 +420,8 @@ export function buildLocalSocraticReply(
     return {
       provider: 'socratic-local',
       answer: isEn
-        ? `A 400V 3-phase induction motor needs 3 distinct phases (L1 Red → U1, L2 Brown → V1, L3 Black → W1) — with NO Neutral wire! Swapping any two phases (L1 ↔ L3 via KM2) reverses rotation from CW ↻ to CCW ↺. Because KM1 and KM2 would directly short L1 ↔ L3 at 400V if closed together, each coil MUST run through the opposite contactor's NC contact (21–22 NC) as an electrical interlock.`
-        : `Motor induksi 3-phase 400V membutuhkan 3 fasa berbeda (L1 Merah → U1, L2 Cokelat → V1, L3 Hitam → W1) — TANPA kabel Netral! Menukar 2 fasa (L1 ↔ L3 lewat KM2) langsung membalik putaran dari CW ↻ ke CCW ↺. Agar KM1 dan KM2 tidak pernah aktif bersamaan (yang memicu korsleting antar-fasa 400V!), setiap koil WAJIB melewati kontak NC (21–22) kontaktor lawannya sebagai interlock elektrik.`,
+        ? `A 400V 3-phase induction motor needs 3 distinct phases (L1 Red › U1, L2 Brown › V1, L3 Black › W1) — with NO Neutral wire! Swapping any two phases (L1 ↔ L3 via KM2) reverses rotation from CW ↻ to CCW ↺. Because KM1 and KM2 would directly short L1 ↔ L3 at 400V if closed together, each coil MUST run through the opposite contactor's NC contact (21–22 NC) as an electrical interlock.`
+        : `Motor induksi 3-phase 400V membutuhkan 3 fasa berbeda (L1 Merah › U1, L2 Cokelat › V1, L3 Hitam › W1) — TANPA kabel Netral! Menukar 2 fasa (L1 ↔ L3 lewat KM2) langsung membalik putaran dari CW ↻ ke CCW ↺. Agar KM1 dan KM2 tidak pernah aktif bersamaan (yang memicu korsleting antar-fasa 400V!), setiap koil WAJIB melewati kontak NC (21–22) kontaktor lawannya sebagai interlock elektrik.`,
       socraticQuestion: isEn
         ? `Try running KM1 (FWD) and observe its "21–22 NC: LOCK" badge—what happens if you press S2 REV while KM1 is latched, and what voltage does the AVO Meter read between L1 and L2?`
         : `Coba jalankan KM1 (FWD) dan perhatikan indikator "21–22 NC: LOCK"—apa yang terjadi saat Anda menekan S2 REV ketika KM1 aktif, dan berapa volt terbaca di AVO Meter antara L1 dan L2?`,
@@ -484,8 +484,8 @@ export function buildLocalSocraticReply(
     return {
       provider: 'socratic-local',
       answer: isEn
-        ? `Your breaker tripped on thermal overload! Using I = P / V at ${supplyVoltage}V, total branch load (${sim.loadWatts}W → ${sim.loadAmps}A) exceeded the breaker's Ampere rating.`
-        : `MCB Anda trip karena beban lebih (overload)! Dengan rumus I = P / V pada ${supplyVoltage}V, total arus cabang (${sim.loadWatts}W → ${sim.loadAmps}A) melampaui rating Ampere MCB.`,
+        ? `Your breaker tripped on thermal overload! Using I = P / V at ${supplyVoltage}V, total branch load (${sim.loadWatts}W › ${sim.loadAmps}A) exceeded the breaker's Ampere rating.`
+        : `MCB Anda trip karena beban lebih (overload)! Dengan rumus I = P / V pada ${supplyVoltage}V, total arus cabang (${sim.loadWatts}W › ${sim.loadAmps}A) melampaui rating Ampere MCB.`,
       socraticQuestion: isEn
         ? `How can you bring current below the breaker rating—by lowering lamp wattage or splitting heavy loads onto a second MCB group?`
         : `Bagaimana cara menurunkan arus di bawah kapasitas MCB—mengurangi daya Watt lampu atau memisah beban ke MCB grup kedua?`,
@@ -545,8 +545,8 @@ export function buildLocalSocraticReply(
     return {
       provider: 'socratic-local',
       answer: isEn
-        ? `Two lamps are chained in SERIES (Lamp 1 N → Lamp 2 L), dividing the ${supplyVoltage}V supply in half (~${Math.round(supplyVoltage / 2)}V each) so both glow dimly.`
-        : `Dua lampu dirangkai secara SERI (Lampu 1 N → Lampu 2 L), sehingga tegangan ${supplyVoltage}V terbagi dua (~${Math.round(supplyVoltage / 2)}V per lampu) dan nyalanya redup.`,
+        ? `Two lamps are chained in SERIES (Lamp 1 N › Lamp 2 L), dividing the ${supplyVoltage}V supply in half (~${Math.round(supplyVoltage / 2)}V each) so both glow dimly.`
+        : `Dua lampu dirangkai secara SERI (Lampu 1 N › Lampu 2 L), sehingga tegangan ${supplyVoltage}V terbagi dua (~${Math.round(supplyVoltage / 2)}V per lampu) dan nyalanya redup.`,
       socraticQuestion: isEn
         ? `How should both lamps connect to the switched Phase and Neutral bus so each receives the full ${supplyVoltage}V in PARALLEL?`
         : `Bagaimana cara menghubungkan kedua lampu agar masing-masing menerima tegangan penuh ${supplyVoltage}V secara PARALEL?`,
@@ -635,8 +635,8 @@ export function buildLocalSocraticReply(
                   ? 'Which Green-Yellow conductor completes the safety path from the highlighted socket PE lug back to PLN PE?'
                   : 'Kabel Hijau-Kuning mana yang melengkapi jalur pengaman dari terminal PE stop kontak yang disorot menuju PLN PE?'
                 : isEn
-                  ? `Probe the highlighted terminal with Testpen—where does ${supplyVoltage}V Phase stop along PLN L1 → MCB → Switch → Load?`
-                  : `Coba cek terminal yang disorot dengan Testpen—di titik mana tegangan Fasa ${supplyVoltage}V terputus pada jalur PLN L1 → MCB → Saklar → Beban?`,
+                  ? `Probe the highlighted terminal with Testpen—where does ${supplyVoltage}V Phase stop along PLN L1 › MCB › Switch › Load?`
+                  : `Coba cek terminal yang disorot dengan Testpen—di titik mana tegangan Fasa ${supplyVoltage}V terputus pada jalur PLN L1 › MCB › Saklar › Beban?`,
       focusPins: diagPins,
       suggestedTool,
       referencedRule: `Diagnosa · ${activeDiag.code}`,
@@ -686,8 +686,8 @@ export function buildLocalSocraticReply(
       ? `There is no short circuit, but the circuit loop is still incomplete—either Phase isn't reaching the load's L terminal or Neutral isn't returning to PLN N.`
       : `Tidak ada korsleting, namun jalur sirkuit tertutup (closed loop) belum lengkap—entah Fasa belum sampai ke pin L beban atau Netral belum kembali ke PLN N.`,
     socraticQuestion: isEn
-      ? `Use the Testpen starting from PLN L1 → MCB OUT → Switch → Lamp L to find the exact terminal where ${supplyVoltage}V stops!`
-      : `Gunakan Testpen mulai dari PLN L1 → MCB OUT → Saklar → Lampu L untuk menemukan titik persis di mana tegangan ${supplyVoltage}V terputus!`,
+      ? `Use the Testpen starting from PLN L1 › MCB OUT › Switch › Lamp L to find the exact terminal where ${supplyVoltage}V stops!`
+      : `Gunakan Testpen mulai dari PLN L1 › MCB OUT › Saklar › Lampu L untuk menemukan titik persis di mana tegangan ${supplyVoltage}V terputus!`,
     focusPins: lampPin ? [lampPin] : [],
     suggestedTool: 'testpen',
     referencedRule: 'Closed-Loop Continuity Tracing',
