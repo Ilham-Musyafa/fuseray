@@ -11,6 +11,7 @@ import {
   Copy,
   FileCode2,
   Gauge,
+  GitBranch,
   HelpCircle,
   LayoutGrid,
   Lightbulb,
@@ -110,6 +111,11 @@ const LightingGuidebookModal = lazy(() =>
 const ThreePhaseGuideModal = lazy(() =>
   import('./ThreePhaseGuideModal').then((m) => ({
     default: m.ThreePhaseGuideModal,
+  })),
+)
+const IecSchematicModal = lazy(() =>
+  import('./IecSchematicModal').then((m) => ({
+    default: m.IecSchematicModal,
   })),
 )
 
@@ -485,6 +491,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
     setComponentWatts,
     removeCustomComponent,
     resetLayout,
+    toggleMcb,
     toggleMcbById,
     toggleTorTrip,
     toggleElcbTrip,
@@ -503,6 +510,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [academyOpen, setAcademyOpen] = useState(false)
   const [blueprintOpen, setBlueprintOpen] = useState(false)
   const [guidebookOpen, setGuidebookOpen] = useState(false)
+  const [schematicOpen, setSchematicOpen] = useState(false)
   const [guidebookTab, setGuidebookTab] = useState<GuidebookTab>('roadmap')
   const [scenarioHintOpen, setScenarioHintOpen] = useState(false)
   const [dismissedDiagSig, setDismissedDiagSig] = useState<string | null>(null)
@@ -1670,6 +1678,20 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <span>{locale === 'en' ? 'Guide & 10 Ex' : 'Buku & Soal'}</span>
           </button>
           <button
+            id="btn-iec-schematic"
+            type="button"
+            className="schematic-trigger-btn mobile-hud-secondary"
+            onClick={() => setSchematicOpen(true)}
+            title={
+              locale === 'en'
+                ? 'Live IEC 60617 Wiring Schematic & Single-Line Diagram (SLD) synced with your board'
+                : 'Skema IEC 60617 & Diagram Satu Garis (SLD) sinkron otomatis dengan papan praktik'
+            }
+          >
+            <GitBranch size={13} />
+            <span>{locale === 'en' ? 'IEC Schematic' : 'Skema IEC'}</span>
+          </button>
+          <button
             id="btn-3p-academy"
             type="button"
             className="academy-trigger-btn mobile-hud-secondary"
@@ -2145,6 +2167,24 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             </button>
 
             <div className="top-popover-divider" />
+
+            <button
+              id="hud-more-schematic"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                hudMoreMenuRef.current?.hidePopover()
+                setSchematicOpen(true)
+              }}
+            >
+              <GitBranch size={15} />
+              <span>
+                {locale === 'en'
+                  ? 'IEC Schematic & SLD (Live)'
+                  : 'Skema IEC & SLD (Live)'}
+              </span>
+            </button>
 
             <button
               id="hud-more-guidebook"
@@ -4436,6 +4476,36 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             completedScenarioIds={completedScenarioIds}
             onStartScenario={handleStartBeginnerScenario}
             onClose={() => setGuidebookOpen(false)}
+          />
+        )}
+        {schematicOpen && (
+          <IecSchematicModal
+            open={schematicOpen}
+            locale={locale}
+            exerciseTitle={
+              activeScenario
+                ? locale === 'en'
+                  ? `Ex #${activeScenario.number}: ${activeScenario.titleEn}`
+                  : `Soal #${activeScenario.number}: ${activeScenario.titleId}`
+                : locale === 'en'
+                  ? EXERCISES.find((ex) => ex.id === activeExercise)?.titleEn ?? 'Circuit'
+                  : EXERCISES.find((ex) => ex.id === activeExercise)?.titleId ?? 'Rangkaian'
+            }
+            supplyVoltage={standardSpec.voltage}
+            components={effectiveComponents}
+            wires={wires}
+            sim={sim}
+            mcbClosed={mcbClosed}
+            mcbStates={mcbStates}
+            switchStates={switchStates}
+            dimmerLevels={dimmerLevels}
+            ldrNightMode={ldrNightMode}
+            wireColorOverrides={wireColorOverrides}
+            onToggleMcb={toggleMcb}
+            onToggleSwitch={toggleSwitch}
+            onToggleLdr={toggleLdrNightMode}
+            onCycleDimmer={cycleDimmer}
+            onClose={() => setSchematicOpen(false)}
           />
         )}
       </Suspense>

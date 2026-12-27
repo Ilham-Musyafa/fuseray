@@ -6489,6 +6489,155 @@
   .hw-detail-photo-frame {
     background-color: #ffffff;
   }
+
+  /* =========================================================================
+     Live IEC 60617 Schematic & Single-Line Diagram (SLD) Sync Modal
+     ========================================================================= */
+  .schematic-trigger-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.24rem 0.62rem;
+    border-radius: 999px;
+    border: 1px solid rgba(14, 165, 233, 0.42);
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(37, 99, 235, 0.08));
+    color: #0369a1;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  [data-theme='dark'] .schematic-trigger-btn {
+    color: #38bdf8;
+    border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(14, 165, 233, 0.16);
+  }
+
+  .schematic-trigger-btn:hover {
+    background: rgba(14, 165, 233, 0.24);
+    border-color: #0ea5e9;
+  }
+
+  .schematic-icon-badge {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #ffffff;
+  }
+
+  .schematic-modal-card {
+    max-inline-size: 1080px;
+  }
+
+  .schematic-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  .schematic-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    flex: 1 1 380px;
+  }
+
+  .schematic-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.42rem;
+    flex-shrink: 0;
+  }
+
+  .schematic-power-on {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    border-color: #15803d;
+    color: #ffffff;
+  }
+
+  .schematic-power-on:hover:not(:disabled),
+  .schematic-power-on:focus-visible:not(:disabled) {
+    background: linear-gradient(135deg, #15803d, #166534);
+    border-color: #166534;
+    color: #ffffff;
+  }
+
+  .schematic-canvas-wrap {
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background-color: #ffffff;
+    overflow: auto;
+    max-block-size: min(62dvh, 560px);
+    box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+
+  .schematic-svg {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 680px;
+    block-size: auto;
+  }
+
+  @keyframes schematicFlowDash {
+    from {
+      stroke-dashoffset: 36;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .schematic-flow-dash {
+    animation: schematicFlowDash 0.85s linear infinite;
+  }
+
+  .schematic-legend-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.55rem 0.72rem;
+    border-radius: 11px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-panel-inset);
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+  }
+
+  .schematic-legend-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-inline-end: 0.25rem;
+  }
+
+  .schematic-legend-chip {
+    padding: 0.14rem 0.5rem;
+    border-radius: 7px;
+    background-color: var(--bg-surface-solid);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 768px) {
+    .schematic-tabs {
+      grid-template-columns: 1fr;
+    }
+
+    .schematic-actions {
+      inline-size: 100%;
+    }
+
+    .schematic-actions .board-tool-btn {
+      flex: 1;
+      justify-content: center;
+    }
+  }
 }
 
 
