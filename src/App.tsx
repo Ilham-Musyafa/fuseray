@@ -611,15 +611,28 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const target = e.target as HTMLElement | null
+      const isEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      if (isEditable) return
+
       const key = e.key.toLowerCase()
-      if (key === 'z' && !e.shiftKey) {
+      const code = e.code
+      if ((key === 'z' || code === 'KeyZ') && !e.shiftKey) {
         e.preventDefault()
         undo()
-      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+      } else if (
+        key === 'y' ||
+        code === 'KeyY' ||
+        ((key === 'z' || code === 'KeyZ') && e.shiftKey)
+      ) {
         e.preventDefault()
         redo()
-      } else if (key === 's') {
+      } else if (key === 's' || code === 'KeyS') {
         e.preventDefault()
         const activeSaved = activeProjectId
           ? savedProjects.find((p) => p.id === activeProjectId)

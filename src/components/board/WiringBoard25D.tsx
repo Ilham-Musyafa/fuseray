@@ -2611,7 +2611,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
-      {/* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — frees +80px vertical canvas) */}
+      {/* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — comfortable sizing) */}
       <aside
         className="board-left-tool-rail desktop-only-control"
         aria-label={locale === 'en' ? 'Workbench tools' : 'Alat kerja papan'}
@@ -2627,7 +2627,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
           }
         >
-          <LayoutGrid size={16} />
+          <LayoutGrid size={19} />
           <span>{locale === 'en' ? 'Parts' : 'Katalog'}</span>
         </button>
         <span className="left-rail-divider" aria-hidden="true" />
@@ -2641,7 +2641,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onClick={toggleTestpenMode}
           title={locale === 'en' ? 'Testpen Detector (T)' : 'Tespen 230V (T)'}
         >
-          <Zap size={16} />
+          <Zap size={19} />
           <span>{locale === 'en' ? 'Testpen' : 'Tespen'}</span>
         </button>
         <button
@@ -2654,7 +2654,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onClick={toggleMultimeterMode}
           title={locale === 'en' ? 'Multimeter / AVO (A)' : 'Multimeter AVO (A)'}
         >
-          <Gauge size={16} />
+          <Gauge size={19} />
           <span>AVO</span>
         </button>
         <button
@@ -2667,7 +2667,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onClick={toggleEditLayoutMode}
           title={locale === 'en' ? 'Move Components (M)' : 'Geser Alat (M)'}
         >
-          <Move size={16} />
+          <Move size={19} />
           <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
         </button>
         <span className="left-rail-divider" aria-hidden="true" />
@@ -2681,7 +2681,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onClick={handleToggleNightMode}
           title={locale === 'en' ? 'Night Room Lighting' : 'Mode Ruang Gelap'}
         >
-          {roomNightMode ? <Sun size={16} /> : <Moon size={16} />}
+          {roomNightMode ? <Sun size={19} /> : <Moon size={19} />}
           <span>{roomNightMode ? (locale === 'en' ? 'Day' : 'Siang') : (locale === 'en' ? 'Night' : 'Malam')}</span>
         </button>
         <button
@@ -2694,34 +2694,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           onClick={handleToggleView3d}
           title={locale === 'en' ? 'Toggle 3D Desk View' : 'Tampilan 3D'}
         >
-          <Box size={16} />
+          <Box size={19} />
           <span>{view3dMode ? '2D' : '3D'}</span>
         </button>
         <span className="left-rail-divider" aria-hidden="true" />
-        <div className="left-rail-undo-pair">
-          <button
-            id="btn-undo"
-            type="button"
-            className="left-rail-mini-btn"
-            disabled={historyPast.length === 0}
-            onClick={undo}
-            title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
-            aria-label="Undo"
-          >
-            <Undo2 size={14} />
-          </button>
-          <button
-            id="btn-redo"
-            type="button"
-            className="left-rail-mini-btn"
-            disabled={historyFuture.length === 0}
-            onClick={redo}
-            title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
-            aria-label="Redo"
-          >
-            <Redo2 size={14} />
-          </button>
-        </div>
+        <button
+          id="btn-undo"
+          type="button"
+          className="left-rail-btn left-rail-history-btn"
+          disabled={historyPast.length === 0}
+          onClick={undo}
+          title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
+          aria-label="Undo (Ctrl+Z)"
+        >
+          <Undo2 size={18} />
+          <span>{locale === 'en' ? 'Undo' : 'Undo'}</span>
+        </button>
+        <button
+          id="btn-redo"
+          type="button"
+          className="left-rail-btn left-rail-history-btn"
+          disabled={historyFuture.length === 0}
+          onClick={redo}
+          title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
+          aria-label="Redo (Ctrl+Y)"
+        >
+          <Redo2 size={18} />
+          <span>{locale === 'en' ? 'Redo' : 'Redo'}</span>
+        </button>
       </aside>
       {showLiveDiagnostics && (
         <div

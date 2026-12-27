@@ -8523,7 +8523,7 @@
     gap: 0.15rem;
   }
 
-  /* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics) */
+  /* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — comfortable sizing) */
   .board-left-tool-rail {
     position: absolute;
     inset-inline-start: 0.55rem;
@@ -8534,20 +8534,21 @@
     flex-direction: column;
     align-items: center;
     gap: 0.28rem;
-    padding: 0.38rem 0.28rem;
-    inline-size: 56px;
-    border-radius: 14px;
+    padding: 0.44rem 0.34rem;
+    inline-size: 68px;
+    border-radius: 15px;
     border: 1px solid var(--border-subtle);
-    background-color: color-mix(in srgb, var(--bg-surface-solid) 94%, transparent);
+    background-color: color-mix(in srgb, var(--bg-surface-solid) 95%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 10px 26px rgba(15, 23, 42, 0.1);
   }
 
   .left-rail-btn {
-    inline-size: 46px;
-    padding: 0.38rem 0.15rem;
-    border-radius: 10px;
+    inline-size: 58px;
+    min-block-size: 46px;
+    padding: 0.4rem 0.2rem;
+    border-radius: 11px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-secondary);
@@ -8555,16 +8556,26 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.18rem;
-    font-size: 0.62rem;
+    gap: 0.22rem;
+    font-size: 0.71rem;
     font-weight: 600;
+    line-height: 1.1;
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
 
-  .left-rail-btn:hover {
+  .left-rail-btn:hover:not(:disabled) {
     background-color: var(--bg-subtle);
     color: var(--text-primary);
+  }
+
+  .left-rail-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .left-rail-history-btn {
+    min-block-size: 42px;
   }
 
   .left-rail-primary {
@@ -8608,52 +8619,24 @@
   }
 
   .left-rail-divider {
-    inline-size: 28px;
+    inline-size: 36px;
     block-size: 1px;
     background-color: var(--border-subtle);
     margin-block: 0.08rem;
   }
 
-  .left-rail-undo-pair {
-    display: flex;
-    gap: 0.18rem;
-  }
-
-  .left-rail-mini-btn {
-    inline-size: 22px;
-    block-size: 24px;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-secondary);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
-
-  .left-rail-mini-btn:hover:not(:disabled) {
-    background-color: var(--bg-subtle);
-    color: var(--text-primary);
-  }
-
-  .left-rail-mini-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
   /* Give board SVG gentle left breathing room so Left Rail never covers PLN Supply */
   @media (min-width: 961px) {
     .board-stage-frame {
-      padding-inline-start: 64px;
+      padding-inline-start: 78px;
     }
 
     .live-diag-floating {
-      inset-inline-start: 72px;
+      inset-inline-start: 86px;
     }
 
     .board-top-overlays {
-      inset-inline-start: 72px;
+      inset-inline-start: 86px;
     }
   }
 
