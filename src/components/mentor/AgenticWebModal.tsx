@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Globe, Sparkles, X } from 'lucide-react'
+import { Code2, ExternalLink, Globe, Sparkles, X } from 'lucide-react'
 import type { Locale } from '../../types/circuit'
 
 interface AgenticWebModalProps {
@@ -24,10 +24,11 @@ interface RuntimeBootModule {
 
 export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps) {
   const isEn = locale === 'en'
+  const [needsApiKey, setNeedsApiKey] = useState(true)
   const [statusText, setStatusText] = useState(
     isEn
       ? 'Booting Open Agentic Web runtime (Mozilla Otari ready)...'
-      : 'Memuat runtime Open Agentic Web (siap Mozilla Otari)...',
+      : 'Memuat runtime Jaringan 3-Agent FuseRay (siap Mozilla Otari)...',
   )
   const [bootError, setBootError] = useState<string | null>(null)
   const [hasBooted, setHasBooted] = useState(false)
@@ -38,7 +39,6 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
     bootStartedRef.current = true
     let cancelled = false
 
-    // Inject official Open Agentic Web assistant stylesheet once
     if (!document.getElementById('fuseray-agentic-css')) {
       const link = document.createElement('link')
       link.id = 'fuseray-agentic-css'
@@ -72,15 +72,26 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
           !engine.mockLLM &&
           !engine.publisherFundedLLM &&
           (!engine.byokKey || engine.byokKey === 'demo')
+        setNeedsApiKey(needsKey)
         setStatusText(
           needsKey
             ? isEn
-              ? 'Open Agentic Web runtime active — click ⚙ AI model settings below to connect Mozilla Otari (US/EU) or paste any API key.'
-              : 'Runtime Open Agentic Web aktif — klik ⚙ AI model settings di bawah untuk menghubungkan Mozilla Otari (US/EU) atau API key Anda.'
+              ? '1. Open AI model settings below to connect Mozilla Otari or paste an API key · 2. Start chatting with the 3-Agent network.'
+              : '1. Buka Pengaturan Model di bawah untuk hubungkan Mozilla Otari / Kunci API · 2. Mulai chat dengan Jaringan 3-Agent.'
             : isEn
-              ? '3-Agent Open Agentic Web network connected live to the FuseRay board.'
-              : 'Jaringan 3-Agent Open Agentic Web terhubung langsung ke papan FuseRay.',
+              ? 'Connected live to the FuseRay board.'
+              : 'Terhubung langsung ke papan FuseRay.',
         )
+
+        // Prevent the embedded runtime's settings drawer from squishing the intro & chat box on open
+        window.setTimeout(() => {
+          const mount = document.getElementById('agent-app')
+          if (!mount) return
+          const openDetails = mount.querySelectorAll('details[open]')
+          openDetails.forEach((el) => {
+            el.removeAttribute('open')
+          })
+        }, 120)
       })
       .catch((err: unknown) => {
         if (cancelled) return
@@ -99,7 +110,35 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
     }
   }, [open, isEn])
 
-  // Keep mounted once opened so visitor chat & Otari key state survive closing/reopening
+  const sendQuickPromptToRuntime = (promptText: string) => {
+    const mount = document.getElementById('agent-app')
+    if (!mount) return
+    const input = mount.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      'input[type="text"], textarea',
+    )
+    if (!input) return
+    const proto =
+      input instanceof HTMLTextAreaElement
+        ? HTMLTextAreaElement.prototype
+        : HTMLInputElement.prototype
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
+    setter?.call(input, promptText)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.focus()
+  }
+
+  const quickPrompts = isEn
+    ? [
+        'Check panel safety right now',
+        'Simulate a short circuit & explain',
+        'Help me wire Level 1 step by step',
+      ]
+    : [
+        'Cek keamanan panel sekarang',
+        'Simulasikan korsleting & jelaskan',
+        'Bantu rangkai Level 1',
+      ]
+
   if (!open && !hasBooted) return null
 
   return (
@@ -117,14 +156,31 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
       <div className="agentic-web-sheet">
         <header className="agentic-web-head">
           <div className="agentic-web-title-wrap">
-            <span className="agentic-web-badge">
-              <Globe size={13} />
-              <span>Open Agentic Web · Mozilla Otari</span>
-            </span>
+            <div className="agentic-web-head-row">
+              <span className="agentic-web-badge">
+                <Globe size={13} />
+                <span>Open Agentic Web</span>
+              </span>
+              <span
+                className={
+                  needsApiKey
+                    ? 'agentic-conn-pill agentic-conn-warn'
+                    : 'agentic-conn-pill agentic-conn-ok'
+                }
+              >
+                {needsApiKey
+                  ? isEn
+                    ? 'API Key Needed'
+                    : 'Butuh Kunci API'
+                  : isEn
+                    ? 'Connected'
+                    : 'Terhubung'}
+              </span>
+            </div>
             <h2 id="agentic-web-title">
               {isEn
-                ? 'FuseRay Browser-Native 3-Agent Network'
-                : 'Jaringan 3-Agent Open Agentic Web FuseRay'}
+                ? 'FuseRay 3-Agent Network'
+                : 'Jaringan 3-Agent FuseRay'}
             </h2>
             <p id="assistant-status" className="agentic-web-status">
               {statusText}
@@ -135,29 +191,29 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
             type="button"
             className="hw-modal-close"
             onClick={onClose}
-            aria-label={isEn ? 'Close Open Agentic Web panel' : 'Tutup panel Open Agentic Web'}
+            aria-label={isEn ? 'Close 3-Agent Network panel' : 'Tutup panel Jaringan 3-Agent'}
           >
             <X size={18} />
           </button>
         </header>
 
-        <div className="agentic-web-spec-bar">
-          <span className="agentic-spec-label">
+        <div className="agentic-quick-prompts" aria-label={isEn ? 'Quick prompts' : 'Contoh perintah'}>
+          <span className="agentic-quick-label">
             <Sparkles size={12} />
-            <span>{isEn ? 'Public Spec Artifacts:' : 'Artifak Spek Publik:'}</span>
+            <span>{isEn ? 'Try asking:' : 'Coba tanyakan:'}</span>
           </span>
-          <a href="/agent-manifest.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
-            <span>agent-manifest.json</span>
-            <ExternalLink size={11} />
-          </a>
-          <a href="/fuseray_mentor.network.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
-            <span>fuseray_mentor.network.json</span>
-            <ExternalLink size={11} />
-          </a>
-          <a href="/.well-known/neuro-san.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
-            <span>.well-known/neuro-san.json</span>
-            <ExternalLink size={11} />
-          </a>
+          <div className="agentic-quick-chips">
+            {quickPrompts.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="agentic-quick-chip"
+                onClick={() => sendQuickPromptToRuntime(prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
         </div>
 
         {bootError && (
@@ -169,6 +225,32 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
         <div className="agentic-web-runtime-body">
           <div id="agent-app" className="agentic-web-mount" />
         </div>
+
+        {/* Collapsible Developer & Hackathon Judge Spec Artifacts Footer */}
+        <details className="agentic-dev-footer">
+          <summary className="agentic-dev-summary">
+            <Code2 size={13} />
+            <span>
+              {isEn
+                ? 'Technical Specs & Public Manifests (For Judges / Developers)'
+                : 'Spesifikasi Teknis & Manifest (Untuk Juri / Developer)'}
+            </span>
+          </summary>
+          <div className="agentic-web-spec-bar">
+            <a href="/agent-manifest.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
+              <span>agent-manifest.json</span>
+              <ExternalLink size={11} />
+            </a>
+            <a href="/fuseray_mentor.network.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
+              <span>fuseray_mentor.network.json</span>
+              <ExternalLink size={11} />
+            </a>
+            <a href="/.well-known/neuro-san.json" target="_blank" rel="noreferrer" className="agentic-spec-link">
+              <span>.well-known/neuro-san.json</span>
+              <ExternalLink size={11} />
+            </a>
+          </div>
+        </details>
       </div>
     </div>
   )

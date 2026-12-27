@@ -6,6 +6,7 @@ import {
   BookOpen,
   Box,
   CheckCircle2,
+  ChevronDown,
   ClipboardCheck,
   Compass,
   Copy,
@@ -39,6 +40,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
+import { ChunkErrorBoundary } from '../common/ChunkErrorBoundary'
 import {
   BEGINNER_SCENARIOS,
   type BeginnerScenario,
@@ -130,11 +132,20 @@ const IecSchematicModal = lazy(() =>
 )
 
 const WIRE_COLORS: Record<WireType, string> = {
-  L1: '#DC2626',
+  L1: '#C81E1E',
   L2: '#92400E',
   L3: '#1E293B',
-  N: '#0284C7',
-  PE: '#16A34A',
+  N: '#1D6FA5',
+  PE: '#1F8A4C',
+}
+
+function darkenWireHex(hex: string, factor = 0.72): string {
+  const clean = hex.replace('#', '')
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#0F172A'
+  const r = Math.round(parseInt(clean.slice(0, 2), 16) * factor)
+  const g = Math.round(parseInt(clean.slice(2, 4), 16) * factor)
+  const b = Math.round(parseInt(clean.slice(4, 6), 16) * factor)
+  return `rgb(${r}, ${g}, ${b})`
 }
 
 function getPinCoords(
@@ -388,6 +399,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [hoveredWireId, setHoveredWireId] = useState<string | null>(null)
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null)
   const [roomNightMode, setRoomNightMode] = useState(false)
+  const [learnMenuOpen, setLearnMenuOpen] = useState(false)
   const [view3dMode, setView3dMode] = useState(false)
   const [tiltDeg, setTiltDeg] = useState(20)
   const [yawDeg, setYawDeg] = useState(0)
@@ -406,7 +418,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [showStudioZoom, setShowStudioZoom] = useState(false)
   const [brokenStudioCompId, setBrokenStudioCompId] = useState<string | null>(null)
-  const [boardZoomed, setBoardZoomed] = useState(false)
+  const [boardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 1.08 : 1,
   )
@@ -1950,124 +1962,88 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <span className="board-wire-count mobile-only-control mobile-wire-count">
             {t.wireCountLabel}: <strong>{wires.length}</strong>
           </span>
-          <button
-            id="btn-lighting-guidebook"
-            type="button"
-            className="guidebook-trigger-btn mobile-hud-secondary"
-            onClick={() => openGuidebook('roadmap')}
-            title={
-              locale === 'en'
-                ? 'Lighting Guidebook (6 Steps from Zero), Glossary & 10 Beginner Exercises'
-                : 'Buku Panduan Pemula (6 Tahap dari Nol), Glosarium & 10 Latihan Soal'
-            }
-          >
-            <BookMarked size={13} />
-            <span>{locale === 'en' ? 'Guide & 10 Ex' : 'Buku & Soal'}</span>
-          </button>
-          <button
-            id="btn-iec-schematic"
-            type="button"
-            className="schematic-trigger-btn mobile-hud-secondary"
-            onClick={() => setSchematicOpen(true)}
-            title={
-              locale === 'en'
-                ? 'Live IEC 60617 Wiring Schematic & Single-Line Diagram (SLD) synced with your board'
-                : 'Skema IEC 60617 & Diagram Satu Garis (SLD) sinkron otomatis dengan papan praktik'
-            }
-          >
-            <GitBranch size={13} />
-            <span>{locale === 'en' ? 'Schematic' : 'Diagram Skema'}</span>
-          </button>
-          <button
-            id="btn-3p-academy"
-            type="button"
-            className="academy-trigger-btn mobile-hud-secondary"
-            onClick={() => setAcademyOpen(true)}
-            title={
-              locale === 'en'
-                ? 'Open 3-Phase Starter Academy (400V basics, hardware guide & interactive tutorials)'
-                : 'Buka Panduan Dasar 3-Fasa (dasar 400V, alat starter & tutorial interaktif)'
-            }
-          >
-            <BookOpen size={13} />
-            <span>{locale === 'en' ? '3-Phase Guide' : 'Dasar 3-Fasa'}</span>
-          </button>
-          <button
-            id="btn-blueprint-studio"
-            type="button"
-            className="blueprint-trigger-btn mobile-hud-secondary"
-            onClick={() => setBlueprintOpen(true)}
-            title={
-              locale === 'en'
-                ? 'Offline Blueprint & Diagram Importer (Text BOM, SVG, DXF, JSON, Image Trace — Zero API)'
-                : 'Impor Diagram & Susun Cepat Offline (Teks, SVG, DXF, JSON, Referensi Gambar — Tanpa API)'
-            }
-          >
-            <FileCode2 size={13} />
-            <span>{locale === 'en' ? 'Import / Build' : 'Impor / Susun'}</span>
-          </button>
-          {activeModule === 'motor3p' && (
-            <span
-              id="phase-balance-pill"
-              className={
-                sim.phaseLoads.L1 + sim.phaseLoads.L2 + sim.phaseLoads.L3 === 0
-                  ? 'phase-balance-pill'
-                  : sim.phaseImbalancePct > 50
-                    ? 'phase-balance-pill phase-balance-warn'
-                    : 'phase-balance-pill phase-balance-ok'
-              }
+
+          <div className="learn-dropdown-wrap mobile-hud-secondary">
+            <button
+              id="btn-learning-menu"
+              type="button"
+              className="guidebook-trigger-btn"
+              aria-haspopup="menu"
+              aria-expanded={learnMenuOpen}
+              onClick={() => setLearnMenuOpen((v) => !v)}
               title={
                 locale === 'en'
-                  ? `3-Phase Load Balance (${sim.phaseImbalancePct}% imbalance)`
-                  : `Keseimbangan Beban 3-Fasa (selisih ${sim.phaseImbalancePct}%)`
+                  ? 'Learning Resources, IEC Schematic, 3-Phase Guide & Blueprint Importer'
+                  : 'Buku Panduan, 10 Soal, Diagram Skema, Dasar 3-Fasa & Impor'
               }
             >
-              R:{sim.phaseLoads.L1}W · S:{sim.phaseLoads.L2}W · T:{sim.phaseLoads.L3}W
-            </span>
-          )}
-          {mcbClosed && (sim.loadAmps > 0 || sim.mcbTripped) && (
-            <span
-              id="thermal-load-pill"
-              className={`thermal-load-pill thermal-${thermalState}`}
-              title={
-                locale === 'en'
-                  ? `MCB C${mcbRatingAmps} Load: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
-                  : `Beban MCB C${mcbRatingAmps}: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
-              }
-            >
-              <Flame size={12} />
-              <span>
-                {thermalState === 'critical'
-                  ? locale === 'en'
-                    ? `MCB TRIP`
-                    : `MCB TRIP`
-                  : thermalState === 'warm'
-                    ? locale === 'en'
-                      ? `MCB Load: ${thermalLoadPct}% 🔥`
-                      : `Beban MCB: ${thermalLoadPct}% 🔥`
-                    : locale === 'en'
-                      ? `MCB Load: ${thermalLoadPct}% (Safe)`
-                      : `Beban MCB: ${thermalLoadPct}% (Aman)`}
-              </span>
-            </span>
-          )}
-        </div>
-        <span className="board-hint">{boardHintText}</span>
-        <div className="board-hud-right">
-          <button
-            id="btn-open-catalog"
-            type="button"
-            className="board-tool-btn catalog-trigger-btn"
-            onClick={() => setPickerMode('add')}
-            title={
-              locale === 'en'
-                ? `Open Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
-                : `Buka Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
-            }
-          >
-            <LayoutGrid size={13} />
-            <span>{locale === 'en' ? 'Catalog' : 'Katalog'}</span>
-          </button>
+              <BookMarked size={13} />
+              <span>{locale === 'en' ? 'Learn & Tools' : 'Materi & Skema'}</span>
+              <ChevronDown size={12} />
+            </button>
+            {learnMenuOpen && (
+              <div
+                id="learning-dropdown-menu"
+                className="learn-dropdown-popover"
+                role="menu"
+                onMouseLeave={() => setLearnMenuOpen(false)}
+              >
+                <button
+                  id="btn-lighting-guidebook"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    openGuidebook('roadmap')
+                  }}
+                >
+                  <BookMarked size={14} color="#059669" />
+                  <span>{locale === 'en' ? 'Guidebook & 10 Exercises' : 'Buku Panduan & 10 Soal'}</span>
+                </button>
+                <button
+                  id="btn-iec-schematic"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    setSchematicOpen(true)
+                  }}
+                >
+                  <GitBranch size={14} color="#0284C7" />
+                  <span>{locale === 'en' ? 'Live IEC Schematic (SLD)' : 'Diagram Skema (SLD)'}</span>
+                </button>
+                <button
+                  id="btn-3p-academy"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    setAcademyOpen(true)
+                  }}
+                >
+                  <BookOpen size={14} color="#7C3AED" />
+                  <span>{locale === 'en' ? '3-Phase Starter Guide' : 'Dasar Motor 3-Fasa'}</span>
+                </button>
+                <button
+                  id="btn-blueprint-studio"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    setBlueprintOpen(true)
+                  }}
+                >
+                  <FileCode2 size={14} color="#0D9488" />
+                  <span>{locale === 'en' ? 'Import / Quick Build (Offline)' : 'Impor / Susun Cepat (Offline)'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             id="btn-guided-mode"
             type="button"
@@ -2104,14 +2080,75 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
           </button>
-          <span className="hud-sep mobile-hud-secondary" aria-hidden="true" />
+
+          {activeModule === 'motor3p' && (
+            <span
+              id="phase-balance-pill"
+              className={
+                sim.phaseLoads.L1 + sim.phaseLoads.L2 + sim.phaseLoads.L3 === 0
+                  ? 'phase-balance-pill'
+                  : sim.phaseImbalancePct > 50
+                    ? 'phase-balance-pill phase-balance-warn'
+                    : 'phase-balance-pill phase-balance-ok'
+              }
+              title={
+                locale === 'en'
+                  ? `3-Phase Load Balance (${sim.phaseImbalancePct}% imbalance)`
+                  : `Keseimbangan Beban 3-Fasa (selisih ${sim.phaseImbalancePct}%)`
+              }
+            >
+              R:{sim.phaseLoads.L1}W · S:{sim.phaseLoads.L2}W · T:{sim.phaseLoads.L3}W
+            </span>
+          )}
+          {mcbClosed && (sim.loadAmps > 0 || sim.mcbTripped) && (
+            <span
+              id="thermal-load-pill"
+              className={`thermal-load-pill thermal-${thermalState}`}
+              title={
+                locale === 'en'
+                  ? `MCB C${mcbRatingAmps} Load: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+                  : `Beban MCB C${mcbRatingAmps}: ${sim.loadAmps.toFixed(2)}A / ${mcbRatingAmps}A (${thermalLoadPct}%)`
+              }
+            >
+              <Flame size={12} />
+              <span>
+                {thermalState === 'critical'
+                  ? 'MCB TRIP'
+                  : thermalState === 'warm'
+                    ? locale === 'en'
+                      ? `MCB ${thermalLoadPct}% 🔥`
+                      : `MCB ${thermalLoadPct}% 🔥`
+                    : locale === 'en'
+                      ? `MCB ${thermalLoadPct}%`
+                      : `MCB ${thermalLoadPct}%`}
+              </span>
+            </span>
+          )}
+        </div>
+        <span className="board-hint">{boardHintText}</span>
+        <div className="board-hud-right">
+          {/* Mobile-only quick work tools (Desktop uses the Slim Left Vertical Tool Rail) */}
+          <button
+            id="btn-open-catalog"
+            type="button"
+            className="board-tool-btn catalog-trigger-btn mobile-only-control"
+            onClick={() => setPickerMode('add')}
+            title={
+              locale === 'en'
+                ? `Open Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
+                : `Buka Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
+            }
+          >
+            <LayoutGrid size={13} />
+            <span>{locale === 'en' ? 'Catalog' : 'Katalog'}</span>
+          </button>
           <button
             id="btn-hud-testpen"
             type="button"
             className={
               testpenMode
-                ? 'board-tool-btn hud-tool-testpen-active'
-                : 'board-tool-btn'
+                ? 'board-tool-btn hud-tool-testpen-active mobile-only-control'
+                : 'board-tool-btn mobile-only-control'
             }
             aria-pressed={testpenMode}
             onClick={toggleTestpenMode}
@@ -2129,8 +2166,8 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             type="button"
             className={
               multimeterMode
-                ? 'board-tool-btn hud-tool-avo-active'
-                : 'board-tool-btn'
+                ? 'board-tool-btn hud-tool-avo-active mobile-only-control'
+                : 'board-tool-btn mobile-only-control'
             }
             aria-pressed={multimeterMode}
             onClick={toggleMultimeterMode}
@@ -2141,104 +2178,9 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
             }
           >
             <Gauge size={13} />
-            <span>{locale === 'en' ? 'Multimeter' : 'Multimeter'}</span>
+            <span>{locale === 'en' ? 'AVO' : 'AVO'}</span>
           </button>
-          <button
-            id="btn-hud-move"
-            type="button"
-            className={
-              editLayoutMode
-                ? 'board-tool-btn hud-tool-move-active mobile-hud-secondary'
-                : 'board-tool-btn mobile-hud-secondary'
-            }
-            aria-pressed={editLayoutMode}
-            onClick={toggleEditLayoutMode}
-            title={
-              locale === 'en'
-                ? 'Move / arrange components on the board (M)'
-                : 'Geser / atur posisi komponen di papan (M)'
-            }
-          >
-            <Move size={13} />
-            <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
-          </button>
-          <span className="hud-sep mobile-hud-secondary" aria-hidden="true" />
-          <button
-            id="btn-room-night-mode"
-            type="button"
-            className={
-              roomNightMode
-                ? 'board-tool-btn night-room-btn-active mobile-hud-secondary'
-                : 'board-tool-btn mobile-hud-secondary'
-            }
-            aria-pressed={roomNightMode}
-            onClick={handleToggleNightMode}
-            title={
-              locale === 'en'
-                ? 'Toggle Night Room Lighting to preview real lamp illumination & Lux'
-                : 'Aktifkan Mode Ruang Gelap untuk melihat pancaran cahaya & Lux lampu nyata'
-            }
-          >
-            {roomNightMode ? <Sun size={14} /> : <Moon size={14} />}
-            <span>
-              {roomNightMode
-                ? locale === 'en'
-                  ? 'Day'
-                  : 'Siang'
-                : locale === 'en'
-                  ? 'Night'
-                  : 'Malam'}
-            </span>
-          </button>
-          <button
-            id="btn-3d-view"
-            type="button"
-            className={
-              view3dMode
-                ? 'board-tool-btn view3d-btn-active mobile-hud-secondary'
-                : 'board-tool-btn mobile-hud-secondary'
-            }
-            aria-pressed={view3dMode}
-            onClick={handleToggleView3d}
-            title={
-              locale === 'en'
-                ? 'Toggle Semi-3D Tiltable Tabletop View'
-                : 'Aktifkan Tampilan 3D Meja Praktik (bisa diputar & dimiringkan)'
-            }
-          >
-            <Box size={14} />
-            <span>
-              {locale === 'en'
-                ? view3dMode
-                  ? '2D View'
-                  : '3D View'
-                : view3dMode
-                  ? 'Tampilan 2D'
-                  : 'Tampilan 3D'}
-            </span>
-          </button>
-          <button
-            id="btn-undo"
-            type="button"
-            className="board-tool-icon-btn mobile-hud-secondary"
-            disabled={historyPast.length === 0}
-            onClick={undo}
-            title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
-            aria-label="Undo"
-          >
-            <Undo2 size={13} />
-          </button>
-          <button
-            id="btn-redo"
-            type="button"
-            className="board-tool-icon-btn mobile-hud-secondary"
-            disabled={historyFuture.length === 0}
-            onClick={redo}
-            title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
-            aria-label="Redo"
-          >
-            <Redo2 size={13} />
-          </button>
+
           <span
             className="board-progress-pill mobile-hud-secondary"
             title={
@@ -2252,25 +2194,6 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               {completedExercises.length}/{EXERCISES.length}
             </span>
           </span>
-          <button
-            id="btn-board-zoom"
-            type="button"
-            className="board-zoom-btn mobile-hud-secondary"
-            aria-pressed={boardZoomed}
-            onClick={() => setBoardZoomed((z) => !z)}
-            title={
-              boardZoomed
-                ? locale === 'en'
-                  ? 'Fit board to screen'
-                  : 'Paskan papan ke layar'
-                : locale === 'en'
-                  ? 'Zoom board 1.6x for easier touch wiring'
-                  : 'Perbesar papan 1.6x agar mudah disentuh'
-            }
-          >
-            {boardZoomed ? <ZoomOut size={13} /> : <ZoomIn size={13} />}
-            <span>{boardZoomed ? 'Fit' : '1.6×'}</span>
-          </button>
           <span className="board-wire-count mobile-hud-secondary">
             {t.wireCountLabel}: <strong>{wires.length}</strong>
           </span>
@@ -2688,6 +2611,118 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
+      {/* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — frees +80px vertical canvas) */}
+      <aside
+        className="board-left-tool-rail desktop-only-control"
+        aria-label={locale === 'en' ? 'Workbench tools' : 'Alat kerja papan'}
+      >
+        <button
+          id="btn-rail-catalog"
+          type="button"
+          className="left-rail-btn left-rail-primary"
+          onClick={() => setPickerMode('add')}
+          title={
+            locale === 'en'
+              ? `Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
+              : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
+          }
+        >
+          <LayoutGrid size={16} />
+          <span>{locale === 'en' ? 'Parts' : 'Katalog'}</span>
+        </button>
+        <span className="left-rail-divider" aria-hidden="true" />
+        <button
+          id="btn-rail-testpen"
+          type="button"
+          className={
+            testpenMode ? 'left-rail-btn left-rail-testpen-active' : 'left-rail-btn'
+          }
+          aria-pressed={testpenMode}
+          onClick={toggleTestpenMode}
+          title={locale === 'en' ? 'Testpen Detector (T)' : 'Tespen 230V (T)'}
+        >
+          <Zap size={16} />
+          <span>{locale === 'en' ? 'Testpen' : 'Tespen'}</span>
+        </button>
+        <button
+          id="btn-rail-avo"
+          type="button"
+          className={
+            multimeterMode ? 'left-rail-btn left-rail-avo-active' : 'left-rail-btn'
+          }
+          aria-pressed={multimeterMode}
+          onClick={toggleMultimeterMode}
+          title={locale === 'en' ? 'Multimeter / AVO (A)' : 'Multimeter AVO (A)'}
+        >
+          <Gauge size={16} />
+          <span>AVO</span>
+        </button>
+        <button
+          id="btn-rail-move"
+          type="button"
+          className={
+            editLayoutMode ? 'left-rail-btn left-rail-move-active' : 'left-rail-btn'
+          }
+          aria-pressed={editLayoutMode}
+          onClick={toggleEditLayoutMode}
+          title={locale === 'en' ? 'Move Components (M)' : 'Geser Alat (M)'}
+        >
+          <Move size={16} />
+          <span>{locale === 'en' ? 'Move' : 'Geser'}</span>
+        </button>
+        <span className="left-rail-divider" aria-hidden="true" />
+        <button
+          id="btn-room-night-mode"
+          type="button"
+          className={
+            roomNightMode ? 'left-rail-btn left-rail-night-active' : 'left-rail-btn'
+          }
+          aria-pressed={roomNightMode}
+          onClick={handleToggleNightMode}
+          title={locale === 'en' ? 'Night Room Lighting' : 'Mode Ruang Gelap'}
+        >
+          {roomNightMode ? <Sun size={16} /> : <Moon size={16} />}
+          <span>{roomNightMode ? (locale === 'en' ? 'Day' : 'Siang') : (locale === 'en' ? 'Night' : 'Malam')}</span>
+        </button>
+        <button
+          id="btn-3d-view"
+          type="button"
+          className={
+            view3dMode ? 'left-rail-btn left-rail-3d-active' : 'left-rail-btn'
+          }
+          aria-pressed={view3dMode}
+          onClick={handleToggleView3d}
+          title={locale === 'en' ? 'Toggle 3D Desk View' : 'Tampilan 3D'}
+        >
+          <Box size={16} />
+          <span>{view3dMode ? '2D' : '3D'}</span>
+        </button>
+        <span className="left-rail-divider" aria-hidden="true" />
+        <div className="left-rail-undo-pair">
+          <button
+            id="btn-undo"
+            type="button"
+            className="left-rail-mini-btn"
+            disabled={historyPast.length === 0}
+            onClick={undo}
+            title={locale === 'en' ? 'Undo (Ctrl+Z)' : 'Urungkan (Ctrl+Z)'}
+            aria-label="Undo"
+          >
+            <Undo2 size={14} />
+          </button>
+          <button
+            id="btn-redo"
+            type="button"
+            className="left-rail-mini-btn"
+            disabled={historyFuture.length === 0}
+            onClick={redo}
+            title={locale === 'en' ? 'Redo (Ctrl+Y)' : 'Ulangi (Ctrl+Y)'}
+            aria-label="Redo"
+          >
+            <Redo2 size={14} />
+          </button>
+        </div>
+      </aside>
       {showLiveDiagnostics && (
         <div
           id="live-diagnostic-banner"
@@ -3028,6 +3063,34 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+
+          <filter id="wireContactShadow" x="-10%" y="-10%" width="120%" height="125%">
+            <feDropShadow
+              dx={view3dMode ? 1.4 : 0.8}
+              dy={view3dMode ? 3.4 : 2.2}
+              stdDeviation={view3dMode ? 2.2 : 1.8}
+              floodColor="#0F172A"
+              floodOpacity={isLight && !roomNightMode ? 0.22 : 0.5}
+            />
+          </filter>
+
+          <pattern
+            id="peHelicalStripe"
+            width="12"
+            height="12"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="12" height="12" fill="#1F8A4C" />
+            <rect x="0" y="0" width="4.2" height="12" fill="#EAB308" />
+          </pattern>
+
+          <linearGradient id="ferruleMetalGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#92400E" />
+            <stop offset="35%" stopColor="#FDE68A" />
+            <stop offset="65%" stopColor="#D97706" />
+            <stop offset="100%" stopColor="#78350F" />
+          </linearGradient>
 
           <linearGradient id="panelBackplate" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={isLight ? '#FFFFFF' : '#141923'} />
@@ -3400,14 +3463,16 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           />
         )}
         <text
-          x={600}
-          y={281}
-          textAnchor="middle"
-          fill={isLight ? '#94A3B8' : '#334155'}
+          x={1016}
+          y={256}
+          textAnchor="end"
+          fill={isLight ? '#94A3B8' : '#475569'}
+          fillOpacity={0.78}
           fontFamily="JetBrains Mono, monospace"
-          fontSize={10.5}
+          fontSize={9.5}
           fontWeight={600}
           letterSpacing="0.14em"
+          pointerEvents="none"
         >
           {locale === 'en' ? 'CABLE CONDUIT CHANNEL' : 'JALUR PIPA KABEL'}
         </text>
@@ -3565,87 +3630,80 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                         : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
                   </title>
 
-                  {/* 3D / 2.5D Soft ambient wire shadow on backplate */}
-                  <path
-                    d={d}
-                    transform={view3dMode ? 'translate(2.5, 6.5)' : 'translate(1.2, 3.2)'}
-                    fill="none"
-                    stroke={
-                      isLight && !roomNightMode
-                        ? view3dMode
-                          ? 'rgba(15,23,42,0.18)'
-                          : 'rgba(15,23,42,0.13)'
-                        : 'rgba(0,0,0,0.42)'
-                    }
-                    strokeWidth={6.2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* Subtle surface-blended separation halo so parallel wires stay legible without looking sticker-like */}
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={roomNightMode || !isLight ? '#0B0F17' : '#F1F5F9'}
-                    strokeWidth={6.2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeOpacity={roomNightMode || !isLight ? 0.55 : 0.72}
-                  />
-
-                  {/* Hover / Selected halo */}
-                  {(isHovered || isWireSelected) && !testpenMode && (
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke={paintMode ? activePaintColor : '#3B82F6'}
-                      strokeWidth={isWireSelected ? 12.5 : 9.8}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeOpacity={isWireSelected ? 0.48 : 0.3}
-                    />
-                  )}
-
-                  {/* Main IEC/PUIL insulated PVC cable jacket */}
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth={4.6}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-
-                  {/* PE Green-Yellow harmonious insulation stripe (IEC/BS standards) */}
-                  {wire.wireType === 'PE' &&
-                    standardSpec.usePeStripe &&
-                    (!wire.customColor ||
-                      wire.customColor === '#16A34A' ||
-                      wire.customColor === '#84CC16') && (
+                  {/* 1. Soft blurred contact shadow + 2. Darker insulation edge rim (replaces cartoonish white sticker halo) */}
+                  <g filter="url(#wireContactShadow)">
+                    {/* Hover / Selected halo */}
+                    {(isHovered || isWireSelected) && !testpenMode && (
                       <path
                         d={d}
                         fill="none"
-                        stroke="#EAB308"
-                        strokeWidth={4.4}
-                        strokeDasharray="7 9"
-                        strokeLinecap="butt"
+                        stroke={paintMode ? activePaintColor : '#3B82F6'}
+                        strokeWidth={isWireSelected ? 12 : 9.6}
+                        strokeLinecap="round"
                         strokeLinejoin="round"
-                        strokeOpacity={0.92}
+                        strokeOpacity={isWireSelected ? 0.45 : 0.28}
                       />
                     )}
 
-                  {/* Live animated electrical current pulse (refined & color-harmonized with Phase/Neutral) */}
-                  {isLiveCurrent && (
+                    {/* Edge rim (28% darker insulation tone for realistic cylindrical edge depth) */}
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={darkenWireHex(color, 0.7)}
+                      strokeWidth={6.0}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeOpacity={0.9}
+                    />
+
+                    {/* 3. Matte-Satin PVC Core (or 45° Helical PE Stripe Pattern) */}
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={
+                        wire.wireType === 'PE' &&
+                        standardSpec.usePeStripe &&
+                        (!wire.customColor ||
+                          wire.customColor === '#1F8A4C' ||
+                          wire.customColor === '#16A34A' ||
+                          wire.customColor === '#84CC16')
+                          ? 'url(#peHelicalStripe)'
+                          : color
+                      }
+                      strokeWidth={4.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </g>
+
+                  {/* 4. Offset Cylindrical Specular Highlight (top-left light edge) */}
+                  <path
+                    d={d}
+                    transform="translate(-0.7, -0.9)"
+                    fill="none"
+                    stroke={
+                      roomNightMode || !isLight
+                        ? 'rgba(255,255,255,0.22)'
+                        : 'rgba(255,255,255,0.28)'
+                    }
+                    strokeWidth={1.1}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    pointerEvents="none"
+                  />
+
+                  {/* 5. Refined Color-Matched Current Micro-Glint (silent on PE unless earth fault) */}
+                  {isLiveCurrent && wire.wireType !== 'PE' && (
                     <>
                       {thermalState !== 'normal' && (
                         <path
                           d={d}
                           fill="none"
                           stroke={thermalState === 'critical' ? '#EF4444' : '#F97316'}
-                          strokeWidth={10.5}
+                          strokeWidth={10}
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          strokeOpacity={0.34}
+                          strokeOpacity={0.32}
                           className="wire-thermal-halo"
                           pointerEvents="none"
                         />
@@ -3660,18 +3718,30 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                               ? '#FDBA74'
                               : wire.wireType === 'N'
                                 ? '#BAE6FD'
-                                : '#FEF08A'
+                                : '#FEF3C7'
                         }
-                        strokeWidth={thermalState !== 'normal' ? 2.4 : 1.75}
-                        strokeOpacity={thermalState !== 'normal' ? 0.85 : 0.65}
-                        strokeDasharray="5 15"
+                        strokeWidth={
+                          thermalState !== 'normal'
+                            ? 2.2
+                            : wire.wireType === 'N'
+                              ? 1.4
+                              : 1.5
+                        }
+                        strokeOpacity={
+                          thermalState !== 'normal'
+                            ? 0.85
+                            : wire.wireType === 'N'
+                              ? 0.65
+                              : 0.72
+                        }
+                        strokeDasharray="3 18"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         className="wire-current-flow"
                         style={{
                           animationDuration: `${Math.max(
-                            0.32,
-                            Math.min(1.15, 1.05 - sim.loadAmps * 0.08),
+                            0.36,
+                            Math.min(1.2, 1.08 - sim.loadAmps * 0.08),
                           ).toFixed(2)}s`,
                         }}
                         pointerEvents="none"
@@ -3679,24 +3749,29 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
                     </>
                   )}
 
-                  {/* Soft cylindrical PVC specular highlight */}
-                  <path
-                    d={d}
-                    transform="translate(0, -0.65)"
-                    fill="none"
-                    stroke={
-                      roomNightMode || !isLight
-                        ? 'rgba(255,255,255,0.22)'
-                        : 'rgba(255,255,255,0.3)'
-                    }
-                    strokeWidth={1.1}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                  {/* Metallic bootlace crimp ferrules seated cleanly into terminal screws */}
+                  <rect
+                    x={p1.x - 2.2}
+                    y={p1.y - 3.4}
+                    width={4.4}
+                    height={6.8}
+                    rx={1.5}
+                    fill="url(#ferruleMetalGrad)"
+                    stroke="#78350F"
+                    strokeWidth={0.65}
+                    pointerEvents="none"
                   />
-
-                  {/* Seated brass crimp ferrules at terminal pins */}
-                  <circle cx={p1.x} cy={p1.y} r={2.8} fill="#E2B96F" stroke="#78350F" strokeWidth={0.85} />
-                  <circle cx={p2.x} cy={p2.y} r={2.8} fill="#E2B96F" stroke="#78350F" strokeWidth={0.85} />
+                  <rect
+                    x={p2.x - 2.2}
+                    y={p2.y - 3.4}
+                    width={4.4}
+                    height={6.8}
+                    rx={1.5}
+                    fill="url(#ferruleMetalGrad)"
+                    stroke="#78350F"
+                    strokeWidth={0.65}
+                    pointerEvents="none"
+                  />
 
                   {/* Wide invisible click hitbox */}
                   <path
@@ -5087,6 +5162,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           <span>{locale === 'en' ? 'Rotate' : 'Putar'}</span>
         </button>
       </aside>
+      <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>
         {pickerMode !== null && (
           <HardwarePickerModal
@@ -5170,6 +5246,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
           />
         )}
       </Suspense>
+      </ChunkErrorBoundary>
     </div>
   )
 }

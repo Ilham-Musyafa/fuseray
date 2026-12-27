@@ -32,11 +32,11 @@ export const REGIONAL_STANDARDS: Record<RegionalStandardId, RegionalStandardSpec
     socketType: 'type-f',
     socketRating: '16A',
     wireColors: {
-      L1: '#DC2626', // Standard Red (1-Phase / 3-Phase R)
+      L1: '#C81E1E', // Crimson Satin Red (1-Phase / 3-Phase R)
       L2: '#92400E', // Standard Brown (3-Phase S)
       L3: '#1E293B', // Standard Black (3-Phase T)
-      N: '#0284C7', // Standard Blue (Mandatory Neutral)
-      PE: '#16A34A', // Green with Yellow stripe (Protective Earth)
+      N: '#1D6FA5', // Cobalt Steel Blue (Mandatory Neutral)
+      PE: '#1F8A4C', // Forest Green with Helical Yellow stripe (Protective Earth)
     },
     usePeStripe: true,
     switchTermsEn: 'Single-Pole · Series · Two-Way (Hotel) · Intermediate',

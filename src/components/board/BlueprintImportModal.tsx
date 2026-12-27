@@ -6,7 +6,6 @@ import {
   Image as ImageIcon,
   Minus,
   Plus,
-  ShieldCheck,
   Sparkles,
   Upload,
   Wrench,
@@ -64,6 +63,7 @@ const QUICK_LOAD_SPECS: {
   { catalogId: 'load-downlight', labelEn: 'Downlight LED', labelId: 'Lampu Downlight', defaultWatts: 12 },
   { catalogId: 'load-tl', labelEn: 'TL Tube Lamp', labelId: 'Lampu TL / Neon', defaultWatts: 18 },
   { catalogId: 'load-floodlight', labelEn: 'Outdoor Floodlight', labelId: 'Lampu Sorot (PE)', defaultWatts: 50 },
+  { catalogId: 'load-exhaust', labelEn: 'Exhaust Fan', labelId: 'Kipas Exhaust', defaultWatts: 35 },
 ]
 
 function createDefaultChecklistBlueprint(locale: Locale): CircuitBlueprint {
@@ -94,6 +94,7 @@ export function BlueprintImportModal({
 
   const [tab, setTab] = useState<ImporterTab>('text')
   const [buildMode, setBuildMode] = useState<BlueprintBuildMode>('auto-wire')
+  const [isDragging, setIsDragging] = useState(false)
   const [textInput, setTextInput] = useState<string>(
     isEn ? BLUEPRINT_EXAMPLES[0].textEn : BLUEPRINT_EXAMPLES[0].textId,
   )
@@ -284,7 +285,7 @@ export function BlueprintImportModal({
           </button>
         </div>
 
-        {/* 2 Offline Mode Tabs */}
+        {/* 2 Clean Segmented Mode Tabs */}
         <div className="blueprint-tabs" role="tablist" aria-label="Offline Blueprint Modes">
           <button
             id="tab-bp-text"
@@ -296,7 +297,7 @@ export function BlueprintImportModal({
           >
             <FileText size={14} />
             <span>
-              {isEn ? '1. Text / BOM to Circuit (Offline)' : '1. Teks / Daftar Alat ke Simulasi'}
+              {isEn ? 'Build from Text Description' : 'Rakit dari Deskripsi Teks'}
             </span>
           </button>
           <button
@@ -309,9 +310,7 @@ export function BlueprintImportModal({
           >
             <FileCode2 size={14} />
             <span>
-              {isEn
-                ? '2. Import SVG / DXF / JSON / Image Trace'
-                : '2. Import SVG / DXF / JSON & Referensi Gambar'}
+              {isEn ? 'Import File & Manual Builder' : 'Impor File & Susun Manual'}
             </span>
           </button>
         </div>
@@ -355,8 +354,8 @@ export function BlueprintImportModal({
                   <CheckCircle2 size={14} color="#16A34A" />
                   <span>
                     {isEn
-                      ? 'Instant Offline Detection (0ms · Deterministic PUIL)'
-                      : 'Terdeteksi Otomatis Offline (0ms · Deterministik PUIL)'}
+                      ? 'Circuit Components Preview'
+                      : 'Pratinjau Komponen Rangkaian'}
                   </span>
                 </strong>
                 <span className="academy-steps-pill">
@@ -365,9 +364,9 @@ export function BlueprintImportModal({
                 </span>
               </div>
               <div className="blueprint-token-list">
-                {textBlueprint.detectedTokens.map((tok) => (
-                  <span key={tok} className="blueprint-token-chip">
-                    {tok}
+                {(previewLoadout.customComponents ?? []).map((comp) => (
+                  <span key={comp.id} className="blueprint-token-chip">
+                    {isEn ? comp.labelEn : comp.labelId}
                   </span>
                 ))}
               </div>
@@ -375,25 +374,51 @@ export function BlueprintImportModal({
           </div>
         )}
 
-        {/* TAB 2: Vector (SVG/DXF/JSON) + Offline Image Reference Checklist */}
+        {/* TAB 2: Real Drag-and-Drop Dropzone + Symmetrical 6-Item Manual Builder */}
         {tab === 'file' && (
           <div className="blueprint-pane">
-            <div className="blueprint-upload-bar">
-              <button
-                id="btn-bp-choose-file"
-                type="button"
-                className="blueprint-upload-btn"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={15} />
-                <span>
-                  {uploadedFilename
-                    ? `${uploadedFilename} (${isEn ? 'Change' : 'Ganti'})`
-                    : isEn
-                      ? 'Upload .SVG, .DXF, .JSON, or Reference Image (.PNG/.JPG)'
-                      : 'Unggah .SVG, .DXF, .JSON, atau Gambar Referensi (.PNG/.JPG)'}
-                </span>
-              </button>
+            <div
+              className={
+                isDragging
+                  ? 'blueprint-dropzone blueprint-dropzone-active'
+                  : 'blueprint-dropzone'
+              }
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDragging(true)
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setIsDragging(false)
+                handleFileSelected(e.dataTransfer.files?.[0])
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  fileInputRef.current?.click()
+                }
+              }}
+              id="btn-bp-choose-file"
+            >
+              <span className="blueprint-dropzone-icon" aria-hidden="true">
+                <Upload size={22} />
+              </span>
+              <strong className="blueprint-dropzone-title">
+                {uploadedFilename
+                  ? `${uploadedFilename} (${isEn ? 'Click or drop to replace' : 'Klik atau lepas file untuk mengganti'})`
+                  : isEn
+                    ? 'Drag & drop .JSON, .SVG, or .DXF schematic here'
+                    : 'Tarik & lepas file .JSON, .SVG, atau .DXF ke sini'}
+              </strong>
+              <span className="blueprint-dropzone-sub">
+                {isEn
+                  ? 'Or attach a .PNG/.JPG diagram image as a visual reference beside the checklist (offline — no AI OCR).'
+                  : 'Atau lampirkan gambar .PNG/.JPG sebagai panduan referensi visual di samping daftar komponen (100% offline).'}
+              </span>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -445,6 +470,7 @@ export function BlueprintImportModal({
                     <div className="blueprint-toggle-row">
                       <button
                         type="button"
+                        aria-pressed={fileBlueprint.hasKwhMeter}
                         className={
                           fileBlueprint.hasKwhMeter
                             ? 'blueprint-chip-toggle blueprint-chip-on'
@@ -458,6 +484,7 @@ export function BlueprintImportModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={fileBlueprint.hasElcb}
                         className={
                           fileBlueprint.hasElcb
                             ? 'blueprint-chip-toggle blueprint-chip-on'
@@ -475,6 +502,7 @@ export function BlueprintImportModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={fileBlueprint.hasRcbo}
                         className={
                           fileBlueprint.hasRcbo
                             ? 'blueprint-chip-toggle blueprint-chip-on'
@@ -492,6 +520,7 @@ export function BlueprintImportModal({
                       </button>
                       <button
                         type="button"
+                        aria-pressed={fileBlueprint.dualMcb}
                         className={
                           fileBlueprint.dualMcb
                             ? 'blueprint-chip-toggle blueprint-chip-on'
@@ -531,7 +560,7 @@ export function BlueprintImportModal({
 
                   <div className="blueprint-checklist-section">
                     <span className="blueprint-label">
-                      {isEn ? 'Lamps & Sockets (max 4 lamps + 3 sockets)' : 'Lampu & Stop Kontak (maks 4 lampu + 3 stop kontak)'}
+                      {isEn ? 'Lamps & Sockets (max 4 loads + 3 sockets)' : 'Lampu & Stop Kontak (maks 4 beban + 3 stop kontak)'}
                     </span>
                     <div className="blueprint-steppers-grid">
                       {QUICK_LOAD_SPECS.map((spec) => {
@@ -606,12 +635,13 @@ export function BlueprintImportModal({
           </div>
         )}
 
-        {/* Build Mode Switch + Apply CTA */}
+        {/* Build Mode Switch + Single Clean Offline Badge + Apply CTA */}
         <div className="blueprint-footer-actions">
           <div className="blueprint-mode-toggle" role="group" aria-label="Build mode">
             <button
               id="btn-bp-mode-autowire"
               type="button"
+              aria-pressed={buildMode === 'auto-wire'}
               className={
                 buildMode === 'auto-wire'
                   ? 'blueprint-mode-btn blueprint-mode-active'
@@ -621,12 +651,13 @@ export function BlueprintImportModal({
             >
               <Zap size={13} />
               <span>
-                {isEn ? 'Auto-Wire PUIL (100% Safe)' : 'Rakit Kabel PUIL Otomatis'}
+                {isEn ? 'Auto-Wire PUIL' : 'Rakit Kabel Otomatis'}
               </span>
             </button>
             <button
               id="btn-bp-mode-practice"
               type="button"
+              aria-pressed={buildMode === 'components-only'}
               className={
                 buildMode === 'components-only'
                   ? 'blueprint-mode-btn blueprint-mode-active'
@@ -636,33 +667,29 @@ export function BlueprintImportModal({
             >
               <Wrench size={13} />
               <span>
-                {isEn ? 'Components Only (Practice)' : 'Taruh Alat Saja (Latihan)'}
+                {isEn ? 'Components Only' : 'Taruh Alat Saja'}
               </span>
             </button>
           </div>
 
-          <button
-            id="btn-apply-blueprint"
-            type="button"
-            className="academy-btn-primary blueprint-apply-btn"
-            onClick={handleApply}
-          >
-            <Sparkles size={14} />
-            <span>
-              {isEn
-                ? `Build on Board (${compCount} parts · ${wireCount} wires)`
-                : `Muat ke Papan (${compCount} alat · ${wireCount} kabel)`}
+          <div className="blueprint-footer-right">
+            <span className="blueprint-offline-pill">
+              ⚡ {isEn ? '100% Offline · Free' : '100% Offline · Gratis'}
             </span>
-          </button>
-        </div>
-
-        <div className="skill-modal-foot">
-          <ShieldCheck size={14} color="#16A34A" />
-          <span>
-            {isEn
-              ? '100% Local & Offline (Zero API Cost): Auto-placed on DIN rails and verified live by FuseRay’s IEC/PUIL solver.'
-              : '100% Lokal & Offline (Biaya API Rp0): Komponen otomatis tersusun di rel DIN & langsung tervalidasi oleh mesin PUIL FuseRay.'}
-          </span>
+            <button
+              id="btn-apply-blueprint"
+              type="button"
+              className="academy-btn-primary blueprint-apply-btn"
+              onClick={handleApply}
+            >
+              <Sparkles size={14} />
+              <span>
+                {isEn
+                  ? `Build on Board (${compCount} parts · ${wireCount} wires)`
+                  : `Muat ke Papan (${compCount} alat · ${wireCount} kabel)`}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

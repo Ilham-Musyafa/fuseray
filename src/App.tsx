@@ -14,24 +14,20 @@ import {
   ChevronDown,
   Cpu,
   Download,
-  GraduationCap,
-  Moon,
   MoreHorizontal,
+  Palette,
   PanelRightOpen,
   Play,
   Printer,
+  RotateCcw,
   Save,
   Settings,
   Share2,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Square,
-  Sun,
   Trash2,
   Upload,
-  Volume2,
-  VolumeX,
   Zap,
 } from 'lucide-react'
 import {
@@ -40,6 +36,7 @@ import {
   runMentorPipeline,
 } from './agents/mentorPipeline'
 import { WiringBoard25D } from './components/board/WiringBoard25D'
+import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
 import {
@@ -67,13 +64,17 @@ const LabReportPreviewModal = lazy(() =>
     default: m.LabReportPreviewModal,
   })),
 )
+const SettingsModal = lazy(() =>
+  import('./components/settings/SettingsModal').then((m) => ({
+    default: m.SettingsModal,
+  })),
+)
 import { BEGINNER_SCENARIOS } from './data/beginnerScenarios'
 import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
-  REGIONAL_STANDARD_LIST,
+  MARKET_WIRE_COLORS,
   REGIONAL_STANDARDS,
-  type RegionalStandardId,
 } from './data/regionalStandards'
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
@@ -100,7 +101,6 @@ export function App() {
     selectedWireType,
     wireColorOverrides,
     wireRoutingStyle,
-    soundEnabled,
     mcbClosed,
     mcbStates,
     latchedContactorIds,
@@ -120,13 +120,12 @@ export function App() {
     completedExercises,
     examPassedSeconds,
     setLocale,
-    toggleTheme,
-    setRegionalStandard,
     selectSkillTier,
-    setShowOnboarding,
-    toggleSound,
     setActiveExercise,
     setSelectedWireType,
+    setWireColor,
+    resetWireColors,
+    setWireRoutingStyle,
     toggleMcb,
     syncLatchedContactors,
     syncImpulsePulses,
@@ -144,15 +143,16 @@ export function App() {
   const dockClearBtnRef = useRef<HTMLButtonElement | null>(null)
   const dockClearMenuRef = useRef<HTMLDivElement | null>(null)
   const [dockClearMenuOpen, setDockClearMenuOpen] = useState(false)
+  const dockColorBtnRef = useRef<HTMLButtonElement | null>(null)
+  const dockColorMenuRef = useRef<HTMLDivElement | null>(null)
+  const [dockColorOpen, setDockColorOpen] = useState(false)
   const dockMoreBtnRef = useRef<HTMLButtonElement | null>(null)
   const dockMenuRef = useRef<HTMLDivElement | null>(null)
   const [dockMenuOpen, setDockMenuOpen] = useState(false)
   const mobilePresetsBtnRef = useRef<HTMLButtonElement | null>(null)
   const mobilePresetsMenuRef = useRef<HTMLDivElement | null>(null)
   const [mobilePresetsOpen, setMobilePresetsOpen] = useState(false)
-  const mobileSettingsBtnRef = useRef<HTMLButtonElement | null>(null)
-  const mobileSettingsMenuRef = useRef<HTMLDivElement | null>(null)
-  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [mentorReport, setMentorReport] = useState<MentorPipelineResult | null>(
     null,
   )
@@ -167,6 +167,20 @@ export function App() {
   )
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
   const [saveFeedback, setSaveFeedback] = useState(false)
+
+  // Prevent Mobile "Tools & Wire" tab state from leaking into Desktop AI Mentor sidebar
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(min-width: 961px)')
+    const onDesktopChange = (e: MediaQueryListEvent | MediaQueryList) => {
+      if (e.matches) {
+        setMobileView('board')
+      }
+    }
+    onDesktopChange(mq)
+    mq.addEventListener('change', onDesktopChange)
+    return () => mq.removeEventListener('change', onDesktopChange)
+  }, [])
 
   useEffect(() => {
     const pairs: Array<{
@@ -183,6 +197,11 @@ export function App() {
         menu: dockClearMenuRef.current,
         trigger: dockClearBtnRef.current,
         setOpen: setDockClearMenuOpen,
+      },
+      {
+        menu: dockColorMenuRef.current,
+        trigger: dockColorBtnRef.current,
+        setOpen: setDockColorOpen,
       },
     ]
 
@@ -230,58 +249,36 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    const pairs: Array<{
-      menu: HTMLDivElement | null
-      trigger: HTMLButtonElement | null
-      setOpen: (v: boolean) => void
-    }> = [
-      {
-        menu: mobilePresetsMenuRef.current,
-        trigger: mobilePresetsBtnRef.current,
-        setOpen: setMobilePresetsOpen,
-      },
-      {
-        menu: mobileSettingsMenuRef.current,
-        trigger: mobileSettingsBtnRef.current,
-        setOpen: setMobileSettingsOpen,
-      },
-    ]
+    const menu = mobilePresetsMenuRef.current
+    const trigger = mobilePresetsBtnRef.current
+    if (!menu) return
+    const onToggle = (event: Event) => {
+      const toggleEvent = event as Event & { newState?: string }
+      const isOpen = toggleEvent.newState === 'open'
+      setMobilePresetsOpen(isOpen)
+      if (!isOpen) return
 
-    const cleanups: Array<() => void> = []
-    for (const { menu, trigger, setOpen } of pairs) {
-      if (!menu) continue
-      const onToggle = (event: Event) => {
-        const toggleEvent = event as Event & { newState?: string }
-        const isOpen = toggleEvent.newState === 'open'
-        setOpen(isOpen)
-        if (!isOpen) return
+      const supportsAnchor =
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('position-area', 'block-end')
 
-        const supportsAnchor =
-          typeof CSS !== 'undefined' &&
-          typeof CSS.supports === 'function' &&
-          CSS.supports('position-area', 'block-end')
-
-        if (!supportsAnchor && trigger) {
-          const rect = trigger.getBoundingClientRect()
-          menu.style.position = 'fixed'
-          menu.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 6)}px`
-          menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`
-          menu.style.left = 'auto'
-          menu.style.bottom = 'auto'
-        } else {
-          menu.style.top = ''
-          menu.style.left = ''
-          menu.style.right = ''
-          menu.style.bottom = ''
-        }
+      if (!supportsAnchor && trigger) {
+        const rect = trigger.getBoundingClientRect()
+        menu.style.position = 'fixed'
+        menu.style.top = `${Math.min(window.innerHeight - 160, rect.bottom + 6)}px`
+        menu.style.left = `${Math.max(8, Math.min(window.innerWidth - 220, rect.left))}px`
+        menu.style.right = 'auto'
+        menu.style.bottom = 'auto'
+      } else {
+        menu.style.top = ''
+        menu.style.left = ''
+        menu.style.right = ''
+        menu.style.bottom = ''
       }
-      menu.addEventListener('toggle', onToggle)
-      cleanups.push(() => menu.removeEventListener('toggle', onToggle))
     }
-
-    return () => {
-      for (const cleanup of cleanups) cleanup()
-    }
+    menu.addEventListener('toggle', onToggle)
+    return () => menu.removeEventListener('toggle', onToggle)
   }, [])
 
   const handleDockMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -847,21 +844,6 @@ export function App() {
     clearWires,
   ])
 
-  const thirdPresetLabel =
-    activeExercise === 'motor-phb-3p'
-      ? locale === 'en'
-        ? 'Unbalanced (All on Phase R)'
-        : 'Tidak Seimbang (Semua di R)'
-      : activeExercise === 'motor-dol'
-        ? locale === 'en'
-          ? 'Missing 13–14 Latch'
-          : 'Lupa Pengunci 13–14'
-        : activeExercise === 'motor-fwd-rev'
-          ? locale === 'en'
-            ? 'Missing 21–22 NC Interlock'
-            : 'Tanpa Interlock 21–22 NC'
-          : t.presetNeutralSwitch
-
   const thirdPresetShort =
     activeExercise === 'motor-phb-3p'
       ? locale === 'en'
@@ -928,7 +910,7 @@ export function App() {
             ref={mobilePresetsBtnRef}
             id="btn-mobile-presets"
             type="button"
-            className="mobile-only-control mobile-presets-trigger"
+            className="preset-chip unified-presets-trigger"
             popoverTarget="mobile-presets-menu"
             popoverTargetAction="toggle"
             aria-haspopup="menu"
@@ -936,6 +918,7 @@ export function App() {
             aria-controls="mobile-presets-menu"
             title={t.presetsHeading}
           >
+            <CheckCircle2 size={14} color="#16A34A" />
             <span>{locale === 'en' ? 'Examples' : 'Contoh'}</span>
             <ChevronDown size={13} />
           </button>
@@ -949,7 +932,7 @@ export function App() {
             className="top-popover-menu mobile-presets-menu"
           >
             <button
-              id="mobile-preset-correct"
+              id="preset-correct"
               type="button"
               role="menuitem"
               className="dock-menu-item"
@@ -962,7 +945,7 @@ export function App() {
               <span>{locale === 'en' ? 'Correct Example' : 'Contoh Benar'}</span>
             </button>
             <button
-              id="mobile-preset-short"
+              id="preset-short"
               type="button"
               role="menuitem"
               className="dock-menu-item"
@@ -975,7 +958,7 @@ export function App() {
               <span>{locale === 'en' ? 'Short-Circuit Demo' : 'Simulasi Korslet'}</span>
             </button>
             <button
-              id="mobile-preset-neutral"
+              id="preset-neutral"
               type="button"
               role="menuitem"
               className="dock-menu-item"
@@ -989,72 +972,44 @@ export function App() {
             </button>
           </div>
 
-          <div className="preset-group desktop-only-control" aria-label={t.presetsHeading}>
-            <button
-              id="preset-correct"
-              type="button"
-              className="preset-chip"
-              title={t.presetCorrect}
-              onClick={() => loadPreset('correct')}
-            >
-              <CheckCircle2 size={14} color="#16A34A" />
-              <span>{locale === 'en' ? 'Correct' : 'Contoh Benar'}</span>
-            </button>
-            <button
-              id="preset-short"
-              type="button"
-              className="preset-chip"
-              title={t.presetShort}
-              onClick={() => loadPreset('short')}
-            >
-              <AlertTriangle size={14} color="#DC2626" />
-              <span>{locale === 'en' ? 'Short Demo' : 'Korslet'}</span>
-            </button>
-            <button
-              id="preset-neutral"
-              type="button"
-              className="preset-chip"
-              title={thirdPresetLabel}
-              onClick={() => loadPreset('neutral-switch')}
-            >
-              <ShieldAlert size={14} color="#D97706" />
-              <span>{thirdPresetShort}</span>
-            </button>
+          {/* Unified Calm Safety & Load Telemetry Pill */}
+          <div
+            id="topbar-status-pill"
+            className={`topbar-status-pill desktop-only-control ${
+              sim.shortCircuit || sim.mcbTripped
+                ? 'status-critical'
+                : sim.violations.length > 0
+                  ? 'status-warning'
+                  : sim.isSafePass
+                    ? 'status-safe'
+                    : 'status-idle'
+            }`}
+            title={
+              locale === 'en'
+                ? `Active standard: ${REGIONAL_STANDARDS[regionalStandard].shortLabel}`
+                : `Standar aktif: ${REGIONAL_STANDARDS[regionalStandard].shortLabel}`
+            }
+          >
+            <span className="topbar-status-dot" aria-hidden="true" />
+            <span>
+              {sim.shortCircuit || sim.mcbTripped
+                ? locale === 'en'
+                  ? 'MCB Trip'
+                  : 'MCB Trip'
+                : sim.violations.length > 0
+                  ? locale === 'en'
+                    ? `${sim.violations.length} Issue${sim.violations.length > 1 ? 's' : ''}`
+                    : `${sim.violations.length} Perlu Cek`
+                  : sim.isSafePass
+                    ? locale === 'en'
+                      ? `Safe · ${sim.loadWatts}W`
+                      : `Aman · ${sim.loadWatts}W`
+                    : `${sim.loadWatts}W · ${wires.length} ${locale === 'en' ? 'wires' : 'kabel'}`}
+            </span>
           </div>
         </div>
 
         <div className="topbar-right">
-          <button
-            id="btn-desktop-onboarding"
-            type="button"
-            className="preset-chip desktop-only-control onboarding-topbar-btn"
-            onClick={() => setShowOnboarding(true)}
-            title={
-              locale === 'en'
-                ? 'Open Beginner Guide & Interactive Feature Tour'
-                : 'Buka Panduan Pemula & Tur Fitur Interaktif'
-            }
-          >
-            <GraduationCap size={14} />
-            <span>{locale === 'en' ? 'Starter Guide' : 'Panduan Pemula'}</span>
-          </button>
-
-          <select
-            id="standard-selector"
-            className="standard-select desktop-only-control"
-            aria-label={locale === 'en' ? 'Regional electrical standard' : 'Standar listrik negara'}
-            value={regionalStandard}
-            onChange={(e) =>
-              setRegionalStandard(e.target.value as RegionalStandardId)
-            }
-          >
-            {REGIONAL_STANDARD_LIST.map((std) => (
-              <option key={std.id} value={std.id}>
-                {std.shortLabel}
-              </option>
-            ))}
-          </select>
-
           <div
             className="locale-switcher"
             role="group"
@@ -1081,126 +1036,18 @@ export function App() {
           </div>
 
           <button
-            id="sound-toggle-btn"
+            id="btn-open-settings"
             type="button"
-            className="theme-toggle-btn desktop-only-control"
-            onClick={toggleSound}
-            aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute lab sound effects' : 'Enable lab sound effects'}
-            title={soundEnabled ? 'Sound FX: ON' : 'Sound FX: OFF'}
+            className="preset-chip settings-topbar-btn"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={locale === 'en' ? 'Open Settings' : 'Buka Pengaturan'}
+            title={locale === 'en' ? 'Settings & Preferences' : 'Pengaturan & Preferensi'}
           >
-            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            <Settings size={15} />
+            <span className="desktop-only-control">
+              {locale === 'en' ? 'Settings' : 'Pengaturan'}
+            </span>
           </button>
-
-          <button
-            id="theme-toggle-btn"
-            type="button"
-            className="theme-toggle-btn desktop-only-control"
-            onClick={toggleTheme}
-            aria-label={
-              theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
-            }
-            title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}
-          >
-            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-          </button>
-
-          <button
-            ref={mobileSettingsBtnRef}
-            id="btn-mobile-settings"
-            type="button"
-            className="theme-toggle-btn mobile-only-control mobile-settings-trigger"
-            popoverTarget="mobile-settings-menu"
-            popoverTargetAction="toggle"
-            aria-haspopup="menu"
-            aria-expanded={mobileSettingsOpen}
-            aria-controls="mobile-settings-menu"
-            aria-label={locale === 'en' ? 'Settings & Preferences' : 'Pengaturan & Preferensi'}
-            title={locale === 'en' ? 'Settings' : 'Pengaturan'}
-          >
-            <Settings size={16} />
-          </button>
-
-          <div
-            ref={mobileSettingsMenuRef}
-            id="mobile-settings-menu"
-            popover="auto"
-            role="menu"
-            aria-labelledby="btn-mobile-settings"
-            className="top-popover-menu mobile-settings-menu"
-          >
-            <div className="top-popover-field">
-              <label htmlFor="mobile-standard-selector" className="top-popover-label">
-                {locale === 'en' ? 'Electrical Standard' : 'Standar Listrik'}
-              </label>
-              <select
-                id="mobile-standard-selector"
-                className="standard-select mobile-popover-select"
-                value={regionalStandard}
-                onChange={(e) =>
-                  setRegionalStandard(e.target.value as RegionalStandardId)
-                }
-              >
-                {REGIONAL_STANDARD_LIST.map((std) => (
-                  <option key={std.id} value={std.id}>
-                    {std.shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="top-popover-divider" />
-
-            <button
-              id="mobile-sound-toggle"
-              type="button"
-              role="menuitem"
-              className="dock-menu-item"
-              onClick={toggleSound}
-            >
-              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
-              <span>
-                {locale === 'en'
-                  ? `Lab Sound: ${soundEnabled ? 'ON' : 'OFF'}`
-                  : `Suara Lab: ${soundEnabled ? 'Aktif' : 'Mati'}`}
-              </span>
-            </button>
-
-            <button
-              id="mobile-theme-toggle"
-              type="button"
-              role="menuitem"
-              className="dock-menu-item"
-              onClick={toggleTheme}
-            >
-              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
-              <span>
-                {theme === 'light'
-                  ? locale === 'en'
-                    ? 'Switch to Dark Mode'
-                    : 'Mode Gelap'
-                  : locale === 'en'
-                    ? 'Switch to Light Mode'
-                    : 'Mode Terang'}
-              </span>
-            </button>
-
-            <button
-              id="mobile-primer-btn"
-              type="button"
-              role="menuitem"
-              className="dock-menu-item"
-              onClick={() => {
-                mobileSettingsMenuRef.current?.hidePopover()
-                setShowOnboarding(true)
-              }}
-            >
-              <Sparkles size={15} />
-              <span>
-                {locale === 'en' ? 'Quick Electrical Primer' : 'Panduan Dasar Listrik'}
-              </span>
-            </button>
-          </div>
         </div>
       </header>
 
@@ -1227,13 +1074,15 @@ export function App() {
           onOpenAgenticWeb={() => setAgenticWebOpen(true)}
         />
 
-        <Suspense fallback={null}>
-          <AgenticWebModal
-            open={agenticWebOpen}
-            locale={locale}
-            onClose={() => setAgenticWebOpen(false)}
-          />
-        </Suspense>
+        <ChunkErrorBoundary locale={locale}>
+          <Suspense fallback={null}>
+            <AgenticWebModal
+              open={agenticWebOpen}
+              locale={locale}
+              onClose={() => setAgenticWebOpen(false)}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
 
         {mentorCollapsed && (
           <button
@@ -1336,6 +1185,102 @@ export function App() {
             </button>
           )
         })}
+
+        <button
+          ref={dockColorBtnRef}
+          id="btn-dock-wire-colors"
+          type="button"
+          className="dock-color-trigger-btn desktop-only-control"
+          popoverTarget="dock-wire-color-menu"
+          popoverTargetAction="toggle"
+          aria-haspopup="menu"
+          aria-expanded={dockColorOpen}
+          aria-controls="dock-wire-color-menu"
+          title={
+            locale === 'en'
+              ? 'Customize wire color & routing style (90° / Curved)'
+              : 'Atur warna kabel & gaya jalur (Siku 90° / Lengkung)'
+          }
+          aria-label={
+            locale === 'en' ? 'Wire color & style' : 'Warna & gaya kabel'
+          }
+        >
+          <Palette size={14} />
+        </button>
+
+        <div
+          ref={dockColorMenuRef}
+          id="dock-wire-color-menu"
+          popover="auto"
+          role="menu"
+          aria-labelledby="btn-dock-wire-colors"
+          className="dock-popover-menu dock-color-popover"
+        >
+          <div className="dock-color-pop-head">
+            <strong>
+              {locale === 'en'
+                ? `Cable Style (${selectedWireType})`
+                : `Gaya Kabel (${selectedWireType})`}
+            </strong>
+            <button
+              type="button"
+              className="dock-color-reset-btn"
+              onClick={resetWireColors}
+              title={locale === 'en' ? 'Reset standard colors' : 'Reset warna standar'}
+            >
+              <RotateCcw size={11} />
+              <span>{locale === 'en' ? 'Reset' : 'Reset'}</span>
+            </button>
+          </div>
+          <div className="dock-color-routing-row">
+            <button
+              type="button"
+              aria-pressed={wireRoutingStyle === 'duct90'}
+              className={
+                wireRoutingStyle === 'duct90'
+                  ? 'dock-routing-chip active'
+                  : 'dock-routing-chip'
+              }
+              onClick={() => setWireRoutingStyle('duct90')}
+            >
+              {locale === 'en' ? '90° Panel' : 'Siku 90°'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={wireRoutingStyle === 'curved'}
+              className={
+                wireRoutingStyle === 'curved'
+                  ? 'dock-routing-chip active'
+                  : 'dock-routing-chip'
+              }
+              onClick={() => setWireRoutingStyle('curved')}
+            >
+              {locale === 'en' ? 'Curved' : 'Lengkung'}
+            </button>
+          </div>
+          <div className="dock-color-swatch-grid">
+            {MARKET_WIRE_COLORS.map((sw) => {
+              const activeHex =
+                wireColorOverrides[selectedWireType] ??
+                DEFAULT_WIRE_COLORS[selectedWireType]
+              return (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  className={
+                    activeHex.toLowerCase() === sw.hex.toLowerCase()
+                      ? 'dock-color-swatch active'
+                      : 'dock-color-swatch'
+                  }
+                  style={{ backgroundColor: sw.hex }}
+                  title={locale === 'en' ? sw.nameEn : sw.nameId}
+                  aria-label={locale === 'en' ? sw.nameEn : sw.nameId}
+                  onClick={() => setWireColor(selectedWireType, sw.hex)}
+                />
+              )
+            })}
+          </div>
+        </div>
 
         <span className="dock-divider" aria-hidden="true" />
 
@@ -1678,6 +1623,7 @@ export function App() {
         />
       </footer>
 
+      <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>
         {showOnboarding && (
           <SkillTierModal
@@ -1728,7 +1674,19 @@ export function App() {
             onClose={() => setReportPreviewOpen(false)}
           />
         )}
+
+        {settingsOpen && (
+          <SettingsModal
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            onOpenAgenticWeb={() => setAgenticWebOpen(true)}
+            onOpenSaveModal={() => setSaveModalOpen(true)}
+            onExportJson={handleExportLoadout}
+            onImportJson={() => fileInputRef.current?.click()}
+          />
+        )}
       </Suspense>
+      </ChunkErrorBoundary>
 
       <LabReportPrint
         locale={locale}
