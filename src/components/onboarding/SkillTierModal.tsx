@@ -1,5 +1,19 @@
-import { useEffect } from 'react'
-import { GraduationCap, ShieldCheck, Sparkles, Wrench, X, Zap } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bot,
+  Cable,
+  Check,
+  Compass,
+  GraduationCap,
+  LayoutGrid,
+  Power,
+  Sparkles,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react'
 import type { Locale, SkillTier } from '../../types/circuit'
 
 interface SkillTierModalProps {
@@ -9,27 +23,400 @@ interface SkillTierModalProps {
   onSelect: (choice: SkillTier | 'skip') => void
 }
 
+interface TourStep {
+  id: string
+  selector: string
+  fallbackSelector?: string
+  icon: 'wire' | 'power' | 'catalog' | 'tools' | 'mentor'
+  titleEn: string
+  titleId: string
+  descEn: string
+  descId: string
+  tipEn: string
+  tipId: string
+}
+
+const TOUR_STEPS: TourStep[] = [
+  {
+    id: 'wire',
+    selector: '.floating-dock .wire-pill',
+    fallbackSelector: '.floating-dock',
+    icon: 'wire',
+    titleEn: 'Pick a Wire & Connect Pins',
+    titleId: 'Pilih Kabel & Sambung Pin',
+    descEn:
+      'Choose Phase (Red), Neutral (Blue), or Ground (Green-Yellow), then click any two brass terminals to connect them.',
+    descId:
+      'Pilih Fasa (Merah), Netral (Biru), atau Ground (Kuning-Hijau), lalu klik 2 terminal kuningan untuk memasang kabel.',
+    tipEn: 'Tip: Press Delete to remove a selected wire.',
+    tipId: 'Tips: Tekan Delete untuk menghapus kabel yang dipilih.',
+  },
+  {
+    id: 'power',
+    selector: '#mcb-main-toggle',
+    icon: 'power',
+    titleEn: 'Start Live Simulation',
+    titleId: 'Nyalakan Simulasi Live',
+    descEn:
+      'Turn power ON here to test lamps, switches, and MCB short-circuit protection in real time.',
+    descId:
+      'Nyalakan listrik di sini untuk menguji lampu, saklar, dan proteksi MCB secara real-time.',
+    tipEn: 'Safety: Keep power OFF while wiring.',
+    tipId: 'Aman: Matikan listrik saat merangkai kabel.',
+  },
+  {
+    id: 'catalog',
+    selector: '#btn-open-catalog',
+    icon: 'catalog',
+    titleEn: '46 Real-World Components',
+    titleId: 'Katalog 46 Alat Listrik',
+    descEn:
+      'Add realistic switches, lamps (with Watt picker), sockets, sensors, and breakers straight to your board.',
+    descId:
+      'Tambahkan saklar, lampu (dengan pilihan Watt), stop kontak, sensor, dan MCB langsung ke papan.',
+    tipEn: 'Tip: Use Move Mode to arrange parts neatly.',
+    tipId: 'Tips: Gunakan Mode Geser untuk merapikan posisi alat.',
+  },
+  {
+    id: 'tools',
+    selector: '#btn-hud-testpen',
+    fallbackSelector: '.board-hud-right',
+    icon: 'tools',
+    titleEn: 'Testpen, AVO & 3D View',
+    titleId: 'Testpen, AVO & Mode 3D',
+    descEn:
+      'Probe live 230V voltage with Testpen or AVO Meter, or switch to Night Room & 3D Desk view.',
+    descId:
+      'Cek tegangan 230V pakai Testpen atau AVO Meter, atau aktifkan Mode Malam & Papan 3D.',
+    tipEn: 'Tip: Hover or click any terminal in Testpen mode.',
+    tipId: 'Tips: Arahkan & klik terminal saat mode Testpen aktif.',
+  },
+  {
+    id: 'mentor',
+    selector: '.floating-mentor',
+    fallbackSelector: '#mobile-tab-mentor',
+    icon: 'mentor',
+    titleEn: 'Your 3-Agent AI Mentor',
+    titleId: 'Mentor AI 3-Agent Anda',
+    descEn:
+      'Automatically checks PUIL/IEC safety, highlights wiring faults on the board, and guides you step-by-step.',
+    descId:
+      'Otomatis mengecek keamanan PUIL/IEC, menyorot kesalahan di papan, dan membimbing Anda bertahap.',
+    tipEn: 'Works 100% offline — plus Open Agentic Web ready!',
+    tipId: '100% jalan offline — dan mendukung Open Agentic Web!',
+  },
+]
+
+interface HighlightRect {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+function measureTarget(step: TourStep): HighlightRect | null {
+  const el =
+    (document.querySelector(step.selector) as HTMLElement | null) ??
+    (step.fallbackSelector
+      ? (document.querySelector(step.fallbackSelector) as HTMLElement | null)
+      : null)
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  if (r.width === 0 && r.height === 0) return null
+  const pad = 6
+  return {
+    top: Math.max(4, r.top - pad),
+    left: Math.max(4, r.left - pad),
+    width: Math.min(window.innerWidth - 8, r.width + pad * 2),
+    height: Math.min(window.innerHeight - 8, r.height + pad * 2),
+  }
+}
+
+function TourStepIcon({ kind }: { kind: TourStep['icon'] }) {
+  if (kind === 'wire') return <Cable size={16} />
+  if (kind === 'power') return <Power size={16} />
+  if (kind === 'catalog') return <LayoutGrid size={16} />
+  if (kind === 'tools') return <Compass size={16} />
+  return <Bot size={16} />
+}
+
 export function SkillTierModal({
   open,
   locale,
   currentTier,
   onSelect,
 }: SkillTierModalProps) {
+  const [phase, setPhase] = useState<'welcome' | 'tour'>('welcome')
+  const [selectedTier, setSelectedTier] = useState<SkillTier>(currentTier)
+  const [stepIndex, setStepIndex] = useState(0)
+  const [targetRect, setTargetRect] = useState<HighlightRect | null>(null)
+
+  const isEn = locale === 'en'
+  const currentStep = TOUR_STEPS[stepIndex]
+
+  const refreshRect = useCallback(() => {
+    if (!open || phase !== 'tour') return
+    const step = TOUR_STEPS[stepIndex]
+    const rect = measureTarget(step)
+    setTargetRect(rect)
+  }, [open, phase, stepIndex])
+
+  useEffect(() => {
+    if (!open || phase !== 'tour') return
+    const raf = window.requestAnimationFrame(refreshRect)
+    window.addEventListener('resize', refreshRect)
+    window.addEventListener('scroll', refreshRect, true)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('resize', refreshRect)
+      window.removeEventListener('scroll', refreshRect, true)
+    }
+  }, [open, phase, stepIndex, refreshRect])
+
+  const finishWithTier = useCallback(() => {
+    setPhase('welcome')
+    setStepIndex(0)
+    onSelect(selectedTier)
+  }, [onSelect, selectedTier])
+
+  const skipAll = useCallback(() => {
+    setPhase('welcome')
+    setStepIndex(0)
+    onSelect('skip')
+  }, [onSelect])
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onSelect('skip')
+        skipAll()
+      } else if (phase === 'tour' && e.key === 'ArrowRight') {
+        e.preventDefault()
+        if (stepIndex < TOUR_STEPS.length - 1) {
+          setStepIndex((i) => i + 1)
+        } else {
+          finishWithTier()
+        }
+      } else if (phase === 'tour' && e.key === 'ArrowLeft') {
+        e.preventDefault()
+        if (stepIndex > 0) setStepIndex((i) => i - 1)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onSelect])
+  }, [open, phase, stepIndex, skipAll, finishWithTier])
 
   if (!open) return null
 
-  const isEn = locale === 'en'
+  /* ── PHASE 2: INTERACTIVE LIVE SPOTLIGHT TOUR ── */
+  if (phase === 'tour') {
+    const isLast = stepIndex === TOUR_STEPS.length - 1
+    const cardW = Math.min(350, window.innerWidth - 24)
+    const cardH = 268
+
+    let cardStyle: React.CSSProperties = {
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+    }
+
+    if (targetRect) {
+      const spaceBelow = window.innerHeight - (targetRect.top + targetRect.height)
+      const spaceAbove = targetRect.top
+      const spaceLeft = targetRect.left
+      const spaceRight = window.innerWidth - (targetRect.left + targetRect.width)
+
+      if (targetRect.height > window.innerHeight * 0.45 && spaceLeft >= cardW + 24) {
+        // Tall right-side target (like AI Mentor sidebar) -> place cleanly to its left
+        cardStyle = {
+          top: Math.max(16, Math.min(window.innerHeight - cardH - 16, targetRect.top + 48)),
+          left: Math.max(12, targetRect.left - cardW - 16),
+        }
+      } else if (spaceBelow >= cardH + 20) {
+        cardStyle = {
+          top: targetRect.top + targetRect.height + 14,
+          left: Math.max(
+            12,
+            Math.min(
+              window.innerWidth - cardW - 12,
+              targetRect.left + targetRect.width / 2 - cardW / 2,
+            ),
+          ),
+        }
+      } else if (spaceAbove >= cardH + 20) {
+        cardStyle = {
+          top: Math.max(12, targetRect.top - cardH - 14),
+          left: Math.max(
+            12,
+            Math.min(
+              window.innerWidth - cardW - 12,
+              targetRect.left + targetRect.width / 2 - cardW / 2,
+            ),
+          ),
+        }
+      } else if (spaceRight >= cardW + 20) {
+        cardStyle = {
+          top: Math.max(16, targetRect.top),
+          left: targetRect.left + targetRect.width + 14,
+        }
+      }
+    }
+
+    return (
+      <div
+        id="tour-spotlight-layer"
+        className="tour-spotlight-layer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-step-title"
+      >
+        {/* Backdrop click skips cleanly */}
+        <div className="tour-click-catcher" onClick={skipAll} />
+
+        {/* Glowing cutout framing the real target button */}
+        {targetRect ? (
+          <div
+            className="tour-spotlight-box"
+            style={{
+              top: `${targetRect.top}px`,
+              left: `${targetRect.left}px`,
+              width: `${targetRect.width}px`,
+              height: `${targetRect.height}px`,
+            }}
+          />
+        ) : (
+          <div className="tour-dim-fallback" />
+        )}
+
+        {/* Crisp floating tooltip card */}
+        <div
+          id="tour-tooltip-card"
+          className="tour-tooltip-card"
+          style={{ width: `${cardW}px`, ...cardStyle }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="tour-tooltip-head">
+            <span className="tour-step-pill">
+              <TourStepIcon kind={currentStep.icon} />
+              <span>
+                {isEn
+                  ? `Step ${stepIndex + 1} of ${TOUR_STEPS.length}`
+                  : `Langkah ${stepIndex + 1} dari ${TOUR_STEPS.length}`}
+              </span>
+            </span>
+            <button
+              id="btn-tour-skip"
+              type="button"
+              className="tour-skip-link"
+              onClick={skipAll}
+            >
+              {isEn ? 'Skip' : 'Lewati'}
+            </button>
+          </div>
+
+          <h3 id="tour-step-title" className="tour-tooltip-title">
+            {isEn ? currentStep.titleEn : currentStep.titleId}
+          </h3>
+          <p className="tour-tooltip-desc">
+            {isEn ? currentStep.descEn : currentStep.descId}
+          </p>
+          <div className="tour-tooltip-tip">
+            💡 {isEn ? currentStep.tipEn : currentStep.tipId}
+          </div>
+
+          <div className="tour-tooltip-foot">
+            <div className="tour-dots" aria-hidden="true">
+              {TOUR_STEPS.map((st, idx) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  className={idx === stepIndex ? 'tour-dot tour-dot-active' : 'tour-dot'}
+                  onClick={() => setStepIndex(idx)}
+                  aria-label={`Step ${idx + 1}`}
+                />
+              ))}
+            </div>
+            <div className="tour-nav-btns">
+              {stepIndex > 0 && (
+                <button
+                  id="btn-tour-prev"
+                  type="button"
+                  className="tour-btn-secondary"
+                  onClick={() => setStepIndex((i) => i - 1)}
+                >
+                  <ArrowLeft size={14} />
+                  <span>{isEn ? 'Back' : 'Kembali'}</span>
+                </button>
+              )}
+              <button
+                id="btn-tour-next"
+                type="button"
+                className="tour-btn-primary"
+                onClick={() => {
+                  if (isLast) {
+                    finishWithTier()
+                  } else {
+                    setStepIndex((i) => i + 1)
+                  }
+                }}
+              >
+                <span>
+                  {isLast
+                    ? isEn
+                      ? 'Start Wiring'
+                      : 'Mulai Rakit'
+                    : isEn
+                      ? 'Next'
+                      : 'Lanjut'}
+                </span>
+                {isLast ? <Check size={14} /> : <ArrowRight size={14} />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  /* ── PHASE 1: CLEAN, BREATHABLE WELCOME CARD ── */
+  const tiers: Array<{
+    id: SkillTier
+    btnId: string
+    icon: React.ReactNode
+    titleEn: string
+    titleId: string
+    subEn: string
+    subId: string
+  }> = [
+    {
+      id: 'beginner',
+      btnId: 'btn-tier-beginner',
+      icon: <Sparkles size={17} />,
+      titleEn: 'Beginner',
+      titleId: 'Pemula',
+      subEn: 'Step-by-step guided wiring',
+      subId: 'Panduan langkah demi langkah',
+    },
+    {
+      id: 'student',
+      btnId: 'btn-tier-student',
+      icon: <GraduationCap size={17} />,
+      titleEn: 'Student',
+      titleId: 'Menengah',
+      subEn: 'Standard PUIL & IEC lab',
+      subId: 'Praktikum instalasi PUIL',
+    },
+    {
+      id: 'technician',
+      btnId: 'btn-tier-technician',
+      icon: <Wrench size={17} />,
+      titleEn: 'Pro / Tech',
+      titleId: 'Teknisi Pro',
+      subEn: 'Full meters & 3-phase control',
+      subId: 'Alat ukur & motor 3-fasa',
+    },
+  ]
 
   return (
     <div
@@ -38,27 +425,25 @@ export function SkillTierModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="skill-tier-title"
-      onClick={() => onSelect('skip')}
+      onClick={skipAll}
     >
       <div
-        className="skill-modal-card"
+        className="welcome-clean-card"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="skill-modal-head">
-          <div className="skill-modal-brand">
-            <span className="brand-mark" aria-hidden="true">
-              <Zap size={16} strokeWidth={2.5} />
+        <div className="welcome-clean-top">
+          <div className="welcome-clean-brand">
+            <span className="welcome-logo-badge" aria-hidden="true">
+              <Zap size={20} strokeWidth={2.4} />
             </span>
             <div>
-              <h2 id="skill-tier-title" className="skill-modal-title">
-                {isEn
-                  ? 'Welcome to FuseRay Electrical Lab'
-                  : 'Selamat Datang di Lab Listrik FuseRay'}
+              <h2 id="skill-tier-title" className="welcome-clean-title">
+                {isEn ? 'Welcome to FuseRay' : 'Selamat Datang di FuseRay'}
               </h2>
-              <p className="skill-modal-sub">
+              <p className="welcome-clean-sub">
                 {isEn
-                  ? 'Pick your experience level so we tailor step-by-step wiring guides & terminology.'
-                  : 'Pilih tingkat pengalaman Anda agar panduan rakit & istilah kelistrikan langsung disesuaikan.'}
+                  ? 'Practice real electrical wiring safely — zero shock risk.'
+                  : 'Latihan merangkai listrik secara aman — tanpa risiko kesetrum.'}
               </p>
             </div>
           </div>
@@ -66,136 +451,64 @@ export function SkillTierModal({
             id="btn-skip-onboarding"
             type="button"
             className="skill-skip-btn"
-            onClick={() => onSelect('skip')}
+            onClick={skipAll}
+            aria-label={isEn ? 'Skip welcome' : 'Lewati pengenalan'}
           >
             <span>{isEn ? 'Skip' : 'Lewati'}</span>
             <X size={14} />
           </button>
         </div>
 
-        {/* 30-second visual primer for absolute beginners */}
-        <div className="skill-primer-strip" aria-label="4 basic electrical concepts">
-          <div className="primer-pill">
-            <span className="primer-dot" style={{ backgroundColor: '#DC2626' }} />
-            <div>
-              <strong>{isEn ? 'L1 · Phase (Live)' : 'L1 · Fasa (Bertegangan)'}</strong>
-              <span>{isEn ? 'Carries 230V in — always goes via MCB & switch' : 'Arus masuk 230V — wajib lewat MCB & saklar'}</span>
-            </div>
-          </div>
-          <div className="primer-pill">
-            <span className="primer-dot" style={{ backgroundColor: '#0284C7' }} />
-            <div>
-              <strong>{isEn ? 'N · Neutral (0V)' : 'N · Netral (Jalur Balik)'}</strong>
-              <span>{isEn ? 'Completes the return loop directly to the lamp' : 'Jalur balik arus langsung dari lampu ke PLN'}</span>
-            </div>
-          </div>
-          <div className="primer-pill">
-            <span
-              className="primer-dot"
-              style={{
-                backgroundImage:
-                  'repeating-linear-gradient(135deg, #16A34A 0 4px, #FACC15 4px 8px)',
-              }}
-            />
-            <div>
-              <strong>{isEn ? 'PE · Earth Ground' : 'PE · Grounding (Arde)'}</strong>
-              <span>{isEn ? 'Anti-shock safety wire for sockets & metal bodies' : 'Kabel anti-kesetrum untuk stop kontak & bodi logam'}</span>
-            </div>
-          </div>
-          <div className="primer-pill">
-            <span className="primer-dot" style={{ backgroundColor: '#0F172A' }} />
-            <div>
-              <strong>{isEn ? 'MCB · Safety Switch' : 'MCB · Saklar Pengaman'}</strong>
-              <span>{isEn ? 'Auto-trips on short circuit or overload' : 'Otomatis jatuh (trip) saat korslet atau beban lebih'}</span>
-            </div>
-          </div>
+        <div className="welcome-level-label">
+          {isEn ? 'Choose your level' : 'Pilih tingkat pengalaman Anda'}
         </div>
 
-        {/* 3 Skill-Tier Paths */}
-        <div className="skill-tier-grid">
-          <button
-            id="btn-tier-beginner"
-            type="button"
-            className={
-              currentTier === 'beginner'
-                ? 'skill-tier-card skill-tier-active'
-                : 'skill-tier-card'
-            }
-            onClick={() => onSelect('beginner')}
-          >
-            <div className="skill-tier-badge tier-green">
-              <Sparkles size={13} />
-              <span>{isEn ? 'BEGINNER' : 'AWAM / PEMULA'}</span>
-            </div>
-            <h3>{isEn ? 'Home Wiring Basics' : 'Dasar Listrik Rumah'}</h3>
-            <p>
-              {isEn
-                ? 'Auto-enables visual Step-by-Step Guide on Level 1 plus plain-language terminal tooltips.'
-                : 'Otomatis menyalakan Panduan Langkah-demi-Langkah di Level 1 + penjelasan terminal ramah awam.'}
-            </p>
-            <span className="skill-tier-cta">
-              {isEn ? 'Start Guided Lesson →' : 'Mulai Panduan Rakit →'}
-            </span>
-          </button>
-
-          <button
-            id="btn-tier-student"
-            type="button"
-            className={
-              currentTier === 'student'
-                ? 'skill-tier-card skill-tier-active'
-                : 'skill-tier-card'
-            }
-            onClick={() => onSelect('student')}
-          >
-            <div className="skill-tier-badge tier-amber">
-              <GraduationCap size={13} />
-              <span>{isEn ? 'INTERMEDIATE' : 'MENENGAH'}</span>
-            </div>
-            <h3>{isEn ? 'PUIL / IEC Lighting Lab' : 'Praktikum Instalasi PUIL'}</h3>
-            <p>
-              {isEn
-                ? 'Build Series, Hotel 2-Way, Cross 3-Way, Dual-MCB, ELCB 30mA & LDR circuits independently.'
-                : 'Rakit saklar Seri, Tukar/Hotel, Silang, 2 Grup MCB, ELCB 30mA & LDR secara mandiri.'}
-            </p>
-            <span className="skill-tier-cta">
-              {isEn ? 'Enter Standard Lab →' : 'Masuk Lab Standar →'}
-            </span>
-          </button>
-
-          <button
-            id="btn-tier-technician"
-            type="button"
-            className={
-              currentTier === 'technician'
-                ? 'skill-tier-card skill-tier-active'
-                : 'skill-tier-card'
-            }
-            onClick={() => onSelect('technician')}
-          >
-            <div className="skill-tier-badge tier-red">
-              <Wrench size={13} />
-              <span>{isEn ? 'PRO / TECHNICIAN' : 'MAHIR / TEKNISI'}</span>
-            </div>
-            <h3>{isEn ? 'Diagnostics & Panel Pro' : 'Diagnosa & Panel Industri'}</h3>
-            <p>
-              {isEn
-                ? 'Full freedom with Testpen, AVO Meter, Fault-Finding Exam Challenge, RCBO, SPD & Motor DOL.'
-                : 'Bebas eksperimen Testpen, AVO Meter, Uji Diagnosa Kerusakan, RCBO, SPD & Kontrol Motor.'}
-            </p>
-            <span className="skill-tier-cta">
-              {isEn ? 'Open Pro Workbench →' : 'Buka Panel Pro →'}
-            </span>
-          </button>
+        <div className="welcome-tier-row" role="radiogroup" aria-label="Experience level">
+          {tiers.map((tier) => {
+            const active = selectedTier === tier.id
+            return (
+              <button
+                key={tier.id}
+                id={tier.btnId}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                className={
+                  active
+                    ? 'welcome-tier-pill welcome-tier-pill-active'
+                    : 'welcome-tier-pill'
+                }
+                onClick={() => setSelectedTier(tier.id)}
+              >
+                <span className="welcome-tier-icon">{tier.icon}</span>
+                <strong>{isEn ? tier.titleEn : tier.titleId}</strong>
+                <span>{isEn ? tier.subEn : tier.subId}</span>
+              </button>
+            )
+          })}
         </div>
 
-        <div className="skill-modal-foot">
-          <ShieldCheck size={14} color="#16A34A" />
-          <span>
-            {isEn
-              ? 'K3 Electrical Safety Tip: Always keep Simulation / MCB OFF while wiring conductors.'
-              : 'Tips K3 Listrik: Selalu matikan Simulasi / MCB saat memasang atau melepas kabel.'}
-          </span>
+        <div className="welcome-clean-actions">
+          <button
+            id="btn-welcome-start-now"
+            type="button"
+            className="welcome-btn-secondary"
+            onClick={finishWithTier}
+          >
+            {isEn ? 'Start Immediately' : 'Langsung Mulai'}
+          </button>
+          <button
+            id="btn-start-tour"
+            type="button"
+            className="welcome-btn-primary"
+            onClick={() => {
+              setStepIndex(0)
+              setPhase('tour')
+            }}
+          >
+            <span>{isEn ? 'Quick Tour (5 Steps)' : 'Tur Fitur (5 Langkah)'}</span>
+            <ArrowRight size={15} />
+          </button>
         </div>
       </div>
     </div>
