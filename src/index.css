@@ -8592,15 +8592,23 @@
   .topbar-status-pill {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.42rem;
+    min-inline-size: 132px;
     padding: 0.3rem 0.7rem;
     border-radius: 999px;
     font-size: 0.74rem;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-surface-solid);
     color: var(--text-secondary);
     white-space: nowrap;
+  }
+
+  #mcb-main-toggle {
+    min-inline-size: 98px;
+    justify-content: center;
   }
 
   .topbar-status-dot {
