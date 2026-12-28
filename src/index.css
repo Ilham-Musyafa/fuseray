@@ -9442,6 +9442,14 @@
       overflow: hidden;
     }
 
+    .pro-workspace[data-mentor-collapsed='true'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pro-workspace[data-mentor-collapsed='true'] .floating-mentor {
+      display: none;
+    }
+
     .floating-mentor .mentor-core-wrap {
       display: flex;
       flex-direction: column;
