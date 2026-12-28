@@ -22,6 +22,7 @@ import {
   Moon,
   MoreHorizontal,
   Move,
+  PackageCheck,
   Paintbrush,
   Plus,
   Printer,
@@ -29,6 +30,7 @@ import {
   RotateCcw,
   RotateCw,
   Ruler,
+  SearchCode,
   Sparkles,
   Sun,
   Target,
@@ -42,6 +44,16 @@ import {
 } from 'lucide-react'
 import { ChunkErrorBoundary } from '../common/ChunkErrorBoundary'
 import { LiveFocusPill } from './LiveFocusPill'
+import {
+  createFaultFinderScenario,
+  type FaultMission,
+} from '../../utils/faultFinder'
+
+const BomEstimatorModal = lazy(() =>
+  import('./BomEstimatorModal').then((m) => ({
+    default: m.BomEstimatorModal,
+  })),
+)
 import {
   BEGINNER_SCENARIOS,
   type BeginnerScenario,
@@ -543,12 +555,30 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   const [blueprintOpen, setBlueprintOpen] = useState(false)
   const [guidebookOpen, setGuidebookOpen] = useState(false)
   const [schematicOpen, setSchematicOpen] = useState(false)
+  const [bomOpen, setBomOpen] = useState(false)
+  const [faultMission, setFaultMission] = useState<FaultMission | null>(null)
+  const [faultHintOpen, setFaultHintOpen] = useState(false)
   const [guidebookTab, setGuidebookTab] = useState<GuidebookTab>('roadmap')
   const [scenarioHintOpen, setScenarioHintOpen] = useState(false)
   const [dismissedDiagSig, setDismissedDiagSig] = useState<string | null>(null)
   const hudMoreBtnRef = useRef<HTMLButtonElement | null>(null)
   const hudMoreMenuRef = useRef<HTMLDivElement | null>(null)
   const [hudMoreOpen, setHudMoreOpen] = useState(false)
+
+  const handleStartFaultFinder = () => {
+    const correctWires = layout.presets?.correct ?? []
+    if (correctWires.length === 0) return
+    const { mission, wires: faulted } = createFaultFinderScenario(correctWires)
+    loadCustomLoadout(activeExercise, activeModule, faulted, true)
+    setFaultMission(mission)
+    setFaultHintOpen(false)
+    pushToast(
+      locale === 'en'
+        ? '🔍 Fault Finder started! Probe with Tespen/AVO and fix the hidden issue.'
+        : '🔍 Mode Cari Kerusakan aktif! Cek pakai Tespen/AVO lalu perbaiki masalahnya.',
+      'info',
+    )
+  }
 
   const openGuidebook = (tab: GuidebookTab = 'roadmap') => {
     setGuidebookTab(tab)
@@ -1091,6 +1121,34 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           setSelectedWireId(null)
         } else if (selectedComponentId) {
           selectComponent(null)
+        }
+        return
+      }
+
+      if (
+        !isEditable &&
+        !pickerMode &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'd' &&
+        selectedComp &&
+        canSwapSelected
+      ) {
+        e.preventDefault()
+        const catalogMatch = LIGHTING_HARDWARE_CATALOG.find(
+          (i) => i.kind === selectedComp.kind,
+        )
+        if (catalogMatch) {
+          addCatalogComponent(catalogMatch.id, selectedComp.watts, {
+            x: Math.min(1020, selectedComp.x + 42),
+            y: Math.min(540, selectedComp.y + 24),
+          })
+          pushToast(
+            locale === 'en'
+              ? `✓ Duplicated ${selectedComp.tag} (Ctrl+D)`
+              : `✓ Berhasil duplikat ${selectedComp.tag} (Ctrl+D)`,
+            'success',
+          )
         }
         return
       }
@@ -2042,6 +2100,33 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   <FileCode2 size={14} color="#0D9488" />
                   <span>{locale === 'en' ? 'Import / Quick Build (Offline)' : 'Impor / Susun Cepat (Offline)'}</span>
                 </button>
+                <div className="top-popover-divider" />
+                <button
+                  id="btn-bom-estimator"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    setBomOpen(true)
+                  }}
+                >
+                  <PackageCheck size={14} color="#2563EB" />
+                  <span>{locale === 'en' ? 'BOM & Cable Estimator' : 'Estimasi Bahan & Kabel (BOM)'}</span>
+                </button>
+                <button
+                  id="btn-fault-finder"
+                  type="button"
+                  role="menuitem"
+                  className="dock-menu-item"
+                  onClick={() => {
+                    setLearnMenuOpen(false)
+                    handleStartFaultFinder()
+                  }}
+                >
+                  <SearchCode size={14} color="#EA580C" />
+                  <span>{locale === 'en' ? 'Fault Finder Mini-Game' : 'Cari Kerusakan (Latihan)'}</span>
+                </button>
               </div>
             )}
           </div>
@@ -2604,6 +2689,67 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             </div>
           )}
 
+        </div>
+      )}
+
+      {faultMission && (
+        <div id="fault-finder-banner" className="fault-finder-banner" role="status">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <strong>
+              🔍 {locale === 'en' ? `Fault Finder: ${faultMission.titleEn}` : `Cari Kerusakan: ${faultMission.titleId}`}
+            </strong>
+            <span>
+              {faultHintOpen
+                ? locale === 'en'
+                  ? `💡 ${faultMission.hintEn}`
+                  : `💡 ${faultMission.hintId}`
+                : locale === 'en'
+                  ? faultMission.symptomEn
+                  : faultMission.symptomId}
+            </span>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="exam-action-btn"
+              onClick={() => setFaultHintOpen((h) => !h)}
+            >
+              <span>{faultHintOpen ? (locale === 'en' ? 'Hide Hint' : 'Tutup Hint') : locale === 'en' ? 'Hint' : 'Petunjuk'}</span>
+            </button>
+            <button
+              type="button"
+              className="exam-action-btn"
+              onClick={() => {
+                if (sim.violations.length === 0 && !sim.shortCircuit && !sim.mcbTripped) {
+                  setFaultMission(null)
+                  pushToast(
+                    locale === 'en'
+                      ? '✅ Fault fixed! Circuit passed safety inspection.'
+                      : '✅ Kerusakan berhasil diperbaiki! Rangkaian kembali aman.',
+                    'success',
+                  )
+                } else {
+                  pushToast(
+                    locale === 'en'
+                      ? '⚠ Still has a wiring issue — check with Tespen / Mentor AI.'
+                      : '⚠ Masih ada masalah kabel — cek pakai Tespen / Mentor AI.',
+                    'info',
+                  )
+                }
+              }}
+            >
+              <CheckCircle2 size={12} />
+              <span>{locale === 'en' ? 'Check Fix' : 'Cek Perbaikan'}</span>
+            </button>
+            <button
+              type="button"
+              className="exam-close-btn"
+              onClick={() => setFaultMission(null)}
+              aria-label={locale === 'en' ? 'Exit Fault Finder' : 'Keluar Cari Kerusakan'}
+            >
+              <X size={13} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -5298,6 +5444,16 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             onToggleLdr={toggleLdrNightMode}
             onCycleDimmer={cycleDimmer}
             onClose={() => setSchematicOpen(false)}
+          />
+        )}
+        {bomOpen && (
+          <BomEstimatorModal
+            open={bomOpen}
+            onClose={() => setBomOpen(false)}
+            components={effectiveComponents}
+            wires={wires}
+            voltage={standardSpec.voltage}
+            locale={locale}
           />
         )}
       </Suspense>
