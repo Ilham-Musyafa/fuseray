@@ -10936,6 +10936,7 @@
   }
 
   .agy-row {
+    box-sizing: border-box;
     inline-size: 100%;
     min-block-size: 56px;
     padding: 12px 18px;

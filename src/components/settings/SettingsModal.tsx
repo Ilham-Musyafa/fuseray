@@ -259,7 +259,7 @@ export function SettingsModal({
                     {isEn ? 'Standard' : 'Standar'}
                   </span>
                   <span className="agy-row-value">
-                    {activeStd.shortLabel} · {activeStd.voltage}V
+                    {activeStd.shortLabel}
                   </span>
                 </div>
 
