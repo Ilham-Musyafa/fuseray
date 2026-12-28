@@ -1071,7 +1071,13 @@ export function App() {
         data-mentor-collapsed={mentorCollapsed ? 'true' : 'false'}
       >
         <section className="canvas-column" aria-label={t.workbenchTitle}>
-          <WiringBoard25D sim={sim} />
+          <WiringBoard25D
+            sim={sim}
+            onOpenMentor={() => {
+              setMentorCollapsed(false)
+              setMobileView('mentor')
+            }}
+          />
         </section>
 
         <MentorPanel
