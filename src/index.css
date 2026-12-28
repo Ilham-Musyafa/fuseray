@@ -11889,6 +11889,57 @@
       display: none;
     }
   }
+
+  /* =========================================================================
+     PERFORMANCE & CORE WEB VITALS HYGIENE (Desktop & Mobile)
+     ========================================================================= */
+  /* Remove 300ms tap hesitation & keep buttons snappy on touchscreens */
+  button,
+  [role='button'],
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* Skip off-screen layout/paint cost for long catalog grids & mentor lists */
+  .hw-card-v2 {
+    content-visibility: auto;
+    contain-intrinsic-size: 160px 210px;
+  }
+
+  .board-stage-frame {
+    contain: layout style;
+  }
+
+  /* Optimize heavy stacked backdrop-filter blur layers on mobile GPUs */
+  @media (max-width: 768px) {
+    .board-top-overlays > *,
+    .floating-action-bar,
+    .zoom-bar-pill,
+    .live-focus-pill,
+    .bottom-dock,
+    .mobile-tab-bar {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    /* Reduce expensive SVG Gaussian blur repaint cost during pinch/pan on mobile */
+    svg.wiring-board-svg .trip-flash {
+      animation-duration: 1.4s;
+    }
+  }
+
+  /* Respect OS reduced-motion preference globally to save battery & GPU */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 
