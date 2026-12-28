@@ -3,6 +3,7 @@ import {
   Activity,
   Bot,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Compass,
   Crosshair,
@@ -115,7 +116,34 @@ export function MentorPanel({
     tab: MentorTabId
     open: boolean
   } | null>(null)
+  const [expandedIssueIds, setExpandedIssueIds] = useState<string[]>([])
+  const [activeRepairStepId, setActiveRepairStepId] = useState<string | null>(
+    null,
+  )
+  const [rootCauseExpanded, setRootCauseExpanded] = useState(false)
   const chatEndRef = useRef<HTMLDivElement | null>(null)
+
+  const toggleIssueCard = (key: string) => {
+    setExpandedIssueIds((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key],
+    )
+  }
+
+  const issueKeys =
+    sim.violations.length > 0
+      ? sim.violations.map((v) => v.code)
+      : sim.diagnostics.map((d, idx) => `${d.code}-${d.componentId}-${idx}`)
+  const allIssuesExpanded =
+    issueKeys.length > 0 &&
+    issueKeys.every((key) => expandedIssueIds.includes(key))
+  const toggleAllIssues = () => {
+    setExpandedIssueIds(allIssuesExpanded ? [] : issueKeys)
+  }
+
+  const errorCount = sim.violations.filter((v) => v.severity === 'error').length
+  const warnCount = sim.violations.filter(
+    (v) => v.severity !== 'error',
+  ).length
 
   const t = TRANSLATIONS[locale]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
@@ -379,20 +407,21 @@ export function MentorPanel({
                 <button
                   id="btn-collapse-mentor"
                   type="button"
-                  className="mentor-icon-btn mentor-collapse-desktop"
+                  className="mentor-hide-btn mentor-collapse-desktop"
                   onClick={onToggleCollapse}
                   title={
                     locale === 'en'
-                      ? 'Collapse AI Mentor sidebar for wider board'
-                      : 'Lipat panel Mentor AI agar papan lebih lebar'
+                      ? 'Hide AI Mentor panel for a wider board'
+                      : 'Sembunyikan panel Mentor AI agar papan lebih lega'
                   }
                   aria-label={
                     locale === 'en'
-                      ? 'Collapse AI Mentor panel'
-                      : 'Lipat panel Mentor AI'
+                      ? 'Hide AI Mentor panel'
+                      : 'Sembunyikan panel Mentor AI'
                   }
                 >
-                  <PanelRightClose size={14} />
+                  <PanelRightClose size={13} />
+                  <span>{locale === 'en' ? 'Hide' : 'Tutup'}</span>
                 </button>
               )}
             </div>
@@ -481,70 +510,121 @@ export function MentorPanel({
               </div>
             )}
 
-            <article
-              className="mentor-calm-status"
+            <div
+              className="mentor-summary-strip"
               style={{ borderInlineStartColor: scoreColor }}
             >
-              <h3 className="mentor-calm-title">
+              <span className="mentor-summary-left">
                 <ShieldAlert size={14} color={scoreColor} aria-hidden="true" />
                 <span>
-                  {locale === 'en' ? 'Safety Summary' : 'Ringkasan Keamanan'}
+                  {sim.violations.length > 0
+                    ? [
+                        errorCount > 0
+                          ? locale === 'en'
+                            ? `${errorCount} Danger`
+                            : `${errorCount} Bahaya`
+                          : null,
+                        warnCount > 0
+                          ? locale === 'en'
+                            ? `${warnCount} Check`
+                            : `${warnCount} Periksa`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : sim.diagnostics.length > 0
+                      ? locale === 'en'
+                        ? `Safe · ${sim.diagnostics.length} Hint`
+                        : `Aman · ${sim.diagnostics.length} Saran`
+                      : locale === 'en'
+                        ? 'Circuit Safe · 0 Issues'
+                        : 'Rangkaian Aman · 0 Masalah'}
                 </span>
-              </h3>
-              <p className="agent-card-desc">
-                {locale === 'en'
-                  ? report.inspector.summaryEn
-                  : report.inspector.summaryId}
-              </p>
-            </article>
+              </span>
+              {issueKeys.length > 0 && (
+                <button
+                  id="btn-toggle-all-issues"
+                  type="button"
+                  className="mentor-expand-all-btn"
+                  onClick={toggleAllIssues}
+                >
+                  {allIssuesExpanded
+                    ? locale === 'en'
+                      ? 'Hide all'
+                      : 'Lipat semua'
+                    : locale === 'en'
+                      ? 'Show all'
+                      : 'Buka semua'}
+                </button>
+              )}
+            </div>
 
             {sim.violations.map((v) => {
+              const isOpen = expandedIssueIds.includes(v.code)
               const isFocused =
                 v.affectedPins.length > 0 &&
                 v.affectedPins.every((p) => highlightedPins.includes(p))
+              const fullPinsText = formatHumanPinList(v.affectedPins, ', ')
               return (
                 <article
                   key={v.code}
-                  className={`mentor-issue-card ${
+                  className={`mentor-issue-card mentor-accordion-card ${
                     v.severity === 'error'
                       ? 'mentor-issue-error'
                       : 'mentor-issue-warning'
-                  }`}
+                  } ${isOpen ? 'is-open' : ''}`}
                 >
-                  <div className="mentor-issue-head">
-                    <span className="mentor-issue-title">
-                      {locale === 'en' ? v.titleEn : v.titleId}
-                    </span>
-                    <span
-                      className={`mentor-severity-tag ${
-                        v.severity === 'error' ? 'sev-error' : 'sev-warn'
-                      }`}
-                    >
-                      {v.severity === 'error'
-                        ? locale === 'en'
-                          ? 'Danger'
-                          : 'Bahaya'
-                        : locale === 'en'
-                          ? 'Check'
-                          : 'Periksa'}
-                    </span>
-                  </div>
-                  <p className="mentor-issue-desc">
-                    {locale === 'en' ? v.detailEn : v.detailId}
-                  </p>
-                  {v.affectedPins.length > 0 && (
-                    <button
-                      type="button"
-                      className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
-                      onClick={() => toggleFocusPins(v.affectedPins)}
-                    >
-                      <Crosshair size={13} className="mentor-pin-icon" />
-                      <span>
-                        {locale === 'en'
-                          ? `Show Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`
-                          : `Tunjukkan Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`}
+                  <button
+                    type="button"
+                    className="mentor-accordion-trigger"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleIssueCard(v.code)}
+                  >
+                    <span className="mentor-accordion-head-main">
+                      <span
+                        className={`mentor-severity-tag ${
+                          v.severity === 'error' ? 'sev-error' : 'sev-warn'
+                        }`}
+                      >
+                        {v.severity === 'error'
+                          ? locale === 'en'
+                            ? 'Danger'
+                            : 'Bahaya'
+                          : locale === 'en'
+                            ? 'Check'
+                            : 'Periksa'}
                       </span>
-                    </button>
+                      <span className="mentor-issue-title">
+                        {locale === 'en' ? v.titleEn : v.titleId}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`mentor-accordion-chevron ${isOpen ? 'is-rotated' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="mentor-accordion-body">
+                      <p className="mentor-issue-desc">
+                        {locale === 'en' ? v.detailEn : v.detailId}
+                      </p>
+                      {v.affectedPins.length > 0 && (
+                        <button
+                          type="button"
+                          className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
+                          onClick={() => toggleFocusPins(v.affectedPins)}
+                          title={fullPinsText}
+                        >
+                          <Crosshair size={13} className="mentor-pin-icon" />
+                          <span>
+                            {locale === 'en'
+                              ? `Highlight Pins (${v.affectedPins.length})`
+                              : `Sorot Pin (${v.affectedPins.length})`}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </article>
               )
@@ -552,51 +632,71 @@ export function MentorPanel({
 
             {sim.violations.length === 0 &&
               sim.diagnostics.map((d, idx) => {
+                const itemKey = `${d.code}-${d.componentId}-${idx}`
+                const isOpen = expandedIssueIds.includes(itemKey)
                 const focusPins = getDiagnosticFocusPins(d, components)
                 const isFocused =
                   focusPins.length > 0 &&
                   focusPins.every((p) => highlightedPins.includes(p))
+                const fullPinsText = formatHumanPinList(focusPins, ', ')
                 return (
                   <article
-                    key={`${d.code}-${d.componentId}-${idx}`}
-                    className={`mentor-issue-card ${
+                    key={itemKey}
+                    className={`mentor-issue-card mentor-accordion-card ${
                       d.severity === 'warning'
                         ? 'mentor-issue-warning'
                         : 'mentor-issue-info'
-                    }`}
+                    } ${isOpen ? 'is-open' : ''}`}
                   >
-                    <div className="mentor-issue-head">
-                      <span className="mentor-issue-title">
-                        {locale === 'en' ? d.titleEn : d.titleId}
-                      </span>
-                      <span
-                        className={`mentor-severity-tag ${
-                          d.severity === 'warning' ? 'sev-warn' : 'sev-info'
-                        }`}
-                      >
-                        {d.severity === 'warning'
-                          ? locale === 'en'
-                            ? 'Hint'
-                            : 'Saran'
-                          : 'Info'}
-                      </span>
-                    </div>
-                    <p className="mentor-issue-desc">
-                      {locale === 'en' ? d.detailEn : d.detailId}
-                    </p>
-                    {focusPins.length > 0 && (
-                      <button
-                        type="button"
-                        className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
-                        onClick={() => toggleFocusPins(focusPins)}
-                      >
-                        <Crosshair size={13} className="mentor-pin-icon" />
-                        <span>
-                          {locale === 'en'
-                            ? `Show Pin: ${formatHumanPinList(focusPins, ', ')}`
-                            : `Tunjukkan Pin: ${formatHumanPinList(focusPins, ', ')}`}
+                    <button
+                      type="button"
+                      className="mentor-accordion-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleIssueCard(itemKey)}
+                    >
+                      <span className="mentor-accordion-head-main">
+                        <span
+                          className={`mentor-severity-tag ${
+                            d.severity === 'warning' ? 'sev-warn' : 'sev-info'
+                          }`}
+                        >
+                          {d.severity === 'warning'
+                            ? locale === 'en'
+                              ? 'Hint'
+                              : 'Saran'
+                            : 'Info'}
                         </span>
-                      </button>
+                        <span className="mentor-issue-title">
+                          {locale === 'en' ? d.titleEn : d.titleId}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={`mentor-accordion-chevron ${isOpen ? 'is-rotated' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="mentor-accordion-body">
+                        <p className="mentor-issue-desc">
+                          {locale === 'en' ? d.detailEn : d.detailId}
+                        </p>
+                        {focusPins.length > 0 && (
+                          <button
+                            type="button"
+                            className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
+                            onClick={() => toggleFocusPins(focusPins)}
+                            title={fullPinsText}
+                          >
+                            <Crosshair size={13} className="mentor-pin-icon" />
+                            <span>
+                              {locale === 'en'
+                                ? `Highlight Pins (${focusPins.length})`
+                                : `Sorot Pin (${focusPins.length})`}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </article>
                 )
@@ -622,57 +722,111 @@ export function MentorPanel({
         {/* TAB 2: FAULT TROUBLESHOOTER */}
         {activeMentorTab === 'troubleshooter' && report && (
           <div className="agent-stack" role="tabpanel">
-            <article className="mentor-calm-status mentor-calm-fix">
-              <div className="mentor-fix-head">
-                <h3 className="mentor-calm-title">
-                  <Wrench size={14} color="var(--accent-primary)" aria-hidden="true" />
-                  <span>
-                    {locale === 'en' ? 'Root Cause & Fix' : 'Penyebab & Solusi'}
+            <article
+              className={`mentor-issue-card mentor-accordion-card mentor-calm-fix ${rootCauseExpanded ? 'is-open' : ''}`}
+            >
+              <button
+                type="button"
+                className="mentor-accordion-trigger"
+                aria-expanded={rootCauseExpanded}
+                onClick={() => setRootCauseExpanded((v) => !v)}
+              >
+                <span className="mentor-accordion-head-main">
+                  <Wrench
+                    size={13}
+                    color="var(--accent-primary)"
+                    className="mentor-pin-icon"
+                    aria-hidden="true"
+                  />
+                  <span className="mentor-issue-title">
+                    {locale === 'en' ? 'Root Cause Summary' : 'Ringkasan Penyebab'}
                   </span>
-                </h3>
-                <span
-                  className={
-                    troubleshooterBadge.isLive
-                      ? 'provider-badge provider-badge-live'
-                      : 'provider-badge'
-                  }
-                >
-                  {troubleshooterBadge.label}
                 </span>
-              </div>
-              <p className="agent-card-desc">
-                {locale === 'en'
-                  ? report.troubleshooter.rootCauseEn
-                  : report.troubleshooter.rootCauseId}
-              </p>
+                <span className="mentor-accordion-right">
+                  <span
+                    className={
+                      troubleshooterBadge.isLive
+                        ? 'provider-badge provider-badge-live'
+                        : 'provider-badge'
+                    }
+                  >
+                    {troubleshooterBadge.label}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`mentor-accordion-chevron ${rootCauseExpanded ? 'is-rotated' : ''}`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+              {rootCauseExpanded && (
+                <div className="mentor-accordion-body">
+                  <p className="mentor-issue-desc">
+                    {locale === 'en'
+                      ? report.troubleshooter.rootCauseEn
+                      : report.troubleshooter.rootCauseId}
+                  </p>
+                </div>
+              )}
             </article>
 
             <div className="repair-list">
               {report.troubleshooter.steps.map((step, idx) => {
+                const defaultOpenId =
+                  report.troubleshooter.steps[0]?.id ?? null
+                const isOpen =
+                  activeRepairStepId === null
+                    ? step.id === defaultOpenId
+                    : activeRepairStepId === step.id
                 const isFocused =
                   step.focusPins.length > 0 &&
                   step.focusPins.every((p) => highlightedPins.includes(p))
+                const stepText = locale === 'en' ? step.actionEn : step.actionId
+                const fullPinsText = formatHumanPinList(step.focusPins, ', ')
 
                 return (
-                  <button
+                  <div
                     key={step.id}
-                    type="button"
-                    className={`repair-step-btn ${isFocused ? 'repair-step-active' : ''}`}
-                    onClick={() => toggleFocusPins(step.focusPins)}
+                    className={`repair-step-card ${isOpen ? 'is-open' : ''} ${isFocused ? 'repair-step-active' : ''}`}
                   >
-                    <span className="repair-step-num">{idx + 1}</span>
-                    <span className="repair-step-body">
-                      <span className="repair-step-text">
-                        {locale === 'en' ? step.actionEn : step.actionId}
+                    <button
+                      type="button"
+                      className="repair-step-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setActiveRepairStepId(isOpen ? '__none__' : step.id)
+                      }
+                    >
+                      <span className="repair-step-num">{idx + 1}</span>
+                      <span
+                        className={`repair-step-preview ${isOpen ? 'is-expanded' : ''}`}
+                      >
+                        {stepText}
                       </span>
-                      {step.focusPins.length > 0 && (
-                        <span className="repair-pin-hint">
-                          <Crosshair size={12} className="mentor-pin-icon" />
-                          <span>{formatHumanPinList(step.focusPins)}</span>
-                        </span>
-                      )}
-                    </span>
-                  </button>
+                      <ChevronDown
+                        size={14}
+                        className={`mentor-accordion-chevron ${isOpen ? 'is-rotated' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isOpen && step.focusPins.length > 0 && (
+                      <div className="repair-step-actions">
+                        <button
+                          type="button"
+                          className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
+                          onClick={() => toggleFocusPins(step.focusPins)}
+                          title={fullPinsText}
+                        >
+                          <Crosshair size={13} className="mentor-pin-icon" />
+                          <span>
+                            {locale === 'en'
+                              ? `Highlight Pins (${step.focusPins.length})`
+                              : `Sorot Pin (${step.focusPins.length})`}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )
               })}
             </div>
