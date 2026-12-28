@@ -489,7 +489,84 @@
   }
 
   .wire-current-flow {
-    animation: wireFlow 0.7s linear infinite;
+    animation: wireFlow 0.72s linear infinite;
+    filter: drop-shadow(0 0 2.5px rgba(254, 240, 138, 0.75));
+  }
+
+  .wire-current-flow-neutral {
+    animation: wireFlowReverse 0.8s linear infinite;
+    filter: drop-shadow(0 0 2.5px rgba(186, 230, 253, 0.8));
+  }
+
+  @keyframes wireFlowReverse {
+    from {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: 20;
+    }
+  }
+
+  .wire-dead-dim {
+    opacity: 0.48;
+    transition: opacity 0.2s ease;
+  }
+
+  .btn-auto-tidy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    block-size: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(44, 110, 203, 0.28);
+    background-color: rgba(44, 110, 203, 0.08);
+    color: #1d4ed8;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .btn-auto-tidy:hover:not(:disabled) {
+    background-color: rgba(44, 110, 203, 0.16);
+    border-color: rgba(44, 110, 203, 0.5);
+  }
+
+  .btn-auto-tidy:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  [data-theme='dark'] .btn-auto-tidy {
+    background-color: rgba(96, 165, 250, 0.16);
+    border-color: rgba(96, 165, 250, 0.32);
+    color: #93c5fd;
+  }
+
+  .inline-rename-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .inline-rename-input {
+    block-size: 24px;
+    inline-size: 148px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1.5px solid #2c6ecb;
+    background-color: #ffffff;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  [data-theme='dark'] .inline-rename-input {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border-color: #60a5fa;
   }
 
   .trip-flash {
@@ -11499,46 +11576,66 @@
      ========================================================================= */
   .live-focus-anchor {
     position: absolute;
-    inset-block-start: 12px;
-    inset-inline-start: 50%;
-    transform: translateX(-50%);
+    inset-block-end: 14px;
+    inset-inline-start: 92px;
     z-index: 26;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    max-inline-size: calc(100% - 140px);
+    align-items: flex-start;
+    max-inline-size: calc(100% - 340px);
     pointer-events: none;
+  }
+
+  .live-focus-anchor.is-custom-pos {
+    inset-block-end: auto;
+    inset-inline-start: 0;
+    inset-block-start: 0;
+    max-inline-size: calc(100% - 16px);
+  }
+
+  .live-focus-anchor.is-dragging .live-focus-pill {
+    cursor: grabbing;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    border-color: rgba(44, 110, 203, 0.55);
   }
 
   .live-focus-pill {
     pointer-events: auto;
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     min-block-size: 38px;
-    padding: 6px 12px 6px 13px;
+    padding: 6px 12px 6px 8px;
     border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    background-color: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    background-color: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(12px);
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.04);
     color: #111827;
     font-size: 13px;
     font-weight: 500;
-    cursor: pointer;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
     white-space: nowrap;
     max-inline-size: 100%;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .live-focus-grip {
+    color: #94a3b8;
+    flex-shrink: 0;
+    margin-inline-end: -2px;
   }
 
   .live-focus-pill:hover,
   .live-focus-pill.is-open {
     border-color: rgba(44, 110, 203, 0.38);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
   }
 
   [data-theme='dark'] .live-focus-pill {
-    background-color: rgba(22, 28, 39, 0.92);
+    background-color: rgba(22, 28, 39, 0.94);
     border-color: rgba(255, 255, 255, 0.1);
     color: #f3f4f6;
   }
@@ -11622,20 +11719,61 @@
     transform: rotate(180deg);
   }
 
-  /* Expanded Calm Rounded Popover */
+  /* Expanded Calm Rounded Popover — opens upward by default, auto-flips when dragged near top/right */
   .live-focus-popover {
+    position: absolute;
     pointer-events: auto;
-    margin-block-start: 8px;
     inline-size: min(360px, calc(100vw - 32px));
     padding: 16px;
     border-radius: 20px;
     border: 1px solid rgba(15, 23, 42, 0.08);
     background-color: #ffffff;
-    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.14);
+    box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
     display: flex;
     flex-direction: column;
     gap: 12px;
     color: #111827;
+  }
+
+  .live-focus-popover.open-up {
+    inset-block-end: calc(100% + 10px);
+  }
+
+  .live-focus-popover.open-down {
+    inset-block-start: calc(100% + 10px);
+  }
+
+  .live-focus-popover.align-left {
+    inset-inline-start: 0;
+  }
+
+  .live-focus-popover.align-right {
+    inset-inline-end: 0;
+  }
+
+  .live-focus-reset-btn {
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background-color: transparent;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .live-focus-reset-btn:hover {
+    background-color: rgba(44, 110, 203, 0.08);
+    color: #2c6ecb;
+  }
+
+  [data-theme='dark'] .live-focus-reset-btn {
+    border-color: rgba(255, 255, 255, 0.14);
+    color: #94a3b8;
   }
 
   [data-theme='dark'] .live-focus-popover {
@@ -11805,14 +11943,22 @@
 
   @media (max-width: 768px) {
     .live-focus-anchor {
-      inset-block-start: 8px;
+      inset-block-start: auto;
+      inset-block-end: 8px;
+      inset-inline-start: 8px;
       max-inline-size: calc(100% - 16px);
+    }
+
+    .live-focus-anchor.is-custom-pos {
+      inset-block-end: auto;
+      inset-block-start: 0;
+      inset-inline-start: 0;
     }
 
     .live-focus-pill {
       min-block-size: 34px;
-      padding: 4px 10px;
-      gap: 7px;
+      padding: 4px 10px 4px 6px;
+      gap: 6px;
       font-size: 12px;
     }
 
@@ -12043,6 +12189,57 @@
     background-color: #431407;
     border-color: #9a3412;
     color: #fed7aa;
+  }
+
+  /* =========================================================================
+     PERFORMANCE & CORE WEB VITALS HYGIENE (Desktop & Mobile)
+     ========================================================================= */
+  /* Remove 300ms tap hesitation & keep buttons snappy on touchscreens */
+  button,
+  [role='button'],
+  select,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* Skip off-screen layout/paint cost for long catalog grids & mentor lists */
+  .hw-card-v2 {
+    content-visibility: auto;
+    contain-intrinsic-size: 160px 210px;
+  }
+
+  .board-stage-frame {
+    contain: layout style;
+  }
+
+  /* Optimize heavy stacked backdrop-filter blur layers on mobile GPUs */
+  @media (max-width: 768px) {
+    .board-top-overlays > *,
+    .floating-action-bar,
+    .zoom-bar-pill,
+    .live-focus-pill,
+    .bottom-dock,
+    .mobile-tab-bar {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    /* Reduce expensive SVG Gaussian blur repaint cost during pinch/pan on mobile */
+    svg.wiring-board-svg .trip-flash {
+      animation-duration: 1.4s;
+    }
+  }
+
+  /* Respect OS reduced-motion preference globally to save battery & GPU */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

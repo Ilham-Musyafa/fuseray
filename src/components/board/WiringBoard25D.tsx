@@ -24,6 +24,7 @@ import {
   Move,
   PackageCheck,
   Paintbrush,
+  Pencil,
   Plus,
   Printer,
   Redo2,
@@ -37,6 +38,7 @@ import {
   Trash2,
   Undo2,
   Unlock,
+  Wand2,
   X,
   Zap,
   ZoomIn,
@@ -533,6 +535,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     addCatalogComponent,
     swapComponent,
     setComponentWatts,
+    labelOverrides,
+    setComponentLabel,
+    autoTidyWires,
     removeCustomComponent,
     resetLayout,
     toggleMcb,
@@ -551,6 +556,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     clearWires,
   } = useLabStore()
 
+  const [renamingCompId, setRenamingCompId] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
   const [academyOpen, setAcademyOpen] = useState(false)
   const [blueprintOpen, setBlueprintOpen] = useState(false)
   const [guidebookOpen, setGuidebookOpen] = useState(false)
@@ -783,11 +790,16 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           }),
           ...customComponents,
         ]
-  ).map((c) =>
-    positionOverrides[c.id]
-      ? { ...c, x: positionOverrides[c.id].x, y: positionOverrides[c.id].y }
-      : c,
-  )
+  ).map((c) => {
+    const pos = positionOverrides[c.id]
+    const customLabel = labelOverrides[c.id]
+    if (!pos && !customLabel) return c
+    return {
+      ...c,
+      ...(pos ? { x: pos.x, y: pos.y } : {}),
+      ...(customLabel ? { labelEn: customLabel, labelId: customLabel } : {}),
+    }
+  })
 
   const selectedComp = effectiveComponents.find((c) => c.id === selectedComponentId)
   const nonSwappableKinds = new Set([
@@ -2284,6 +2296,29 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           <span className="board-wire-count mobile-hud-secondary">
             {t.wireCountLabel}: <strong>{wires.length}</strong>
           </span>
+          <button
+            id="btn-auto-tidy-wires"
+            type="button"
+            className="btn-auto-tidy"
+            disabled={wires.length === 0}
+            onClick={() => {
+              autoTidyWires(effectiveComponents)
+              pushToast(
+                locale === 'en'
+                  ? 'Wires tidied into conduit lanes (Ctrl+Z to undo)'
+                  : 'Kabel dirapikan ke jalur pipa (Ctrl+Z untuk batal)',
+                'success',
+              )
+            }}
+            title={
+              locale === 'en'
+                ? 'Auto-tidy wires into clean 90° conduit lanes'
+                : 'Rapikan semua kabel otomatis ke jalur pipa siku 90°'
+            }
+          >
+            <Wand2 size={12} aria-hidden="true" />
+            <span>{locale === 'en' ? 'Tidy' : 'Rapikan'}</span>
+          </button>
 
           <button
             ref={hudMoreBtnRef}
@@ -3918,31 +3953,35 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                             : thermalState === 'warm'
                               ? '#FDBA74'
                               : wire.wireType === 'N'
-                                ? '#BAE6FD'
-                                : '#FEF3C7'
+                                ? '#E0F2FE'
+                                : '#FEF08A'
                         }
                         strokeWidth={
                           thermalState !== 'normal'
-                            ? 2.2
+                            ? 2.8
                             : wire.wireType === 'N'
-                              ? 1.4
-                              : 1.5
+                              ? 2.1
+                              : 2.3
                         }
                         strokeOpacity={
                           thermalState !== 'normal'
-                            ? 0.85
+                            ? 0.95
                             : wire.wireType === 'N'
-                              ? 0.65
-                              : 0.72
+                              ? 0.9
+                              : 0.95
                         }
-                        strokeDasharray="3 18"
+                        strokeDasharray="6 14"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className="wire-current-flow"
+                        className={
+                          wire.wireType === 'N'
+                            ? 'wire-current-flow-neutral'
+                            : 'wire-current-flow'
+                        }
                         style={{
                           animationDuration: `${Math.max(
                             0.36,
-                            Math.min(1.2, 1.08 - sim.loadAmps * 0.08),
+                            Math.min(1.1, 1.0 - sim.loadAmps * 0.08),
                           ).toFixed(2)}s`,
                         }}
                         pointerEvents="none"
@@ -4902,6 +4941,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   src={getHardwareStudioPreview(selectedComp.kind)}
                   alt=""
                   className="floating-studio-thumb"
+                  loading="lazy"
+                  decoding="async"
                   onError={() => {
                     setBrokenStudioCompId(selectedComp.id)
                     setShowStudioZoom(false)
@@ -4919,6 +4960,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                     src={getHardwareStudioPreview(selectedComp.kind)}
                     alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
                     className="studio-photo-zoom-img"
+                    decoding="async"
                     onError={() => {
                       setBrokenStudioCompId(selectedComp.id)
                       setShowStudioZoom(false)
@@ -4940,9 +4982,65 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             </div>
           )}
           <span className="floating-comp-tag">{selectedComp.tag}</span>
-          <span className="floating-bar-title">
-            {locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
-          </span>
+          {renamingCompId === selectedComp.id ? (
+            <form
+              className="inline-rename-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                setComponentLabel(selectedComp.id, renameDraft)
+                setRenamingCompId(null)
+              }}
+            >
+              <input
+                id="input-rename-component"
+                type="text"
+                className="inline-rename-input"
+                autoFocus
+                maxLength={28}
+                value={renameDraft}
+                placeholder={locale === 'en' ? 'e.g. Porch Lamp' : 'mis. Lampu Teras'}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setRenamingCompId(null)
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                className="ctx-btn ctx-btn-primary"
+                title={locale === 'en' ? 'Save name' : 'Simpan nama'}
+              >
+                {locale === 'en' ? 'Save' : 'Simpan'}
+              </button>
+            </form>
+          ) : (
+            <>
+              <span className="floating-bar-title">
+                {locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
+              </span>
+              <button
+                id="btn-rename-component"
+                type="button"
+                className="ctx-btn"
+                onClick={() => {
+                  setRenameDraft(
+                    labelOverrides[selectedComp.id] ??
+                      (locale === 'en' ? selectedComp.labelEn : selectedComp.labelId),
+                  )
+                  setRenamingCompId(selectedComp.id)
+                }}
+                title={
+                  locale === 'en'
+                    ? 'Rename component / room label'
+                    : 'Ubah nama komponen / ruang'
+                }
+              >
+                <Pencil size={12} />
+                <span>{locale === 'en' ? 'Rename' : 'Nama'}</span>
+              </button>
+            </>
+          )}
           <button
             id="btn-action-move"
             type="button"

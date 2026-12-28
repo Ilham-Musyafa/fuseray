@@ -13,6 +13,7 @@ import {
   type RegionalStandardId,
 } from '../data/regionalStandards'
 import type { PlugApplianceId } from '../data/plugAppliances'
+import { computeAutoTidyWires } from '../utils/autoTidyWires'
 import type { SavedProject } from '../utils/projectStorage'
 import type {
   BoardComponentDef,
@@ -149,6 +150,7 @@ interface LabState {
   customComponents: BoardComponentDef[]
   componentSwaps: Record<string, string>
   wattageOverrides: Record<string, number>
+  labelOverrides: Record<string, string>
   socketAppliances: Record<string, PlugApplianceId>
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
@@ -196,6 +198,8 @@ interface LabState {
   addCatalogComponent: (catalogId: string, watts?: number, overridePos?: WirePoint) => void
   swapComponent: (componentId: string, catalogId: string, watts?: number) => void
   setComponentWatts: (componentId: string, watts: number) => void
+  setComponentLabel: (componentId: string, label: string) => void
+  autoTidyWires: (components: BoardComponentDef[]) => void
   removeCustomComponent: (componentId: string) => void
   resetLayout: () => void
   toggleSound: () => void
@@ -286,6 +290,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   customComponents: [],
   componentSwaps: {},
   wattageOverrides: {},
+  labelOverrides: {},
   socketAppliances: {},
   historyPast: [],
   historyFuture: [],
@@ -418,6 +423,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       customComponents: [],
       componentSwaps: {},
       wattageOverrides: {},
+      labelOverrides: {},
       historyPast: [],
       historyFuture: [],
       pendingPin: null,
@@ -726,6 +732,30 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }),
 
+  setComponentLabel: (componentId, label) =>
+    set((state) => {
+      const trimmed = label.trim()
+      const next = { ...state.labelOverrides }
+      if (!trimmed) {
+        delete next[componentId]
+      } else {
+        next[componentId] = trimmed
+      }
+      return { labelOverrides: next }
+    }),
+
+  autoTidyWires: (components) =>
+    set((state) => {
+      if (state.wires.length === 0) return state
+      playSwitchClick(state.soundEnabled)
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        wireRoutingStyle: 'duct90',
+        wires: computeAutoTidyWires(state.wires, components),
+      }
+    }),
+
   setSocketAppliance: (componentId, applianceId) =>
     set((state) => {
       const next = { ...state.socketAppliances }
@@ -756,6 +786,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       customComponents: [],
       componentSwaps: {},
       wattageOverrides: {},
+      labelOverrides: {},
     })),
 
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
