@@ -2623,172 +2623,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         </div>
       </div>
 
-      {/* Non-overlapping Scenario Mission Strip */}
-      {activeScenario !== null && scenarioEval && (
-        <div className="board-info-strip">
-          {activeScenario && scenarioEval && (
-            <div
-              id="active-scenario-banner"
-              className={
-                scenarioEval.passed
-                  ? 'scenario-mission-banner scenario-mission-passed'
-                  : 'scenario-mission-banner'
-              }
-              role="status"
-            >
-              <div className="scenario-mission-head">
-                <div className="scenario-mission-title-wrap">
-                  <span className="scenario-mission-badge">
-                    {scenarioEval.passed
-                      ? locale === 'en'
-                        ? `✓ EX #${activeScenario.number} PASSED`
-                        : `✓ SOAL #${activeScenario.number} LULUS`
-                      : locale === 'en'
-                        ? `📋 EXERCISE #${activeScenario.number}`
-                        : `📋 SOAL #${activeScenario.number}`}
-                  </span>
-                  <strong>
-                    {locale === 'en' ? activeScenario.titleEn : activeScenario.titleId}
-                  </strong>
-                </div>
-                <div className="scenario-mission-actions">
-                  <button
-                    id="btn-ghost-wire-hint"
-                    type="button"
-                    className="exam-action-btn ghost-hint-btn"
-                    onClick={triggerGhostHint}
-                    title={
-                      locale === 'en'
-                        ? 'Show a temporary Socratic ghost wire for the next safe connection (does not auto-wire)'
-                        : 'Tampilkan garis bantu transparan sementara untuk 1 sambungan berikutnya (tanpa auto-kabel)'
-                    }
-                  >
-                    <Sparkles size={12} />
-                    <span>{locale === 'en' ? 'Ghost Wire' : 'Garis Bantu'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="exam-action-btn"
-                    onClick={() => setScenarioHintOpen((h) => !h)}
-                  >
-                    <HelpCircle size={12} />
-                    <span>
-                      {scenarioHintOpen
-                        ? locale === 'en'
-                          ? 'Hide Hint'
-                          : 'Tutup Hint'
-                        : locale === 'en'
-                          ? 'Hint'
-                          : 'Petunjuk'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="exam-action-btn"
-                    onClick={() => openGuidebook('exercises')}
-                  >
-                    <ClipboardCheck size={12} />
-                    <span>{locale === 'en' ? 'All 10' : 'Daftar Soal'}</span>
-                  </button>
-                  <button
-                    id="btn-close-active-scenario"
-                    type="button"
-                    className="exam-close-btn"
-                    onClick={() => setActiveScenario(null)}
-                    aria-label={locale === 'en' ? 'Exit exercise' : 'Keluar soal'}
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              </div>
-              <div className="scenario-checks-row">
-                {scenarioEval.checks.map((chk) => (
-                  <span
-                    key={chk.id}
-                    className={
-                      chk.passed
-                        ? 'scenario-check-chip scenario-check-ok'
-                        : 'scenario-check-chip'
-                    }
-                  >
-                    {chk.passed ? <CheckCircle2 size={12} /> : <span className="scenario-check-dot" />}
-                    <span>{locale === 'en' ? chk.labelEn : chk.labelId}</span>
-                  </span>
-                ))}
-              </div>
-              {scenarioHintOpen && (
-                <div className="scenario-mission-hint">
-                  💡 {locale === 'en' ? activeScenario.hintEn : activeScenario.hintId}
-                </div>
-              )}
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {faultMission && (
-        <div id="fault-finder-banner" className="fault-finder-banner" role="status">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <strong>
-              🔍 {locale === 'en' ? `Fault Finder: ${faultMission.titleEn}` : `Cari Kerusakan: ${faultMission.titleId}`}
-            </strong>
-            <span>
-              {faultHintOpen
-                ? locale === 'en'
-                  ? `💡 ${faultMission.hintEn}`
-                  : `💡 ${faultMission.hintId}`
-                : locale === 'en'
-                  ? faultMission.symptomEn
-                  : faultMission.symptomId}
-            </span>
-          </div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <button
-              type="button"
-              className="exam-action-btn"
-              onClick={() => setFaultHintOpen((h) => !h)}
-            >
-              <span>{faultHintOpen ? (locale === 'en' ? 'Hide Hint' : 'Tutup Hint') : locale === 'en' ? 'Hint' : 'Petunjuk'}</span>
-            </button>
-            <button
-              type="button"
-              className="exam-action-btn"
-              onClick={() => {
-                if (sim.violations.length === 0 && !sim.shortCircuit && !sim.mcbTripped) {
-                  setFaultMission(null)
-                  pushToast(
-                    locale === 'en'
-                      ? '✅ Fault fixed! Circuit passed safety inspection.'
-                      : '✅ Kerusakan berhasil diperbaiki! Rangkaian kembali aman.',
-                    'success',
-                  )
-                } else {
-                  pushToast(
-                    locale === 'en'
-                      ? '⚠ Still has a wiring issue — check with Tespen / Mentor AI.'
-                      : '⚠ Masih ada masalah kabel — cek pakai Tespen / Mentor AI.',
-                    'info',
-                  )
-                }
-              }}
-            >
-              <CheckCircle2 size={12} />
-              <span>{locale === 'en' ? 'Check Fix' : 'Cek Perbaikan'}</span>
-            </button>
-            <button
-              type="button"
-              className="exam-close-btn"
-              onClick={() => setFaultMission(null)}
-              aria-label={locale === 'en' ? 'Exit Fault Finder' : 'Keluar Cari Kerusakan'}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Fixed-height stage frame so floating Guide/Exam/Move & diagnostic overlays cause 0px board zoom-out */}
+      {/* Fixed-height stage frame so floating Guide/Exam/Move/Scenario/FaultFinder & diagnostic overlays cause 0px board zoom-out */}
       <div
         className="board-stage-frame"
         data-board-orientation={boardOrientation}
@@ -2943,8 +2778,173 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           </button>
         </div>
       )}
-      {(examMode || (guidedMode && guidedStep) || editLayoutMode) && (
+      {(examMode ||
+        (guidedMode && guidedStep) ||
+        editLayoutMode ||
+        (activeScenario !== null && scenarioEval) ||
+        faultMission) && (
       <div className="board-top-overlays">
+      {/* Beginner Scenario Mission Banner */}
+      {activeScenario && scenarioEval && (
+        <div
+          id="active-scenario-banner"
+          className={
+            scenarioEval.passed
+              ? 'scenario-mission-banner scenario-mission-passed'
+              : 'scenario-mission-banner'
+          }
+          role="status"
+        >
+          <div className="scenario-mission-head">
+            <div className="scenario-mission-title-wrap">
+              <span className="scenario-mission-badge">
+                {scenarioEval.passed
+                  ? locale === 'en'
+                    ? `✓ EX #${activeScenario.number} PASSED`
+                    : `✓ SOAL #${activeScenario.number} LULUS`
+                  : locale === 'en'
+                    ? `📋 EXERCISE #${activeScenario.number}`
+                    : `📋 SOAL #${activeScenario.number}`}
+              </span>
+              <strong>
+                {locale === 'en' ? activeScenario.titleEn : activeScenario.titleId}
+              </strong>
+            </div>
+            <div className="scenario-mission-actions">
+              <button
+                id="btn-ghost-wire-hint"
+                type="button"
+                className="exam-action-btn ghost-hint-btn"
+                onClick={triggerGhostHint}
+                title={
+                  locale === 'en'
+                    ? 'Show a temporary Socratic ghost wire for the next safe connection (does not auto-wire)'
+                    : 'Tampilkan garis bantu transparan sementara untuk 1 sambungan berikutnya (tanpa auto-kabel)'
+                }
+              >
+                <Sparkles size={12} />
+                <span>{locale === 'en' ? 'Ghost Wire' : 'Garis Bantu'}</span>
+              </button>
+              <button
+                type="button"
+                className="exam-action-btn"
+                onClick={() => setScenarioHintOpen((h) => !h)}
+              >
+                <HelpCircle size={12} />
+                <span>
+                  {scenarioHintOpen
+                    ? locale === 'en'
+                      ? 'Hide Hint'
+                      : 'Tutup Hint'
+                    : locale === 'en'
+                      ? 'Hint'
+                      : 'Petunjuk'}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="exam-action-btn"
+                onClick={() => openGuidebook('exercises')}
+              >
+                <ClipboardCheck size={12} />
+                <span>{locale === 'en' ? 'All 10' : 'Daftar Soal'}</span>
+              </button>
+              <button
+                id="btn-close-active-scenario"
+                type="button"
+                className="exam-close-btn"
+                onClick={() => setActiveScenario(null)}
+                aria-label={locale === 'en' ? 'Exit exercise' : 'Keluar soal'}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+          <div className="scenario-checks-row">
+            {scenarioEval.checks.map((chk) => (
+              <span
+                key={chk.id}
+                className={
+                  chk.passed
+                    ? 'scenario-check-chip scenario-check-ok'
+                    : 'scenario-check-chip'
+                }
+              >
+                {chk.passed ? <CheckCircle2 size={12} /> : <span className="scenario-check-dot" />}
+                <span>{locale === 'en' ? chk.labelEn : chk.labelId}</span>
+              </span>
+            ))}
+          </div>
+          {scenarioHintOpen && (
+            <div className="scenario-mission-hint">
+              💡 {locale === 'en' ? activeScenario.hintEn : activeScenario.hintId}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Fault Finder Mini-Game Banner */}
+      {faultMission && (
+        <div id="fault-finder-banner" className="fault-finder-banner" role="status">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <strong>
+              🔍 {locale === 'en' ? `Fault Finder: ${faultMission.titleEn}` : `Cari Kerusakan: ${faultMission.titleId}`}
+            </strong>
+            <span>
+              {faultHintOpen
+                ? locale === 'en'
+                  ? `💡 ${faultMission.hintEn}`
+                  : `💡 ${faultMission.hintId}`
+                : locale === 'en'
+                  ? faultMission.symptomEn
+                  : faultMission.symptomId}
+            </span>
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="exam-action-btn"
+              onClick={() => setFaultHintOpen((h) => !h)}
+            >
+              <span>{faultHintOpen ? (locale === 'en' ? 'Hide Hint' : 'Tutup Hint') : locale === 'en' ? 'Hint' : 'Petunjuk'}</span>
+            </button>
+            <button
+              type="button"
+              className="exam-action-btn"
+              onClick={() => {
+                if (sim.violations.length === 0 && !sim.shortCircuit && !sim.mcbTripped) {
+                  setFaultMission(null)
+                  pushToast(
+                    locale === 'en'
+                      ? '✅ Fault fixed! Circuit passed safety inspection.'
+                      : '✅ Kerusakan berhasil diperbaiki! Rangkaian kembali aman.',
+                    'success',
+                  )
+                } else {
+                  pushToast(
+                    locale === 'en'
+                      ? '⚠ Still has a wiring issue — check with Tespen / Mentor AI.'
+                      : '⚠ Masih ada masalah kabel — cek pakai Tespen / Mentor AI.',
+                    'info',
+                  )
+                }
+              }}
+            >
+              <CheckCircle2 size={12} />
+              <span>{locale === 'en' ? 'Check Fix' : 'Cek Perbaikan'}</span>
+            </button>
+            <button
+              type="button"
+              className="exam-close-btn"
+              onClick={() => setFaultMission(null)}
+              aria-label={locale === 'en' ? 'Exit Fault Finder' : 'Keluar Cari Kerusakan'}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Fault-Finding Practice Challenge Banner */}
       {examMode && (() => {
         const briefing = pickExamFaultPreset(activeExercise, examAttempt)
