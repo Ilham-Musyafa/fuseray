@@ -41,6 +41,7 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import { ChunkErrorBoundary } from '../common/ChunkErrorBoundary'
+import { LiveFocusPill } from './LiveFocusPill'
 import {
   BEGINNER_SCENARIOS,
   type BeginnerScenario,
@@ -383,9 +384,10 @@ interface ProbePin {
 
 interface WiringBoard25DProps {
   sim: SimulationResult
+  onOpenMentor?: () => void
 }
 
-export function WiringBoard25D({ sim }: WiringBoard25DProps) {
+export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const prevTrippedRef = useRef(false)
   const prevLatchedRef = useRef(false)
@@ -2611,6 +2613,7 @@ export function WiringBoard25D({ sim }: WiringBoard25DProps) {
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
+      <LiveFocusPill sim={sim} onOpenMentor={onOpenMentor} />
       {/* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — comfortable sizing) */}
       <aside
         className="board-left-tool-rail desktop-only-control"
