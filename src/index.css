@@ -8027,12 +8027,18 @@
     /* Keep desktop HUD locked to 1 crisp row so Start/Stop telemetry pills never wrap & zoom the board */
     .board-hud {
       flex-wrap: nowrap;
-      min-block-size: 36px;
-      block-size: 36px;
+      min-block-size: 38px;
+      block-size: 38px;
+    }
+
+    .board-hud-status-group,
+    .board-hud-right {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .board-hud .board-hint {
-      flex: 1 1 auto;
+      flex: 1 1 0;
       min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -8053,7 +8059,7 @@
 
   /* 3. Place Selected Component Action Bar cleanly inside the reserved top stage lane (never overlapping HUD pills or bottom-right Zoom Rail) */
   .board-floating-bar {
-    inset-block-start: 3.1rem;
+    inset-block-start: 3.35rem;
     inset-block-end: auto;
     z-index: 32;
     max-inline-size: calc(100% - 1.5rem);
