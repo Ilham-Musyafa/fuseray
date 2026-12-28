@@ -9656,11 +9656,10 @@
     transition: width 0.25s ease;
   }
 
-  /* 3. Style A Clean Underline Tabs (Masalah | Percakapan) */
+  /* 3. Style A Clean Underline Tabs (Masalah | Percakapan) — symmetrically centered */
   .mentor-underline-tabs {
-    display: flex;
-    align-items: center;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 4px 16px 0;
     border-bottom: 1px solid var(--border-subtle);
     flex-shrink: 0;
@@ -9670,8 +9669,10 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 10px 2px;
+    inline-size: 100%;
+    padding: 10px 4px;
     border: 0;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
@@ -9679,6 +9680,7 @@
     color: var(--text-secondary);
     font-size: 13px;
     font-weight: 500;
+    text-align: center;
     cursor: pointer;
     white-space: nowrap;
     transition: color 0.15s ease, border-color 0.15s ease;
@@ -9858,12 +9860,33 @@
     text-align: left;
   }
 
+  /* Structured Fault Fix Sub-Section ("Langkah perbaikan") */
+  .mentor-steps-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .mentor-steps-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .mentor-steps-header svg {
+    color: #2563eb;
+    flex-shrink: 0;
+  }
+
   /* Inset Numbered Steps Box (#F8FAFC / var(--bg-subtle)) */
   .mentor-steps-box {
     margin: 0;
     padding: 12px;
     list-style: none;
-    border-radius: 8px;
+    border-radius: 10px;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-subtle);
     display: flex;
@@ -9890,17 +9913,20 @@
   }
 
   .mentor-step-index {
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-secondary);
     flex-shrink: 0;
   }
 
-  /* Side-by-side Action Buttons (Outline + Solid #2563EB) */
+  /* Symmetrical 50:50 Centered Action Buttons (Outline + Solid #2563EB) */
   .mentor-card-actions {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    flex-wrap: wrap;
+  }
+
+  .mentor-card-actions > :only-child {
+    grid-column: 1 / -1;
   }
 
   .mentor-btn-outline {
@@ -9908,14 +9934,18 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 36px;
-    padding: 0 12px;
+    inline-size: 100%;
+    min-block-size: 38px;
+    padding: 0 10px;
     border-radius: 10px;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-surface-solid);
     color: var(--text-primary);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
   }
@@ -9928,6 +9958,7 @@
   }
 
   .mentor-btn-sm {
+    inline-size: auto;
     min-block-size: 30px;
     padding: 0 10px;
     font-size: 12px;
@@ -9939,14 +9970,18 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-block-size: 36px;
-    padding: 0 14px;
+    inline-size: 100%;
+    min-block-size: 38px;
+    padding: 0 12px;
     border-radius: 10px;
     border: 0;
     background-color: #2563eb;
     color: #ffffff;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
     cursor: pointer;
     transition: background-color 0.15s ease, opacity 0.15s ease;
   }
@@ -10129,23 +10164,30 @@
   }
 
   .mentor-editorial-composer .mentor-quick-ask-chips {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    flex-wrap: wrap;
   }
 
   .mentor-editorial-composer .mentor-quick-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 100%;
     block-size: 32px;
-    padding: 0 12px;
+    padding: 0 10px;
     border-radius: 999px;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-subtle);
     color: var(--text-primary);
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 1;
+    text-align: center;
     cursor: pointer;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     transition: border-color 0.14s ease, background-color 0.14s ease;
   }
 
@@ -10254,8 +10296,7 @@
     }
 
     .floating-mentor.mentor-editorial[data-mobile-view='mentor'] .mentor-card-actions {
-      flex-direction: column;
-      align-items: stretch;
+      grid-template-columns: 1fr;
     }
 
     .floating-mentor.mentor-editorial[data-mobile-view='mentor'] .mentor-btn-outline,

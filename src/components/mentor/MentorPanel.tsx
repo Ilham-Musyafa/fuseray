@@ -717,24 +717,34 @@ export function MentorPanel({
                         </div>
 
                         {card.steps.length > 0 && (
-                          <ol className="mentor-steps-box">
-                            {card.steps.map((step, sIdx) => (
-                              <li
-                                key={`${card.id}-step-${sIdx}`}
-                                className="mentor-step-item"
-                                onMouseEnter={() => {
-                                  if (step.focusPins.length > 0) {
-                                    setHighlightedPins(step.focusPins)
-                                  }
-                                }}
-                              >
-                                <span className="mentor-step-index">
-                                  {sIdx + 1}.
-                                </span>
-                                <span>{step.text}</span>
-                              </li>
-                            ))}
-                          </ol>
+                          <div className="mentor-steps-section">
+                            <div className="mentor-steps-header">
+                              <Wrench size={13} aria-hidden="true" />
+                              <span>
+                                {locale === 'en'
+                                  ? 'How to fix'
+                                  : 'Langkah perbaikan'}
+                              </span>
+                            </div>
+                            <ol className="mentor-steps-box">
+                              {card.steps.map((step, sIdx) => (
+                                <li
+                                  key={`${card.id}-step-${sIdx}`}
+                                  className="mentor-step-item"
+                                  onMouseEnter={() => {
+                                    if (step.focusPins.length > 0) {
+                                      setHighlightedPins(step.focusPins)
+                                    }
+                                  }}
+                                >
+                                  <span className="mentor-step-index">
+                                    {sIdx + 1}.
+                                  </span>
+                                  <span>{step.text}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
                         )}
 
                         <div className="mentor-card-actions">
