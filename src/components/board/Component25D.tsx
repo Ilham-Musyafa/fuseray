@@ -669,9 +669,21 @@ export function Component25D({
             {/* Raised Stepped 3-Pole DIN Front Escutcheon with Inter-Pole Molding Grooves */}
             <g transform={proj.is3D ? `translate(${proj.liftX * 0.16}, -3.2)` : undefined}>
               <rect x={4} y={32} width={width - 8} height={96} rx={4} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
+              <line x1={6} y1={33.2} x2={width - 6} y2={33.2} stroke="#FFFFFF" strokeWidth={1.5} />
               <line x1={47} y1={33} x2={47} y2={127} stroke="#CBD5E1" strokeWidth={1} />
               <line x1={85} y1={33} x2={85} y2={127} stroke="#CBD5E1" strokeWidth={1} />
               <rect x={9} y={36} width={16} height={2.5} rx={1} fill="#16A34A" />
+              <text
+                x={width - 10}
+                y={40.5}
+                textAnchor="end"
+                fill="#64748B"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize={5.8}
+                fontWeight={700}
+              >
+                IEC 60898 · 6kA
+              </text>
               <text
                 x={66}
                 y={53}
@@ -696,6 +708,7 @@ export function Component25D({
                     fill={mcbTripped ? '#DC2626' : mcbClosed ? '#DC2626' : '#16A34A'}
                     stroke="#334155"
                     strokeWidth={0.9}
+                    filter={mcbTripped || mcbClosed ? 'url(#ledGlowRed)' : 'url(#ledGlowGreen)'}
                     className={mcbTripped ? 'trip-flash' : undefined}
                   />
                   <text
@@ -897,6 +910,7 @@ export function Component25D({
               fill={mcbTripped ? '#DC2626' : mcbClosed ? '#DC2626' : '#16A34A'}
               stroke="#334155"
               strokeWidth={1}
+              filter={mcbTripped || mcbClosed ? 'url(#ledGlowRed)' : 'url(#ledGlowGreen)'}
               className={mcbTripped ? 'trip-flash' : undefined}
             />
             <text
@@ -2308,6 +2322,7 @@ export function Component25D({
                     fill={isThisLatched ? '#FEF3C7' : '#E2E8F0'}
                     stroke={isThisLatched ? '#D97706' : '#475569'}
                     strokeWidth={1.4}
+                    filter={isThisLatched ? 'url(#ledGlowAmber)' : undefined}
                   />
                   {/* Diagonal coil indicator line + label */}
                   <line x1={202} y1={99} x2={222} y2={79} stroke={isThisLatched ? '#B45309' : '#64748B'} strokeWidth={1} opacity={0.55} />
@@ -2336,7 +2351,17 @@ export function Component25D({
                 </g>
 
                 {/* Status LED Pill inside nameplate */}
-                <rect x={16} y={102} width={88} height={13} rx={6.5} fill={isThisLatched ? latchBg : '#E2E8F0'} stroke={isThisLatched ? latchColor : '#94A3B8'} strokeWidth={0.9} />
+                <rect
+                  x={16}
+                  y={102}
+                  width={88}
+                  height={13}
+                  rx={6.5}
+                  fill={isThisLatched ? latchBg : '#E2E8F0'}
+                  stroke={isThisLatched ? latchColor : '#94A3B8'}
+                  strokeWidth={0.9}
+                  filter={isThisLatched ? 'url(#ledGlowGreen)' : undefined}
+                />
                 <text
                   x={60}
                   y={111}
@@ -2408,6 +2433,7 @@ export function Component25D({
                 fill={isThisLatched ? '#FEF3C7' : '#E2E8F0'}
                 stroke={isThisLatched ? '#D97706' : '#475569'}
                 strokeWidth={1.4}
+                filter={isThisLatched ? 'url(#ledGlowAmber)' : undefined}
               />
               <text x={99} y={74.5} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={7.2} fontWeight={800} fill={isThisLatched ? '#92400E' : '#334155'}>
                 COIL
@@ -2432,6 +2458,19 @@ export function Component25D({
               stroke={isSelected ? '#FACC15' : '#64748B'}
               strokeWidth={isSelected ? 2.4 : 1.3}
             />
+            {/* Top ABS bevel & 4 corner mounting screws */}
+            <line x1={12} y1={1.5} x2={width - 12} y2={1.5} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={1.3} />
+            {[
+              [12, 12],
+              [width - 12, 12],
+              [12, height - 12],
+              [width - 12, height - 12],
+            ].map(([sx, sy]) => (
+              <g key={`${sx}-${sy}`}>
+                <circle cx={sx} cy={sy} r={3.2} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.7} />
+                <line x1={sx - 1.8} y1={sy - 1.1} x2={sx + 1.8} y2={sy + 1.1} stroke="#475569" strokeWidth={0.8} strokeLinecap="round" />
+              </g>
+            ))}
             <g
               id="btn-pb-stop"
               onPointerDown={(e) => {
@@ -2457,7 +2496,10 @@ export function Component25D({
               onClick={(e) => e.stopPropagation()}
               style={{ cursor: 'pointer' }}
             >
-              <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+              {/* Metallic chrome outer bezel collar */}
+              <circle cx={width / 2} cy={78} r={31} fill="#94A3B8" stroke="#475569" strokeWidth={1.8} />
+              <circle cx={width / 2} cy={78} r={27} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth={1.2} />
+              <circle cx={width / 2} cy={78} r={24} fill="#1E293B" />
               <circle
                 cx={width / 2}
                 cy={switchStates[id] ? 80 : 78}
@@ -2465,6 +2507,15 @@ export function Component25D({
                 fill={switchStates[id] ? '#991B1B' : '#DC2626'}
                 stroke="#FCA5A5"
                 strokeWidth={1.6}
+                filter={switchStates[id] ? 'url(#ledGlowRed)' : undefined}
+              />
+              <ellipse
+                cx={width / 2}
+                cy={switchStates[id] ? 70 : 68}
+                rx={11}
+                ry={3.2}
+                fill="rgba(255,255,255,0.22)"
+                pointerEvents="none"
               />
               <text
                 x={width / 2}
@@ -2504,6 +2555,19 @@ export function Component25D({
                 stroke={isSelected ? '#FACC15' : '#64748B'}
                 strokeWidth={isSelected ? 2.4 : 1.3}
               />
+              {/* Top ABS bevel & 4 corner mounting screws */}
+              <line x1={12} y1={1.5} x2={width - 12} y2={1.5} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={1.3} />
+              {[
+                [12, 12],
+                [width - 12, 12],
+                [12, height - 12],
+                [width - 12, height - 12],
+              ].map(([sx, sy]) => (
+                <g key={`${sx}-${sy}`}>
+                  <circle cx={sx} cy={sy} r={3.2} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.7} />
+                  <line x1={sx - 1.8} y1={sy - 1.1} x2={sx + 1.8} y2={sy + 1.1} stroke="#475569" strokeWidth={0.8} strokeLinecap="round" />
+                </g>
+              ))}
               <g
                 id={`btn-${id}`}
                 onPointerDown={(e) => {
@@ -2529,7 +2593,10 @@ export function Component25D({
                 onClick={(e) => e.stopPropagation()}
                 style={{ cursor: 'pointer' }}
               >
-                <circle cx={width / 2} cy={78} r={30} fill="#E2E8F0" stroke="#64748B" strokeWidth={2} />
+                {/* Metallic chrome outer bezel collar */}
+                <circle cx={width / 2} cy={78} r={31} fill="#94A3B8" stroke="#475569" strokeWidth={1.8} />
+                <circle cx={width / 2} cy={78} r={27} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth={1.2} />
+                <circle cx={width / 2} cy={78} r={24} fill="#1E293B" />
                 <circle
                   cx={width / 2}
                   cy={switchStates[id] ? 80 : 78}
@@ -2545,6 +2612,15 @@ export function Component25D({
                   }
                   stroke={isRev ? '#DDD6FE' : '#86EFAC'}
                   strokeWidth={1.6}
+                  filter={switchStates[id] ? 'url(#ledGlowGreen)' : undefined}
+                />
+                <ellipse
+                  cx={width / 2}
+                  cy={switchStates[id] ? 70 : 68}
+                  rx={11}
+                  ry={3.2}
+                  fill="rgba(255,255,255,0.22)"
+                  pointerEvents="none"
                 />
                 <text
                   x={width / 2}
@@ -2579,7 +2655,7 @@ export function Component25D({
               width={width}
               height={height}
               rx={12}
-              fill="url(#fixtureBody)"
+              fill="url(#castIronMotor)"
               stroke={
                 motorRunning
                   ? '#22C55E'
@@ -2589,27 +2665,47 @@ export function Component25D({
                       ? '#F59E0B'
                       : isSelected
                         ? '#FACC15'
-                        : '#3B475C'
+                        : '#475569'
               }
               strokeWidth={
-                motorRunning || torTripped || motorPhaseLoss || isSelected ? 2.2 : 1.3
+                motorRunning || torTripped || motorPhaseLoss || isSelected ? 2.2 : 1.4
               }
             />
-            {/* Cooling fins on motor housing */}
-            <line x1={14} y1={58} x2={42} y2={58} stroke="#475569" strokeWidth={2} />
-            <line x1={14} y1={72} x2={42} y2={72} stroke="#475569" strokeWidth={2} />
-            <line x1={14} y1={86} x2={42} y2={86} stroke="#475569" strokeWidth={2} />
-            <line x1={14} y1={100} x2={42} y2={100} stroke="#475569" strokeWidth={2} />
+            {/* Cast-iron top metallic lip highlight */}
+            <line x1={14} y1={1.8} x2={width - 14} y2={1.8} stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={1.3} />
+            {/* Recessed top terminal junction box bar */}
+            <rect x={14} y={6} width={width - 28} height={24} rx={4} fill="#0F172A" stroke="#334155" strokeWidth={0.9} />
+            {/* Sculpted cooling fins on motor housing (left & right flanks) */}
+            {[50, 62, 74, 86, 98, 110].map((fy) => (
+              <g key={fy}>
+                <line x1={12} y1={fy} x2={44} y2={fy} stroke="#0F172A" strokeWidth={3.2} strokeLinecap="round" />
+                <line x1={12} y1={fy - 1} x2={44} y2={fy - 1} stroke="#475569" strokeWidth={1.3} strokeLinecap="round" />
+                <line x1={12} y1={fy + 1.2} x2={44} y2={fy + 1.2} stroke="#020617" strokeOpacity={0.6} strokeWidth={0.9} />
+              </g>
+            ))}
 
-            {/* Spinning 2.5D Motor Fan Rotor */}
+            {/* Spinning 2.5D Motor Fan Rotor with subtle motion-blur ring */}
             <circle
               cx={width / 2}
               cy={84}
-              r={34}
-              fill="#0F172A"
+              r={36}
+              fill="#0B1120"
               stroke={motorRunning ? '#22C55E' : motorPhaseLoss ? '#F59E0B' : '#475569'}
               strokeWidth={2.2}
+              filter={motorRunning ? 'url(#ledGlowGreen)' : undefined}
             />
+            {motorRunning && (
+              <circle
+                cx={width / 2}
+                cy={84}
+                r={27}
+                fill="none"
+                stroke={motorDirection === 'ccw' ? '#A855F7' : '#38BDF8'}
+                strokeOpacity={0.35}
+                strokeWidth={5.5}
+                strokeDasharray="14 10"
+              />
+            )}
             <g transform={`translate(${width / 2}, 84)`}>
               <g
                 className={
@@ -2652,18 +2748,20 @@ export function Component25D({
                         : '#64748B'
                   }
                 />
-                <circle r={8} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
+                <circle r={8.5} fill="#E2E8F0" stroke="#334155" strokeWidth={1.5} />
+                <circle r={3} fill="#475569" />
               </g>
             </g>
 
-            {/* Pilot Indicator Lamps: RUN (Green) & TRIP / PHASE FAULT (Red/Amber) */}
+            {/* Pilot Indicator Lamps: RUN (Green) & TRIP / PHASE FAULT (Red/Amber) with soft LED halo */}
             <circle
               cx={width - 22}
               cy={64}
-              r={6}
+              r={6.2}
               fill={motorRunning ? '#22C55E' : '#1E293B'}
-              stroke="#64748B"
+              stroke={motorRunning ? '#BBF7D0' : '#64748B'}
               strokeWidth={1.2}
+              filter={motorRunning ? 'url(#ledGlowGreen)' : undefined}
             />
             <text
               x={width - 22}
@@ -2679,10 +2777,11 @@ export function Component25D({
             <circle
               cx={width - 22}
               cy={96}
-              r={6}
+              r={6.2}
               fill={torTripped ? '#EF4444' : motorPhaseLoss ? '#F59E0B' : '#1E293B'}
-              stroke="#64748B"
+              stroke={torTripped ? '#FECACA' : motorPhaseLoss ? '#FDE68A' : '#64748B'}
               strokeWidth={1.2}
+              filter={torTripped ? 'url(#ledGlowRed)' : motorPhaseLoss ? 'url(#ledGlowAmber)' : undefined}
               className={torTripped || motorPhaseLoss ? 'trip-flash' : undefined}
             />
             <text
@@ -2950,25 +3049,41 @@ export function Component25D({
               />
             )}
 
-            {/* Outer colored collar */}
+            {/* Outer colored collar with recessed socket rim */}
             <circle
-              r={8.5}
+              r={8.6}
               fill={isLight ? '#1E293B' : '#0F172A'}
               stroke={isPending ? '#F59E0B' : ringColor}
               strokeWidth={2}
             />
+            <circle
+              r={6.4}
+              fill="none"
+              stroke="rgba(0, 0, 0, 0.45)"
+              strokeWidth={1.1}
+            />
 
-            {/* Brass screw head */}
-            <circle r={5.2} fill="url(#brassScrew)" />
+            {/* Metallic brass slotted Phillips screw head */}
+            <circle r={5.4} fill="url(#brassScrew)" stroke="#713F12" strokeWidth={0.55} />
             <line
-              x1={-3.2}
-              y1={-2.2}
-              x2={3.2}
-              y2={2.2}
-              stroke="#713F12"
-              strokeWidth={1.3}
+              x1={-3.4}
+              y1={-1.8}
+              x2={3.4}
+              y2={1.8}
+              stroke="#5C320D"
+              strokeWidth={1.15}
               strokeLinecap="round"
             />
+            <line
+              x1={-1.8}
+              y1={3.4}
+              x2={1.8}
+              y2={-3.4}
+              stroke="#5C320D"
+              strokeWidth={1.15}
+              strokeLinecap="round"
+            />
+            <circle cx={-1.6} cy={-1.8} r={0.95} fill="rgba(255, 255, 255, 0.55)" pointerEvents="none" />
 
             {/* High-contrast inward pin label badge */}
             <rect
