@@ -11319,6 +11319,186 @@
       padding-bottom: max(28px, env(safe-area-inset-bottom));
     }
   }
+
+  /* Desktop Sidebar Defaults (hidden on mobile < 769px) */
+  .agy-desktop-layout {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .agy-desktop-sidebar {
+    display: none;
+  }
+
+  .agy-desktop-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  /* Desktop Spacious 2-Column Antigravity Settings Sheet (>= 769px) */
+  @media (min-width: 769px) {
+    .agy-settings-sheet {
+      inline-size: min(900px, calc(100vw - 48px));
+      max-block-size: min(82vh, 660px);
+      block-size: min(82vh, 660px);
+      border-radius: 26px;
+    }
+
+    .agy-desktop-layout {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      block-size: 100%;
+    }
+
+    .agy-desktop-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 20px 14px 16px;
+      background-color: #f7f8fa;
+      border-inline-end: 1px solid rgba(15, 23, 42, 0.06);
+      min-block-size: 0;
+      overflow-y: auto;
+    }
+
+    [data-theme='dark'] .agy-desktop-sidebar {
+      background-color: #161c27;
+      border-inline-end-color: rgba(255, 255, 255, 0.07);
+    }
+
+    .agy-desktop-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 2px 6px;
+    }
+
+    .agy-avatar-ring.agy-avatar-ring-sm {
+      inline-size: 38px;
+      block-size: 38px;
+    }
+
+    .agy-desktop-brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: inherit;
+      line-height: 1.2;
+    }
+
+    .agy-desktop-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .agy-desktop-nav-item {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-block-size: 40px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 0;
+      background: transparent;
+      color: #4b5563;
+      font-size: 13.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .agy-desktop-nav-item:hover {
+      background-color: rgba(15, 23, 42, 0.045);
+      color: #111827;
+    }
+
+    .agy-desktop-nav-item.is-active {
+      background-color: #ffffff;
+      color: #2c6ecb;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    [data-theme='dark'] .agy-desktop-nav-item {
+      color: #9ca3af;
+    }
+
+    [data-theme='dark'] .agy-desktop-nav-item:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: #f3f4f6;
+    }
+
+    [data-theme='dark'] .agy-desktop-nav-item.is-active {
+      background-color: #232c3d;
+      color: #60a5fa;
+      box-shadow: none;
+    }
+
+    .agy-desktop-sidebar-foot {
+      padding: 8px 12px 0;
+      font-size: 11.5px;
+      color: #9ca3af;
+      border-top: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    [data-theme='dark'] .agy-desktop-sidebar-foot {
+      border-top-color: rgba(255, 255, 255, 0.07);
+    }
+
+    .agy-settings-header {
+      padding: 18px 24px 12px;
+      grid-template-columns: minmax(0, 1fr) 44px;
+    }
+
+    .agy-header-slot:first-child {
+      display: none;
+    }
+
+    .agy-settings-title {
+      text-align: left;
+      font-size: 20px;
+    }
+
+    .agy-settings-scroll {
+      padding: 6px 24px 24px;
+    }
+
+    /* Hide mobile-only back button on Desktop */
+    .agy-mobile-back-btn {
+      display: none;
+    }
+
+    /* Balanced 2-Column Bento Overview Grid on Desktop */
+    .agy-root-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .agy-root-grid .agy-section-label {
+      grid-column: 1 / -1;
+      padding: 4px 6px 0;
+    }
+
+    .agy-root-grid .agy-group-card {
+      border-radius: 20px;
+    }
+
+    .agy-root-grid .agy-plan-card {
+      grid-column: 1 / -1;
+    }
+  }
 }
 
 

@@ -185,43 +185,95 @@ export function SettingsModal({
         className="agy-settings-sheet"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Antigravity Centered Header with Circular Back & Close Buttons */}
-        <header className="agy-settings-header">
-          <div className="agy-header-slot">
-            {page !== 'root' && (
-              <button
-                id="btn-settings-back"
-                type="button"
-                className="agy-circle-btn"
-                onClick={() => setPage('root')}
-                aria-label={isEn ? 'Back to settings' : 'Kembali ke pengaturan'}
-              >
-                <ChevronLeft size={19} strokeWidth={2} />
-              </button>
-            )}
-          </div>
-          <h2 id="settings-modal-title" className="agy-settings-title">
-            {pageTitle}
-          </h2>
-          <div className="agy-header-slot agy-header-slot-end">
-            <button
-              id="btn-close-settings"
-              type="button"
-              className="agy-circle-btn"
-              onClick={onClose}
-              aria-label={isEn ? 'Close settings' : 'Tutup pengaturan'}
-            >
-              <X size={18} strokeWidth={2} />
-            </button>
-          </div>
-        </header>
+        <div className="agy-desktop-layout">
+          {/* Desktop Left Navigation Rail (hidden on mobile < 769px) */}
+          <aside className="agy-desktop-sidebar" aria-label={isEn ? 'Settings navigation' : 'Navigasi pengaturan'}>
+            <div className="agy-desktop-brand">
+              <span className="agy-avatar-ring agy-avatar-ring-sm" aria-hidden="true">
+                <span className="agy-avatar-inner">
+                  <Zap size={17} strokeWidth={2.2} />
+                </span>
+              </span>
+              <span className="agy-profile-meta">
+                <strong className="agy-desktop-brand-title">
+                  {isEn ? 'Settings' : 'Pengaturan'}
+                </strong>
+                <span className="agy-profile-sub">
+                  {isEn ? activeTierObj.labelEn : activeTierObj.labelId} · {completedExercises.length}/11
+                </span>
+              </span>
+            </div>
 
-        <div className="agy-settings-scroll">
-          {/* ==============================================================
-              ROOT VIEW — Grouped Rounded Cards matching Antigravity App UI
-             ============================================================== */}
-          {page === 'root' && (
-            <div className="agy-settings-stack">
+            <nav className="agy-desktop-nav">
+              {[
+                { id: 'root' as SettingsPageId, labelEn: 'Overview', labelId: 'Ringkasan', icon: Info },
+                { id: 'general' as SettingsPageId, labelEn: 'Language & learning', labelId: 'Bahasa & belajar', icon: Globe },
+                { id: 'standards' as SettingsPageId, labelEn: 'Electrical standards', labelId: 'Standar listrik', icon: ShieldCheck },
+                { id: 'appearance' as SettingsPageId, labelEn: 'Appearance & wires', labelId: 'Tampilan & kabel', icon: Contrast },
+                { id: 'ai' as SettingsPageId, labelEn: 'AI & agent network', labelId: 'AI & jaringan agen', icon: Bot },
+                { id: 'data' as SettingsPageId, labelEn: 'Projects & data', labelId: 'Proyek & data', icon: FolderOpen },
+                { id: 'licenses' as SettingsPageId, labelEn: 'Standards & credits', labelId: 'Standar & lisensi', icon: Sparkles },
+              ].map((item) => {
+                const Icon = item.icon
+                const isActive = page === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`agy-desktop-nav-item ${isActive ? 'is-active' : ''}`}
+                    onClick={() => setPage(item.id)}
+                  >
+                    <Icon size={17} strokeWidth={1.9} />
+                    <span>{isEn ? item.labelEn : item.labelId}</span>
+                  </button>
+                )
+              })}
+            </nav>
+
+            <div className="agy-desktop-sidebar-foot">
+              <span className="agy-mono-val">v2026.12.28</span>
+            </div>
+          </aside>
+
+          <div className="agy-desktop-main">
+            {/* Antigravity Centered Header with Circular Back & Close Buttons */}
+            <header className="agy-settings-header">
+              <div className="agy-header-slot">
+                {page !== 'root' && (
+                  <button
+                    id="btn-settings-back"
+                    type="button"
+                    className="agy-circle-btn agy-mobile-back-btn"
+                    onClick={() => setPage('root')}
+                    aria-label={isEn ? 'Back to settings' : 'Kembali ke pengaturan'}
+                  >
+                    <ChevronLeft size={19} strokeWidth={2} />
+                  </button>
+                )}
+              </div>
+              <h2 id="settings-modal-title" className="agy-settings-title">
+                {pageTitle}
+              </h2>
+              <div className="agy-header-slot agy-header-slot-end">
+                <button
+                  id="btn-close-settings"
+                  type="button"
+                  className="agy-circle-btn"
+                  onClick={onClose}
+                  aria-label={isEn ? 'Close settings' : 'Tutup pengaturan'}
+                >
+                  <X size={18} strokeWidth={2} />
+                </button>
+              </div>
+            </header>
+
+            <div className="agy-settings-scroll">
+              {/* ==============================================================
+                  ROOT VIEW — Grouped Rounded Cards matching Antigravity App UI
+                 ============================================================== */}
+              {page === 'root' && (
+                <div className="agy-settings-stack agy-root-grid">
               {/* Profile / Learning Mode Hero Card */}
               <div className="agy-group-card">
                 <button
@@ -895,6 +947,8 @@ export function SettingsModal({
               </div>
             </div>
           )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
