@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { ArrowLeftRight, Plus, Search, Sparkles, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeftRight, Plus, RotateCcw, Search, X } from 'lucide-react'
 import {
   CATALOG_CATEGORIES,
   LIGHTING_HARDWARE_CATALOG,
@@ -564,6 +564,28 @@ function HardwarePreviewVisual({
   return <MiniHardwarePreview kind={kind} />
 }
 
+const SEARCH_SYNONYMS: Record<string, string[]> = {
+  colokan: ['socket', 'stop kontak', 'steker', 'outlet'],
+  steker: ['socket', 'stop kontak', 'colokan'],
+  arde: ['pe-bus', 'ground', 'pe', 'earth'],
+  ground: ['pe-bus', 'arde', 'pe', 'elcb', 'rcbo'],
+  tangga: ['hotel', 'tukar', '2-way', 'cross', 'silang'],
+  pengaman: ['mcb', 'elcb', 'rcbo', 'spd', 'tor'],
+  kipas: ['fan', 'exhaust', 'ceiling-fan'],
+  taman: ['bollard', 'floodlight', 'pju', 'ldr', 'sorot'],
+  otomatis: ['pir', 'ldr', 'timer', 'smart', 'sensor'],
+  bel: ['bell', 'chime', 'lonceng'],
+  redup: ['dimmer'],
+}
+
+const QUICK_SEARCH_CHIPS = [
+  { id: 'saklar', labelId: 'Saklar', labelEn: 'Switch', queryId: 'saklar', queryEn: 'switch' },
+  { id: 'lampu', labelId: 'Lampu', labelEn: 'Lamp', queryId: 'lampu', queryEn: 'lamp' },
+  { id: 'socket', labelId: 'Stop Kontak', labelEn: 'Socket', queryId: 'stop kontak', queryEn: 'socket' },
+  { id: 'mcb', labelId: 'MCB / Pengaman', labelEn: 'MCB / Safety', queryId: 'pengaman', queryEn: 'mcb' },
+  { id: 'timer', labelId: 'Timer & Sensor', labelEn: 'Timer & Sensor', queryId: 'otomatis', queryEn: 'sensor' },
+]
+
 export function HardwarePickerModal({
   open,
   mode,
@@ -572,24 +594,63 @@ export function HardwarePickerModal({
   onSelect,
   onClose,
 }: HardwarePickerModalProps) {
-  const [activeCategory, setActiveCategory] = useState<CatalogCategoryId>('switches-mech')
+  const [activeCategory, setActiveCategory] = useState<'all' | CatalogCategoryId>('all')
   const [query, setQuery] = useState('')
   const [chosenWatts, setChosenWatts] = useState<Record<string, number>>({})
   const [inspectedId, setInspectedId] = useState<string | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus()
+    }, 40)
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, onClose])
 
   const filteredItems: HardwareCatalogItem[] = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (q) {
-      return LIGHTING_HARDWARE_CATALOG.filter(
-        (item) =>
-          item.nameEn.toLowerCase().includes(q) ||
-          item.nameId.toLowerCase().includes(q) ||
-          item.shortDescEn.toLowerCase().includes(q) ||
-          item.shortDescId.toLowerCase().includes(q) ||
-          item.standardBadge.toLowerCase().includes(q),
-      )
-    }
-    return LIGHTING_HARDWARE_CATALOG.filter((item) => item.category === activeCategory)
+    const raw = query.trim().toLowerCase()
+    const baseList =
+      activeCategory === 'all' || raw.length > 0
+        ? LIGHTING_HARDWARE_CATALOG
+        : LIGHTING_HARDWARE_CATALOG.filter((item) => item.category === activeCategory)
+
+    if (!raw) return baseList
+
+    const tokens = raw.split(/\s+/).filter(Boolean)
+    return baseList.filter((item) => {
+      const haystack = [
+        item.nameEn,
+        item.nameId,
+        item.shortDescEn,
+        item.shortDescId,
+        item.useCaseEn,
+        item.useCaseId,
+        item.coachEn,
+        item.coachId,
+        item.standardBadge,
+        item.kind,
+        item.category,
+        ...item.pins.map((p) => p.label),
+      ]
+        .join(' ')
+        .toLowerCase()
+
+      return tokens.every((tok) => {
+        if (haystack.includes(tok)) return true
+        const expanded = SEARCH_SYNONYMS[tok]
+        return expanded ? expanded.some((syn) => haystack.includes(syn)) : false
+      })
+    })
   }, [activeCategory, query])
 
   const inspectedItem: HardwareCatalogItem | undefined = useMemo(() => {
@@ -608,6 +669,7 @@ export function HardwarePickerModal({
   const inspectedHasStudio = Boolean(
     inspectedItem && STUDIO_PREVIEW_MAP[inspectedItem.kind],
   )
+  const hasQuery = query.trim().length > 0
 
   return (
     <div
@@ -617,7 +679,10 @@ export function HardwarePickerModal({
       aria-label={locale === 'en' ? 'Electrical Parts Catalog' : 'Katalog Alat Listrik'}
       onClick={onClose}
     >
-      <div className="hw-modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="hw-modal-card hw-modal-v2"
+        onClick={(e) => e.stopPropagation()}
+      >
         <header className="hw-modal-header">
           <div className="hw-modal-title-group">
             <span className="hw-modal-icon">
@@ -630,17 +695,17 @@ export function HardwarePickerModal({
                     ? `Swap Part${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                     : `Ganti Komponen${swapTargetLabel ? `: ${swapTargetLabel}` : ''}`
                   : locale === 'en'
-                    ? `Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} Parts)`
-                    : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} Komponen)`}
+                    ? `Electrical Parts Catalog`
+                    : `Katalog Alat Listrik`}
               </h2>
               <p className="hw-modal-sub">
                 {mode === 'swap'
                   ? locale === 'en'
-                    ? 'Pick any compatible switch, lamp, socket, or breaker to replace the selected part.'
-                    : 'Pilih saklar, lampu, stop kontak, atau MCB untuk mengganti komponen terpilih.'
+                    ? 'Search or filter to replace the selected part.'
+                    : 'Cari atau pilih kategori untuk mengganti komponen terpilih.'
                   : locale === 'en'
-                    ? 'Hover any card to inspect specs & terminals, pick wattage if applicable, then click to place.'
-                    : 'Arahkan kursor untuk melihat detail & terminal kabel, lalu klik untuk memasang ke papan.'}
+                    ? `${LIGHTING_HARDWARE_CATALOG.length} parts ready — search by name, function, or room.`
+                    : `${LIGHTING_HARDWARE_CATALOG.length} komponen siap pasang — cari nama alat, fungsi, atau ruangan.`}
               </p>
             </div>
           </div>
@@ -649,14 +714,96 @@ export function HardwarePickerModal({
             type="button"
             className="hw-modal-close"
             onClick={onClose}
-            aria-label="Close catalog"
+            aria-label={locale === 'en' ? 'Close catalog' : 'Tutup katalog'}
           >
             <X size={16} />
           </button>
         </header>
 
-        <div className="hw-modal-controls">
-          <div className="hw-cat-tabs" role="tablist">
+        {/* Prominent Search Hero + Quick Filter Chips + Category Tabs */}
+        <div className="hw-search-hero">
+          <div className="hw-search-bar-row">
+            <div className="hw-search-wrap hw-search-wrap-lg">
+              <Search size={16} className="hw-search-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                id="hw-catalog-search"
+                type="text"
+                className="hw-search-input hw-search-input-lg"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setInspectedId(null)
+                }}
+                placeholder={
+                  locale === 'en'
+                    ? 'Search switch, lamp, socket, MCB, timer, sensor...'
+                    : 'Cari saklar, lampu, colokan, MCB, timer, kipas, arde...'
+                }
+              />
+              {hasQuery && (
+                <button
+                  id="btn-clear-catalog-search"
+                  type="button"
+                  className="hw-search-clear"
+                  onClick={() => {
+                    setQuery('')
+                    setInspectedId(null)
+                    searchInputRef.current?.focus()
+                  }}
+                  aria-label={locale === 'en' ? 'Clear search' : 'Hapus pencarian'}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <span className="hw-result-badge" aria-live="polite">
+              {locale === 'en'
+                ? `${filteredItems.length} parts`
+                : `${filteredItems.length} alat`}
+            </span>
+          </div>
+
+          <div className="hw-quick-chips-row">
+            {QUICK_SEARCH_CHIPS.map((chip) => {
+              const targetQ = locale === 'en' ? chip.queryEn : chip.queryId
+              const isSelected = query.trim().toLowerCase() === targetQ
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className={`hw-quick-chip ${isSelected ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setQuery(isSelected ? '' : targetQ)
+                    setInspectedId(null)
+                  }}
+                >
+                  {locale === 'en' ? chip.labelEn : chip.labelId}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="hw-cat-tabs hw-cat-tabs-scroll" role="tablist">
+            <button
+              id="cat-tab-all"
+              type="button"
+              role="tab"
+              aria-selected={!hasQuery && activeCategory === 'all'}
+              className={
+                !hasQuery && activeCategory === 'all'
+                  ? 'hw-cat-tab hw-cat-tab-active'
+                  : 'hw-cat-tab'
+              }
+              onClick={() => {
+                setQuery('')
+                setActiveCategory('all')
+                setInspectedId(null)
+              }}
+            >
+              <span>{locale === 'en' ? 'All' : 'Semua'}</span>
+              <span className="hw-cat-count">{LIGHTING_HARDWARE_CATALOG.length}</span>
+            </button>
             {CATALOG_CATEGORIES.map((cat) => {
               const count = LIGHTING_HARDWARE_CATALOG.filter(
                 (i) => i.category === cat.id,
@@ -667,9 +814,9 @@ export function HardwarePickerModal({
                   id={`cat-tab-${cat.id}`}
                   type="button"
                   role="tab"
-                  aria-selected={!query && activeCategory === cat.id}
+                  aria-selected={!hasQuery && activeCategory === cat.id}
                   className={
-                    !query && activeCategory === cat.id
+                    !hasQuery && activeCategory === cat.id
                       ? 'hw-cat-tab hw-cat-tab-active'
                       : 'hw-cat-tab'
                   }
@@ -685,193 +832,185 @@ export function HardwarePickerModal({
               )
             })}
           </div>
-
-          <div className="hw-search-wrap">
-            <Search size={14} className="hw-search-icon" />
-            <input
-              id="hw-catalog-search"
-              type="search"
-              className="hw-search-input"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setInspectedId(null)
-              }}
-              placeholder={
-                locale === 'en'
-                  ? 'Search switch, lamp, PIR...'
-                  : 'Cari saklar, lampu, PIR...'
-              }
-            />
-          </div>
         </div>
 
-        {inspectedItem && (
-          <section
-            id="hw-detail-inspector"
-            className="hw-inspector"
-            aria-label={locale === 'en' ? 'Selected Component Inspector' : 'Detail Komponen Terpilih'}
-          >
-            <div
-              className={
-                inspectedHasStudio
-                  ? 'hw-inspector-stage hw-inspector-stage-studio'
-                  : 'hw-inspector-stage'
-              }
-            >
-              <HardwarePreviewVisual
-                key={inspectedItem.kind}
-                kind={inspectedItem.kind}
-                alt={locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
-              />
-            </div>
-
-            <div className="hw-inspector-info">
-              <div className="hw-inspector-top">
-                <strong className="hw-inspector-name">
-                  {locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
+        {/* 2-Column Split Workbench: Roomy Parts Grid (Left) + Sticky Inspector (Right) */}
+        <div className="hw-catalog-body">
+          <div className="hw-grid-pane">
+            {filteredItems.length === 0 ? (
+              <div className="hw-empty-state">
+                <Search size={26} className="hw-empty-icon" aria-hidden="true" />
+                <strong className="hw-empty-title">
+                  {locale === 'en'
+                    ? `No parts found for "${query.trim()}"`
+                    : `Komponen "${query.trim()}" tidak ditemukan`}
                 </strong>
-                <div className="hw-inspector-badges">
-                  {inspectedHasStudio && (
-                    <span className="hw-studio-pill">
-                      <Sparkles size={10} />
-                      <span>3D Studio</span>
-                    </span>
-                  )}
-                  <span className="hw-pin-chip hw-pin-phase">
+                <p className="hw-empty-desc">
+                  {locale === 'en'
+                    ? 'Try another keyword like switch, lamp, socket, MCB, timer, or sensor.'
+                    : 'Coba kata kunci lain seperti saklar, lampu, stop kontak, MCB, timer, atau kipas.'}
+                </p>
+                <button
+                  type="button"
+                  className="hw-empty-reset"
+                  onClick={() => {
+                    setQuery('')
+                    setActiveCategory('all')
+                    searchInputRef.current?.focus()
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  <span>{locale === 'en' ? 'Reset search' : 'Reset pencarian'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="hw-grid hw-grid-v2">
+                {filteredItems.map((item) => {
+                  const activeW = chosenWatts[item.id] ?? item.defaultWatts
+                  const hasStudio = Boolean(STUDIO_PREVIEW_MAP[item.kind])
+                  const isInspected = inspectedItem?.id === item.id
+                  return (
+                    <div
+                      key={item.id}
+                      id={`hw-card-${item.id}`}
+                      role="button"
+                      tabIndex={0}
+                      className={isInspected ? 'hw-card hw-card-v2 hw-card-inspected' : 'hw-card hw-card-v2'}
+                      onMouseEnter={() => setInspectedId(item.id)}
+                      onFocus={() => setInspectedId(item.id)}
+                      onClick={() => {
+                        onSelect(item.id, activeW)
+                        onClose()
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onSelect(item.id, activeW)
+                          onClose()
+                        }
+                      }}
+                    >
+                      <div
+                        className={
+                          hasStudio
+                            ? 'hw-card-preview hw-card-preview-studio'
+                            : 'hw-card-preview'
+                        }
+                      >
+                        <HardwarePreviewVisual
+                          kind={item.kind}
+                          alt={locale === 'en' ? item.nameEn : item.nameId}
+                        />
+                        <span className="hw-card-quick-add" aria-hidden="true">
+                          <Plus size={13} />
+                        </span>
+                      </div>
+                      <div className="hw-card-body">
+                        <strong className="hw-card-name">
+                          {locale === 'en' ? item.nameEn : item.nameId}
+                        </strong>
+                        <span className="hw-card-desc">
+                          {locale === 'en' ? item.shortDescEn : item.shortDescId}
+                        </span>
+                        <div className="hw-card-foot-row">
+                          <span className="hw-card-badge">
+                            {activeW ? `${activeW}W` : item.standardBadge}
+                          </span>
+                          <span className="hw-card-pin-count">
+                            {item.pins.length} {locale === 'en' ? 'pins' : 'pin'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {inspectedItem && (
+            <aside
+              id="hw-detail-inspector"
+              className="hw-inspector-side"
+              aria-label={locale === 'en' ? 'Selected Component Inspector' : 'Detail Komponen Terpilih'}
+            >
+              <div
+                className={
+                  inspectedHasStudio
+                    ? 'hw-inspector-stage-v2 hw-inspector-stage-studio'
+                    : 'hw-inspector-stage-v2'
+                }
+              >
+                <HardwarePreviewVisual
+                  key={inspectedItem.kind}
+                  kind={inspectedItem.kind}
+                  alt={locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
+                />
+              </div>
+
+              <div className="hw-inspector-side-body">
+                <div className="hw-inspector-side-head">
+                  <strong className="hw-inspector-name">
+                    {locale === 'en' ? inspectedItem.nameEn : inspectedItem.nameId}
+                  </strong>
+                  <span className="hw-inspector-spec-pill">
                     {inspectedWatts
                       ? `${inspectedWatts}W · ${inspectedItem.standardBadge}`
                       : inspectedItem.standardBadge}
                   </span>
                 </div>
-              </div>
 
-              <p className="hw-inspector-meta">
-                <strong>{locale === 'en' ? 'Use case:' : 'Penggunaan:'}</strong>{' '}
-                {locale === 'en' ? inspectedItem.useCaseEn : inspectedItem.useCaseId}
-              </p>
-
-              <p className="hw-inspector-tip">
-                {locale === 'en' ? inspectedItem.coachEn : inspectedItem.coachId}
-              </p>
-
-              <div className="hw-inspector-footer">
-                <div className="hw-card-pins">
-                  {inspectedItem.pins.map((p) => (
-                    <span key={p.id} className={getPinRoleClass(p.role)}>
-                      {p.label}
+                {inspectedItem.wattageOptions && inspectedItem.wattageOptions.length > 0 && (
+                  <div className="hw-inspector-section">
+                    <span className="hw-inspector-label">
+                      {locale === 'en' ? 'Select Power (Watt)' : 'Pilih Daya (Watt)'}
                     </span>
-                  ))}
-                </div>
-                <button
-                  id="btn-inspector-select"
-                  type="button"
-                  className="hw-inspector-action"
-                  onClick={() => {
-                    onSelect(inspectedItem.id, inspectedWatts)
-                    onClose()
-                  }}
-                >
-                  {mode === 'swap' ? <ArrowLeftRight size={13} /> : <Plus size={13} />}
-                  <span>
-                    {mode === 'swap'
-                      ? locale === 'en'
-                        ? 'Swap Now'
-                        : 'Ganti Sekarang'
-                      : locale === 'en'
-                        ? 'Add to Panel'
-                        : 'Pasang ke Panel'}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        <div className="hw-grid">
-          {filteredItems.map((item) => {
-            const activeW = chosenWatts[item.id] ?? item.defaultWatts
-            const hasStudio = Boolean(STUDIO_PREVIEW_MAP[item.kind])
-            const isInspected = inspectedItem?.id === item.id
-            return (
-              <div
-                key={item.id}
-                id={`hw-card-${item.id}`}
-                role="button"
-                tabIndex={0}
-                className={isInspected ? 'hw-card hw-card-inspected' : 'hw-card'}
-                onMouseEnter={() => setInspectedId(item.id)}
-                onFocus={() => setInspectedId(item.id)}
-                onClick={() => {
-                  onSelect(item.id, activeW)
-                  onClose()
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    onSelect(item.id, activeW)
-                    onClose()
-                  }
-                }}
-              >
-                <div
-                  className={
-                    hasStudio
-                      ? 'hw-card-preview hw-card-preview-studio'
-                      : 'hw-card-preview'
-                  }
-                >
-                  <HardwarePreviewVisual
-                    kind={item.kind}
-                    alt={locale === 'en' ? item.nameEn : item.nameId}
-                  />
-                </div>
-                <div className="hw-card-body">
-                  <div className="hw-card-meta-row">
-                    <span className="hw-card-badge">
-                      {activeW ? `${activeW}W · ${item.standardBadge}` : item.standardBadge}
-                    </span>
-                    {hasStudio && (
-                      <span className="hw-studio-pill">
-                        <Sparkles size={9} />
-                        <span>3D</span>
-                      </span>
-                    )}
-                  </div>
-                  <strong className="hw-card-name">
-                    {locale === 'en' ? item.nameEn : item.nameId}
-                  </strong>
-                  <span className="hw-card-desc">
-                    {locale === 'en' ? item.shortDescEn : item.shortDescId}
-                  </span>
-                  {item.wattageOptions && item.wattageOptions.length > 0 && (
-                    <div
-                      className="hw-watt-row"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {item.wattageOptions.map((w) => (
+                    <div className="hw-watt-row">
+                      {inspectedItem.wattageOptions.map((w) => (
                         <button
                           key={w}
-                          id={`hw-watt-${item.id}-${w}`}
+                          id={`hw-watt-${inspectedItem.id}-${w}`}
                           type="button"
                           className={
-                            activeW === w
+                            inspectedWatts === w
                               ? 'hw-watt-chip hw-watt-chip-active'
                               : 'hw-watt-chip'
                           }
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setInspectedId(item.id)
-                            setChosenWatts((prev) => ({ ...prev, [item.id]: w }))
-                          }}
+                          onClick={() =>
+                            setChosenWatts((prev) => ({ ...prev, [inspectedItem.id]: w }))
+                          }
                         >
                           {w}W
                         </button>
                       ))}
                     </div>
-                  )}
+                  </div>
+                )}
+
+                <div className="hw-inspector-section">
+                  <span className="hw-inspector-label">
+                    {locale === 'en' ? 'Common Use' : 'Penggunaan'}
+                  </span>
+                  <p className="hw-inspector-meta">
+                    {locale === 'en' ? inspectedItem.useCaseEn : inspectedItem.useCaseId}
+                  </p>
+                </div>
+
+                <div className="hw-inspector-section">
+                  <span className="hw-inspector-label">
+                    {locale === 'en' ? 'Wiring Tip' : 'Tips Pemasangan'}
+                  </span>
+                  <p className="hw-inspector-tip">
+                    {locale === 'en' ? inspectedItem.coachEn : inspectedItem.coachId}
+                  </p>
+                </div>
+
+                <div className="hw-inspector-section">
+                  <span className="hw-inspector-label">
+                    {locale === 'en' ? 'Terminals' : 'Terminal Kabel'}
+                  </span>
                   <div className="hw-card-pins">
-                    {item.pins.map((p) => (
+                    {inspectedItem.pins.map((p) => (
                       <span key={p.id} className={getPinRoleClass(p.role)}>
                         {p.label}
                       </span>
@@ -879,8 +1018,31 @@ export function HardwarePickerModal({
                   </div>
                 </div>
               </div>
-            )
-          })}
+
+              <div className="hw-inspector-side-footer">
+                <button
+                  id="btn-inspector-select"
+                  type="button"
+                  className="hw-inspector-action hw-inspector-action-full"
+                  onClick={() => {
+                    onSelect(inspectedItem.id, inspectedWatts)
+                    onClose()
+                  }}
+                >
+                  {mode === 'swap' ? <ArrowLeftRight size={14} /> : <Plus size={14} />}
+                  <span>
+                    {mode === 'swap'
+                      ? locale === 'en'
+                        ? 'Swap Component'
+                        : 'Ganti Sekarang'
+                      : locale === 'en'
+                        ? 'Add to Board'
+                        : 'Pasang ke Papan'}
+                  </span>
+                </button>
+              </div>
+            </aside>
+          )}
         </div>
       </div>
     </div>
