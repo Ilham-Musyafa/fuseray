@@ -39,6 +39,7 @@ import { WiringBoard25D } from './components/board/WiringBoard25D'
 import { ChunkErrorBoundary } from './components/common/ChunkErrorBoundary'
 import { MentorPanel } from './components/mentor/MentorPanel'
 import { LabReportPrint } from './components/report/LabReportPrint'
+import { ExercisePickerPopover } from './components/topbar/ExercisePickerPopover'
 import {
   buildShareableCircuitUrl,
   decodeCircuitShareHash,
@@ -79,7 +80,7 @@ import {
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from './store/useLabStore'
-import type { CircuitLoadoutJson, ExerciseId } from './types/circuit'
+import type { CircuitLoadoutJson } from './types/circuit'
 import {
   deleteSavedProject,
   listSavedProjects,
@@ -892,32 +893,14 @@ export function App() {
         </div>
 
         <div className="topbar-center">
-          <select
-            id="exercise-selector"
-            className="exercise-select"
-            aria-label={t.modulesHeading}
-            value={activeExercise}
-            onChange={(e) => {
-              const nextId = e.target.value as ExerciseId
-              const meta = EXERCISES.find((ex) => ex.id === nextId)
-              if (meta && meta.ready) {
-                setActiveExercise(meta.id, meta.moduleId)
-              }
-            }}
-          >
-            {EXERCISES.map((ex) => (
-              <option key={ex.id} value={ex.id} disabled={!ex.ready}>
-                {completedExercises.includes(ex.id) ? '✓ ' : ''}
-                {ex.moduleId === 'lighting'
-                  ? `Level ${ex.level} · `
-                  : locale === 'en'
-                    ? 'Industry · '
-                    : 'Industri · '}
-                {locale === 'en' ? ex.titleEn : ex.titleId}
-                {!ex.ready ? ` (${t.comingSoon})` : ''}
-              </option>
-            ))}
-          </select>
+          <ExercisePickerPopover
+            locale={locale}
+            activeExercise={activeExercise}
+            completedExercises={completedExercises}
+            ariaLabel={t.modulesHeading}
+            comingSoonLabel={t.comingSoon}
+            onSelect={(id, moduleId) => setActiveExercise(id, moduleId)}
+          />
 
           <button
             ref={mobilePresetsBtnRef}
