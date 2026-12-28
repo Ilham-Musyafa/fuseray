@@ -1,29 +1,27 @@
 import { useRef, useState } from 'react'
 import {
   Activity,
-  Bot,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Compass,
   Crosshair,
   Download,
   Gauge,
   Globe,
-  GraduationCap,
-  HelpCircle,
   MessageSquare,
   MoreHorizontal,
   Paintbrush,
   Palette,
-  PanelRightClose,
   Power,
   RotateCcw,
   Send,
-  ShieldAlert,
   Sparkles,
   Target,
   Trash2,
   Wrench,
+  X,
   Zap,
 } from 'lucide-react'
 import {
@@ -33,7 +31,6 @@ import {
 } from '../../agents/mentorPipeline'
 import {
   askSocraticMentor,
-  buildQuickPromptChips,
   type SocraticChatMessage,
   type SocraticToolSuggestion,
 } from '../../agents/socraticMentor'
@@ -48,6 +45,10 @@ import type {
   MentorTabId,
   SimulationResult,
 } from '../../types/circuit'
+import {
+  buildUnifiedIssueCards,
+  getContextualMentorChips,
+} from './mentorCopy'
 
 interface MentorPanelProps {
   sim: SimulationResult
@@ -110,22 +111,45 @@ export function MentorPanel({
   const [chatMessages, setChatMessages] = useState<SocraticChatMessage[]>([])
   const [chatInput, setChatInput] = useState('')
   const [devMenuOpen, setDevMenuOpen] = useState(false)
+  const [showTechDetail, setShowTechDetail] = useState(false)
   const [isChatLoading, setIsChatLoading] = useState(false)
   const [wireStudioOverride, setWireStudioOverride] = useState<{
     tab: MentorTabId
     open: boolean
   } | null>(null)
+  const [activeIssueId, setActiveIssueId] = useState<string | null>(null)
+  const [openPuilCardId, setOpenPuilCardId] = useState<string | null>(null)
+  const [peakTracker, setPeakTracker] = useState<{
+    exercise: string
+    peak: number
+  }>({ exercise: activeExercise, peak: 0 })
+  const [mobileSheetSnap, setMobileSheetSnap] = useState<'mini' | 'half' | 'full'>('half')
   const chatEndRef = useRef<HTMLDivElement | null>(null)
 
   const t = TRANSLATIONS[locale]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
-  const quickChips = buildQuickPromptChips(
-    components,
+
+  const issueCards = buildUnifiedIssueCards(
     sim,
-    selectedComponentId,
-    wires.length,
-    activeScenario,
+    report?.troubleshooter.steps ?? [],
+    components,
+    getDiagnosticFocusPins,
+    locale,
   )
+  const contextualChips = getContextualMentorChips(sim, locale)
+
+  // Render-time derived peak tracker (React Compiler clean, zero cascading effects)
+  if (peakTracker.exercise !== activeExercise) {
+    setPeakTracker({ exercise: activeExercise, peak: issueCards.length })
+    setActiveIssueId(null)
+    setOpenPuilCardId(null)
+  } else if (issueCards.length > peakTracker.peak) {
+    setPeakTracker({ exercise: activeExercise, peak: issueCards.length })
+  }
+  const peakIssueCount =
+    peakTracker.exercise === activeExercise
+      ? Math.max(peakTracker.peak, issueCards.length)
+      : issueCards.length
 
   const sendSocraticQuestion = async (rawQuestion: string) => {
     const trimmed = rawQuestion.trim()
@@ -192,8 +216,8 @@ export function MentorPanel({
   }
 
   const getSuggestedToolLabel = (tool: SocraticToolSuggestion) => {
-    if (tool === 'testpen') return locale === 'en' ? 'Open Testpen' : 'Aktifkan Testpen'
-    if (tool === 'avo') return locale === 'en' ? 'Open AVO Meter' : 'Buka AVO Meter'
+    if (tool === 'testpen') return locale === 'en' ? 'Open Testpen' : 'Aktifkan Tespen'
+    if (tool === 'avo') return locale === 'en' ? 'Open Multimeter' : 'Buka Multimeter'
     if (tool === 'guide') return locale === 'en' ? 'Start Step Guide' : 'Nyalakan Panduan'
     return locale === 'en' ? 'Toggle Main MCB' : 'Ubah Saklar MCB'
   }
@@ -204,51 +228,45 @@ export function MentorPanel({
     setHighlightedPins(alreadyFocused ? [] : pins)
   }
 
-  const issueCount = sim.violations.length + sim.diagnostics.length
-  const primaryTabs: { id: MentorTabId; label: string; badge?: number }[] = [
-    { id: 'inspector', label: t.tabInspector },
-    {
-      id: 'troubleshooter',
-      label: t.tabTroubleshooter,
-      badge: issueCount > 0 ? issueCount : undefined,
-    },
-    { id: 'coach', label: locale === 'en' ? 'Ask AI' : 'Tanya AI' },
-  ]
+  // Unified 2-tab architecture: Masalah (inspector/troubleshooter) | Percakapan (coach)
+  const effectiveTab: 'issues' | 'chat' | 'trace' =
+    activeMentorTab === 'trace'
+      ? 'trace'
+      : activeMentorTab === 'coach'
+        ? 'chat'
+        : 'issues'
 
   const score = report?.inspector.complianceScore ?? 0
-  const risk = report?.inspector.riskLevel ?? 'SAFE'
+  const statusTone: 'amber' | 'blue' | 'green' =
+    score < 50 ? 'amber' : score < 90 ? 'blue' : 'green'
 
-  const scoreColor =
-    risk === 'CRITICAL'
-      ? 'var(--status-danger)'
-      : risk === 'WARNING'
-        ? 'var(--accent-ray)'
-        : 'var(--status-safe)'
+  const statusPillText =
+    statusTone === 'amber'
+      ? locale === 'en'
+        ? `Score ${score} · Needs fix`
+        : `Skor ${score} · Perlu diperbaiki`
+      : statusTone === 'blue'
+        ? locale === 'en'
+          ? `Score ${score} · Almost there`
+          : `Skor ${score} · Hampir benar`
+        : locale === 'en'
+          ? `Score ${score} · Safe`
+          : `Skor ${score} · Aman`
 
-  const riskLabel =
-    locale === 'en'
-      ? risk
-      : risk === 'CRITICAL'
-        ? 'BAHAYA'
-        : risk === 'WARNING'
-          ? 'PERINGATAN'
-          : 'AMAN'
+  const totalTracked = Math.max(peakIssueCount, issueCards.length)
+  const fixedCount = Math.max(0, totalTracked - issueCards.length)
+  const progressPct =
+    totalTracked > 0
+      ? Math.round((fixedCount / totalTracked) * 100)
+      : score >= 90
+        ? 100
+        : 0
 
-  const formatHumanPinList = (pinKeys: string[], separator = ' · '): string =>
-    pinKeys
-      .map((key) => {
-        const [compId, pinId] = key.split(':')
-        if (!compId || !pinId) return key
-        const comp = components.find((c) => c.id === compId)
-        if (!comp) return key
-        const pin = comp.pins.find((p) => p.id === pinId)
-        const compName = (locale === 'en' ? comp.labelEn : comp.labelId)
-          .replace(/\s*\([^)]*\)/g, '')
-          .trim()
-        const pinLabel = pin?.label ?? (pinId === 'COM' ? 'IN' : pinId)
-        return `${compName} (${pinLabel})`
-      })
-      .join(separator)
+  const isAllSafe =
+    Boolean(report) &&
+    score >= 90 &&
+    sim.violations.length === 0 &&
+    wires.length > 0
 
   const troubleshooterBadge =
     report?.troubleshooter.provider === 'adaption-api'
@@ -267,46 +285,57 @@ export function MentorPanel({
         ? wireStudioOverride.open
         : false
 
+  const cycleMobileSheet = () => {
+    setMobileSheetSnap((prev) =>
+      prev === 'mini' ? 'half' : prev === 'half' ? 'full' : 'mini',
+    )
+  }
+
   return (
     <aside
-      className="floating-mentor"
+      className="floating-mentor mentor-editorial"
       data-mobile-view={mobileView}
       data-collapsed={isCollapsed ? 'true' : 'false'}
+      data-sheet-snap={mobileSheetSnap}
       aria-label={t.mentorHeading}
     >
       <div className="mentor-core-wrap">
-        <div className="mentor-header-block mentor-header-calm">
+        {/* Mobile 3-Position Bottom Sheet Handle (<768px) */}
+        <button
+          type="button"
+          className="mentor-sheet-handle"
+          onClick={cycleMobileSheet}
+          aria-label={
+            locale === 'en' ? 'Resize Mentor AI panel' : 'Ubah tinggi panel Mentor AI'
+          }
+        >
+          <span className="mentor-sheet-pill" aria-hidden="true" />
+        </button>
+
+        {/* Style A Clean Editorial Header */}
+        <div className="mentor-header-block mentor-editorial-header">
           <div className="mentor-head">
             <h2 className="mentor-title">
-              <Bot size={16} color="var(--accent-primary)" aria-hidden="true" />
-              <span>{t.mentorHeading}</span>
+              <Sparkles
+                size={16}
+                color="var(--accent-primary)"
+                aria-hidden="true"
+              />
+              <span>Mentor AI</span>
             </h2>
             <div className="mentor-head-actions">
-              {report && (
-                <span
-                  className="mentor-inline-score"
-                  style={{
-                    color: scoreColor,
-                    borderColor: `color-mix(in srgb, ${scoreColor} 32%, transparent)`,
-                    backgroundColor: `color-mix(in srgb, ${scoreColor} 10%, transparent)`,
-                  }}
-                  title={locale === 'en' ? 'Safety Compliance Score' : 'Skor Keamanan Listrik'}
-                >
-                  {score} · {riskLabel}
-                </span>
-              )}
               <div className="mentor-more-wrap">
                 <button
                   id="btn-mentor-more"
                   type="button"
-                  className="mentor-icon-btn"
+                  className="mentor-icon-btn mentor-header-icon-btn"
                   aria-haspopup="menu"
                   aria-expanded={devMenuOpen}
                   onClick={() => setDevMenuOpen((v) => !v)}
-                  title={locale === 'en' ? 'More AI & Developer tools' : 'Opsi AI & Pengembang'}
-                  aria-label={locale === 'en' ? 'More AI options' : 'Opsi AI lainnya'}
+                  title={locale === 'en' ? 'More options' : 'Opsi lainnya'}
+                  aria-label={locale === 'en' ? 'More options' : 'Opsi lainnya'}
                 >
-                  <MoreHorizontal size={14} />
+                  <MoreHorizontal size={16} />
                 </button>
                 {devMenuOpen && (
                   <div
@@ -330,8 +359,32 @@ export function MentorPanel({
                         {isRunning
                           ? '...'
                           : locale === 'en'
-                            ? 'Re-analyze Circuit'
-                            : 'Analisis Ulang'}
+                            ? 'Re-check Circuit'
+                            : 'Cek Ulang Rangkaian'}
+                      </span>
+                    </button>
+                    <button
+                      id="btn-toggle-tech-detail"
+                      type="button"
+                      role="menuitem"
+                      className="dock-menu-item"
+                      onClick={() => {
+                        setDevMenuOpen(false)
+                        setShowTechDetail((v) => !v)
+                        if (effectiveTab !== 'issues') {
+                          setActiveMentorTab('inspector')
+                        }
+                      }}
+                    >
+                      <Wrench size={13} />
+                      <span>
+                        {showTechDetail
+                          ? locale === 'en'
+                            ? 'Hide Technical Detail'
+                            : 'Sembunyikan Detail Teknis'
+                          : locale === 'en'
+                            ? 'Technical Detail'
+                            : 'Detail Teknis'}
                       </span>
                     </button>
                     <button
@@ -379,55 +432,92 @@ export function MentorPanel({
                 <button
                   id="btn-collapse-mentor"
                   type="button"
-                  className="mentor-icon-btn mentor-collapse-desktop"
+                  className="mentor-icon-btn mentor-header-icon-btn mentor-collapse-desktop"
                   onClick={onToggleCollapse}
-                  title={
-                    locale === 'en'
-                      ? 'Collapse AI Mentor sidebar for wider board'
-                      : 'Lipat panel Mentor AI agar papan lebih lebar'
-                  }
-                  aria-label={
-                    locale === 'en'
-                      ? 'Collapse AI Mentor panel'
-                      : 'Lipat panel Mentor AI'
-                  }
+                  title={locale === 'en' ? 'Close Mentor' : 'Tutup Mentor'}
+                  aria-label={locale === 'en' ? 'Close Mentor' : 'Tutup Mentor'}
                 >
-                  <PanelRightClose size={14} />
+                  <X size={16} />
                 </button>
               )}
             </div>
           </div>
+          {report && (
+            <div className="mentor-status-row">
+              <span
+                className={`mentor-status-pill tone-${statusTone}`}
+                aria-live="polite"
+              >
+                {statusTone === 'green' ? (
+                  <Check size={12} strokeWidth={2.5} aria-hidden="true" />
+                ) : (
+                  <span className="mentor-status-dot" aria-hidden="true" />
+                )}
+                <span>{statusPillText}</span>
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* 3 Clean Primary Tabs */}
+        {/* Clean Progress Strip (0 dari 3 masalah diperbaiki) */}
+        {report && totalTracked > 0 && !isAllSafe && (
+          <div className="mentor-progress-strip" aria-live="polite">
+            <span className="mentor-progress-label">
+              {locale === 'en'
+                ? `${fixedCount} of ${totalTracked} issues fixed`
+                : `${fixedCount} dari ${totalTracked} masalah diperbaiki`}
+            </span>
+            <div className="mentor-progress-track" aria-hidden="true">
+              <div
+                className="mentor-progress-fill"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Style A: 2 Clean Underline Tabs (Masalah | Percakapan) */}
         <div
-          className="mentor-tabs mentor-tabs-3"
+          className="mentor-underline-tabs"
           role="tablist"
           aria-label={t.mentorHeading}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault()
+              setActiveMentorTab(effectiveTab === 'issues' ? 'coach' : 'inspector')
+            }
+          }}
         >
-          {primaryTabs.map((tab) => (
-            <button
-              key={tab.id}
-              id={`mentor-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              className="mentor-tab"
-              aria-selected={activeMentorTab === tab.id}
-              onClick={() => setActiveMentorTab(tab.id)}
-            >
-              <span>{tab.label}</span>
-              {tab.badge !== undefined && (
-                <span className="mentor-tab-badge" aria-hidden="true">
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          ))}
+          <button
+            id="mentor-tab-inspector"
+            type="button"
+            role="tab"
+            className="mentor-underline-tab"
+            aria-selected={effectiveTab === 'issues'}
+            onClick={() => setActiveMentorTab('inspector')}
+          >
+            {locale === 'en'
+              ? `Issues${issueCards.length > 0 ? ` (${issueCards.length})` : ''}`
+              : `Masalah${issueCards.length > 0 ? ` (${issueCards.length})` : ''}`}
+          </button>
+          <button
+            id="mentor-tab-coach"
+            type="button"
+            role="tab"
+            className="mentor-underline-tab"
+            aria-selected={effectiveTab === 'chat'}
+            onClick={() => setActiveMentorTab('coach')}
+          >
+            {locale === 'en' ? 'Chat' : 'Percakapan'}
+            {chatMessages.length > 0 && (
+              <span className="mentor-chat-dot" aria-hidden="true" />
+            )}
+          </button>
         </div>
 
-        {/* TAB 1: INSPECTOR */}
-        {activeMentorTab === 'inspector' && report && (
-          <div className="agent-stack" role="tabpanel">
+        {/* TAB 1: MASALAH (Unified Problem + Fix Cards) */}
+        {effectiveTab === 'issues' && (
+          <div className="agent-stack mentor-issues-stack" role="tabpanel">
             {activeScenario && (
               <div
                 className={`mentor-scenario-card ${activeScenario.passed ? 'mentor-scenario-passed' : ''}`}
@@ -460,7 +550,7 @@ export function MentorPanel({
                 {!activeScenario.passed && (
                   <button
                     type="button"
-                    className="diag-pin-btn"
+                    className="mentor-btn-outline mentor-btn-sm"
                     onClick={() => {
                       setActiveMentorTab('coach')
                       void sendSocraticQuestion(
@@ -470,429 +560,350 @@ export function MentorPanel({
                       )
                     }}
                   >
-                    <MessageSquare size={11} />
+                    <MessageSquare size={12} />
                     <span>
                       {locale === 'en'
-                        ? 'Ask AI about this exercise'
-                        : 'Tanya AI soal ini'}
+                        ? 'Ask about this exercise'
+                        : 'Tanya soal ini'}
                     </span>
                   </button>
                 )}
               </div>
             )}
 
-            <article
-              className="mentor-calm-status"
-              style={{ borderInlineStartColor: scoreColor }}
-            >
-              <h3 className="mentor-calm-title">
-                <ShieldAlert size={14} color={scoreColor} aria-hidden="true" />
-                <span>
-                  {locale === 'en' ? 'Safety Summary' : 'Ringkasan Keamanan'}
-                </span>
-              </h3>
-              <p className="agent-card-desc">
-                {locale === 'en'
-                  ? report.inspector.summaryEn
-                  : report.inspector.summaryId}
-              </p>
-            </article>
-
-            {sim.violations.map((v) => {
-              const isFocused =
-                v.affectedPins.length > 0 &&
-                v.affectedPins.every((p) => highlightedPins.includes(p))
-              return (
-                <div
-                  key={v.code}
-                  className={`violation-item ${
-                    v.severity === 'error'
-                      ? 'violation-error'
-                      : 'violation-warning'
-                  }`}
-                >
-                  <span className="violation-title">
-                    {locale === 'en' ? v.titleEn : v.titleId}
+            {/* Optional Technical Detail (tucked under ⋯ menu so Analisis Lokal never clutters main UI) */}
+            {showTechDetail && report && (
+              <div className="mentor-tech-drawer">
+                <div className="mentor-tech-head">
+                  <span>
+                    {locale === 'en' ? 'Why did this happen?' : 'Kenapa ini terjadi?'}
                   </span>
-                  <span>{locale === 'en' ? v.detailEn : v.detailId}</span>
-                  {v.affectedPins.length > 0 && (
-                    <button
-                      type="button"
-                      className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
-                      onClick={() => toggleFocusPins(v.affectedPins)}
-                    >
-                      <Crosshair size={12} />
-                      <span>
-                        {locale === 'en'
-                          ? `Highlight: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`
-                          : `Sorot Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`}
-                      </span>
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-
-            {sim.violations.length === 0 &&
-              sim.diagnostics.map((d, idx) => {
-                const focusPins = getDiagnosticFocusPins(d, components)
-                const isFocused =
-                  focusPins.length > 0 &&
-                  focusPins.every((p) => highlightedPins.includes(p))
-                return (
-                  <div
-                    key={`${d.code}-${d.componentId}-${idx}`}
-                    className={`violation-item ${
-                      d.severity === 'warning'
-                        ? 'violation-warning'
-                        : 'diagnostic-info-item'
-                    }`}
-                  >
-                    <span className="violation-title">
-                      {locale === 'en' ? d.titleEn : d.titleId}
-                    </span>
-                    <span>{locale === 'en' ? d.detailEn : d.detailId}</span>
-                    {focusPins.length > 0 && (
-                      <button
-                        type="button"
-                        className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
-                        onClick={() => toggleFocusPins(focusPins)}
-                      >
-                        <Crosshair size={12} />
-                        <span>
-                          {locale === 'en'
-                            ? `Highlight: ${formatHumanPinList(focusPins, ', ')}`
-                            : `Sorot Pin: ${formatHumanPinList(focusPins, ', ')}`}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-
-            {(sim.violations.length > 0 || sim.diagnostics.length > 0) && (
-              <button
-                type="button"
-                className="next-action-btn"
-                onClick={() => setActiveMentorTab('troubleshooter')}
-              >
-                <span>
-                  {locale === 'en'
-                    ? 'Open Step-by-Step Fix Plan'
-                    : 'Lihat Langkah Perbaikan Pin'}
-                </span>
-                <ChevronRight size={15} />
-              </button>
-            )}
-
-            <button
-              id="btn-inspector-ask-ai"
-              type="button"
-              className="ask-ai-shortcut-btn"
-              onClick={() => setActiveMentorTab('coach')}
-            >
-              <MessageSquare size={14} />
-              <span>
-                {locale === 'en'
-                  ? 'Ask AI Electrician (Guided Q&A)'
-                  : 'Tanya Teknisi AI (Belajar Bertahap)'}
-              </span>
-            </button>
-          </div>
-        )}
-
-        {/* TAB 2: FAULT TROUBLESHOOTER */}
-        {activeMentorTab === 'troubleshooter' && report && (
-          <div className="agent-stack" role="tabpanel">
-            <article className="agent-card agent-card-active">
-              <div className="mentor-head">
-                <h3 className="agent-card-title">
-                  <Wrench size={15} color="#2563EB" aria-hidden="true" />
-                  {t.agent2Title}
-                </h3>
-                <span
-                  className={
-                    troubleshooterBadge.isLive
-                      ? 'provider-badge provider-badge-live'
-                      : 'provider-badge'
-                  }
-                >
-                  {troubleshooterBadge.label}
-                </span>
-              </div>
-              <p className="agent-card-desc">
-                {locale === 'en'
-                  ? report.troubleshooter.rootCauseEn
-                  : report.troubleshooter.rootCauseId}
-              </p>
-            </article>
-
-            <div className="repair-list">
-              {report.troubleshooter.steps.map((step, idx) => {
-                const isFocused =
-                  step.focusPins.length > 0 &&
-                  step.focusPins.every((p) => highlightedPins.includes(p))
-
-                return (
-                  <button
-                    key={step.id}
-                    type="button"
-                    className={`repair-step-btn ${isFocused ? 'repair-step-active' : ''}`}
-                    onClick={() => toggleFocusPins(step.focusPins)}
-                  >
-                    <span className="repair-step-num">{idx + 1}</span>
-                    <span className="repair-step-body">
-                      <span>
-                        {locale === 'en' ? step.actionEn : step.actionId}
-                      </span>
-                      {step.focusPins.length > 0 && (
-                        <span className="repair-pin-hint">
-                          <Crosshair size={11} />
-                          {formatHumanPinList(step.focusPins)}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: INTERACTIVE SOCRATIC AI ELECTRICIAN & LAB COACH */}
-        {activeMentorTab === 'coach' && report && (
-          <div className="agent-stack agent-stack-chat" role="tabpanel">
-            <section
-              id="socratic-chat-section"
-              className="socratic-chat-section"
-              aria-label={
-                locale === 'en' ? 'Ask AI Electrician' : 'Tanya Teknisi AI'
-              }
-            >
-              <div className="socratic-head">
-                <div className="socratic-head-title">
-                  <GraduationCap
-                    size={15}
-                    color="#16A34A"
-                    aria-hidden="true"
-                  />
-                  <strong>
-                    {locale === 'en'
-                      ? 'Ask AI Electrician'
-                      : 'Tanya Teknisi AI'}
-                  </strong>
-                </div>
-                {chatMessages.length > 0 && (
-                  <button
-                    id="btn-clear-socratic-chat"
-                    type="button"
-                    className="socratic-clear-btn"
-                    onClick={() => setChatMessages([])}
-                    title={locale === 'en' ? 'Clear chat' : 'Bersihkan obrolan'}
-                  >
-                    <Trash2 size={11} />
-                    <span>{locale === 'en' ? 'Clear' : 'Hapus'}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Context-Aware Lighting Quick-Ask Prompt Chips */}
-              <div className="socratic-chips-row">
-                {quickChips.map((chip) => (
-                  <button
-                    key={chip.id}
-                    id={chip.id}
-                    type="button"
-                    className="socratic-chip"
-                    disabled={isChatLoading}
-                    onClick={() =>
-                      void sendSocraticQuestion(
-                        locale === 'en' ? chip.questionEn : chip.questionId,
-                      )
+                  <span
+                    className={
+                      troubleshooterBadge.isLive
+                        ? 'provider-badge provider-badge-live'
+                        : 'provider-badge'
                     }
                   >
-                    <HelpCircle size={11} />
-                    <span>{locale === 'en' ? chip.labelEn : chip.labelId}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Live Circuit-Grounded Socratic Conversation Thread */}
-              <div id="socratic-chat-messages" className="socratic-thread">
-                {chatMessages.length === 0 ? (
-                  <div className="socratic-empty-tip">
-                    <p>
-                      {locale === 'en' ? report.coach.tipEn : report.coach.tipId}
-                    </p>
-                    <span>
-                      {locale === 'en'
-                        ? 'Tap a question above or type anything — I inspect your live lighting board, MCB Watt limit, and highlight pins.'
-                        : 'Klik pertanyaan cepat di atas atau ketik apa saja — saya membaca rangkaian penerangan, batas Watt MCB, dan menyorot pin langsung.'}
-                    </span>
-                  </div>
-                ) : (
-                  chatMessages.map((msg) =>
-                    msg.role === 'user' ? (
-                      <div key={msg.id} className="socratic-msg-user">
-                        {msg.text}
-                      </div>
-                    ) : (
-                      <div key={msg.id} className="socratic-msg-ai">
-                        <div className="socratic-msg-meta">
-                          <span
-                            className={
-                              msg.provider === 'adaption-api' ||
-                              msg.provider === 'gemini-live'
-                                ? 'provider-badge provider-badge-live'
-                                : 'provider-badge'
-                            }
-                          >
-                            {msg.provider === 'adaption-api'
-                              ? 'Adaption Live'
-                              : msg.provider === 'gemini-live'
-                                ? 'Gemini Live'
-                                : locale === 'en'
-                                  ? 'Local Mentor'
-                                  : 'Mentor Lokal'}
-                          </span>
-                          {msg.referencedRule && (
-                            <span className="socratic-rule-pill">
-                              {msg.referencedRule}
-                            </span>
-                          )}
-                        </div>
-                        <p className="socratic-answer-text">{msg.text}</p>
-                        {msg.socraticQuestion && (
-                          <div className="socratic-question-box">
-                            <strong>💡 </strong>
-                            <span>{msg.socraticQuestion}</span>
-                          </div>
-                        )}
-                        {((msg.focusPins && msg.focusPins.length > 0) ||
-                          msg.suggestedTool) && (
-                          <div className="socratic-actions-row">
-                            {msg.focusPins && msg.focusPins.length > 0 && (
-                              <button
-                                type="button"
-                                className="socratic-pin-btn"
-                                onClick={() => toggleFocusPins(msg.focusPins!)}
-                              >
-                                <Crosshair size={11} />
-                                <span>
-                                  {locale === 'en'
-                                    ? `Highlight (${msg.focusPins.join(', ')})`
-                                    : `Sorot (${msg.focusPins.join(', ')})`}
-                                </span>
-                              </button>
-                            )}
-                            {msg.suggestedTool && (
-                              <button
-                                type="button"
-                                className="socratic-tool-btn"
-                                onClick={() =>
-                                  triggerSuggestedTool(msg.suggestedTool!)
-                                }
-                              >
-                                {msg.suggestedTool === 'testpen' && (
-                                  <Zap size={11} />
-                                )}
-                                {msg.suggestedTool === 'avo' && (
-                                  <Gauge size={11} />
-                                )}
-                                {msg.suggestedTool === 'guide' && (
-                                  <Compass size={11} />
-                                )}
-                                {msg.suggestedTool === 'mcb' && (
-                                  <Power size={11} />
-                                )}
-                                <span>
-                                  {getSuggestedToolLabel(msg.suggestedTool)}
-                                </span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ),
-                  )
-                )}
-                {isChatLoading && (
-                  <div className="socratic-typing">
-                    {locale === 'en'
-                      ? 'Checking your live circuit...'
-                      : 'Memeriksa rangkaian live...'}
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-
-              <form
-                className="socratic-input-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void sendSocraticQuestion(chatInput)
-                }}
-              >
-                <input
-                  id="socratic-chat-input"
-                  type="text"
-                  className="socratic-input"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder={
-                    locale === 'en'
-                      ? 'Ask about wiring, MCB, or lamps...'
-                      : 'Tanya soal kabel, MCB, atau lampu...'
-                  }
-                  disabled={isChatLoading}
-                />
-                <button
-                  id="socratic-chat-send"
-                  type="submit"
-                  className="socratic-send-btn"
-                  disabled={isChatLoading || chatInput.trim().length === 0}
-                  aria-label={
-                    locale === 'en' ? 'Send question' : 'Kirim pertanyaan'
-                  }
-                >
-                  <Send size={13} />
-                </button>
-              </form>
-            </section>
-
-            {report.coach.nextExerciseId && (
-              <article className="agent-card">
-                <h3 className="agent-card-title">
-                  <Sparkles
-                    size={14}
-                    color="var(--accent-ray)"
-                    aria-hidden="true"
-                  />
-                  {locale === 'en' ? 'Next Challenge' : 'Tantangan Berikutnya'}
-                </h3>
-                <p className="agent-card-desc">
+                    {troubleshooterBadge.label}
+                  </span>
+                </div>
+                <p className="mentor-tech-body">
                   {locale === 'en'
-                    ? report.coach.nextChallengeEn
-                    : report.coach.nextChallengeId}
+                    ? report.troubleshooter.rootCauseEn
+                    : report.troubleshooter.rootCauseId}
                 </p>
-                <button
-                  type="button"
-                  className="next-action-btn"
-                  onClick={() => {
-                    const nextId = report.coach.nextExerciseId!
-                    const meta = EXERCISES.find((ex) => ex.id === nextId)
-                    setActiveExercise(nextId, meta?.moduleId ?? 'lighting')
-                  }}
-                >
+              </div>
+            )}
+
+            {/* Loading Skeleton State */}
+            {isRunning && (
+              <div className="mentor-skeleton-stack" aria-busy="true">
+                <div className="mentor-skeleton-card" />
+                <div className="mentor-skeleton-card" />
+                <div className="mentor-skeleton-card" />
+              </div>
+            )}
+
+            {/* All Safe Success Card */}
+            {!isRunning && isAllSafe && (
+              <div className="mentor-success-card" role="status">
+                <div className="mentor-success-title">
+                  <CheckCircle2 size={18} color="#16A34A" aria-hidden="true" />
                   <span>
                     {locale === 'en'
-                      ? 'Start Next Module'
-                      : 'Mulai Latihan Berikutnya'}
+                      ? `Circuit safe! Score ${score}`
+                      : `Rangkaian aman! Skor ${score}`}
                   </span>
-                  <ChevronRight size={15} />
-                </button>
-              </article>
+                </div>
+                <p className="mentor-success-desc">
+                  {locale === 'en'
+                    ? 'All Phase, Neutral, and Ground connections meet electrical safety standards.'
+                    : 'Semua jalur Kabel Fasa, Netral, dan Arde sudah sesuai standar keselamatan.'}
+                </p>
+                {report?.coach.nextExerciseId && (
+                  <button
+                    type="button"
+                    className="mentor-btn-primary"
+                    onClick={() => {
+                      const nextId = report.coach.nextExerciseId!
+                      const meta = EXERCISES.find((ex) => ex.id === nextId)
+                      setActiveExercise(nextId, meta?.moduleId ?? 'lighting')
+                    }}
+                  >
+                    <span>
+                      {locale === 'en'
+                        ? 'Try next challenge'
+                        : 'Coba tantangan berikutnya'}
+                    </span>
+                    <ChevronRight size={14} />
+                  </button>
+                )}
+              </div>
             )}
+
+            {/* Empty Board / Ready to Wire State */}
+            {!isRunning && !isAllSafe && issueCards.length === 0 && (
+              <div className="mentor-empty-state">
+                <p className="mentor-empty-title">
+                  {wires.length === 0
+                    ? locale === 'en'
+                      ? 'Start by connecting wires from the MCB'
+                      : 'Mulai dengan menyambungkan kabel dari MCB'
+                    : locale === 'en'
+                      ? 'Press Start Simulation to check your circuit'
+                      : 'Tekan Mulai Simulasi untuk mengecek rangkaianmu'}
+                </p>
+                <p className="mentor-empty-sub">
+                  {locale === 'en'
+                    ? 'Any wiring mistakes and step-by-step fixes will appear right here.'
+                    : 'Setiap kesalahan jalur kabel beserta langkah perbaikannya akan muncul di sini.'}
+                </p>
+              </div>
+            )}
+
+            {/* Unified Issue Cards (First card open by default, others collapsed cleanly) */}
+            {!isRunning &&
+              issueCards.map((card, idx) => {
+                const defaultOpenId = issueCards[0]?.id ?? null
+                const isOpen =
+                  activeIssueId === null
+                    ? idx === 0 && card.id === defaultOpenId
+                    : activeIssueId === card.id
+                const isFocused =
+                  card.focusPins.length > 0 &&
+                  card.focusPins.every((p) => highlightedPins.includes(p))
+                const isPuilOpen = openPuilCardId === card.id
+                const panelId = `mentor-card-body-${idx}`
+
+                return (
+                  <article
+                    key={card.id}
+                    className={`mentor-clean-card ${isOpen ? 'is-open' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="mentor-clean-trigger"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() =>
+                        setActiveIssueId(isOpen ? '__none__' : card.id)
+                      }
+                    >
+                      <span
+                        className={`mentor-sev-dot dot-${card.severity}`}
+                        aria-hidden="true"
+                      />
+                      <span className="mentor-clean-head-text">
+                        <span className="mentor-clean-title">{card.title}</span>
+                        <span className="mentor-clean-subtitle">
+                          {card.severityLabel} · {card.shortReason}
+                        </span>
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={`mentor-accordion-chevron ${isOpen ? 'is-rotated' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {isOpen && (
+                      <div id={panelId} className="mentor-clean-body">
+                        <div className="mentor-why-block">
+                          <h4 className="mentor-why-heading">
+                            {card.whyHeading}
+                          </h4>
+                          <p className="mentor-why-text">{card.whyDetail}</p>
+                        </div>
+
+                        {card.steps.length > 0 && (
+                          <ol className="mentor-steps-box">
+                            {card.steps.map((step, sIdx) => (
+                              <li
+                                key={`${card.id}-step-${sIdx}`}
+                                className="mentor-step-item"
+                                onMouseEnter={() => {
+                                  if (step.focusPins.length > 0) {
+                                    setHighlightedPins(step.focusPins)
+                                  }
+                                }}
+                              >
+                                <span className="mentor-step-index">
+                                  {sIdx + 1}.
+                                </span>
+                                <span>{step.text}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+
+                        <div className="mentor-card-actions">
+                          {card.focusPins.length > 0 && (
+                            <button
+                              type="button"
+                              className={`mentor-btn-outline ${isFocused ? 'is-active' : ''}`}
+                              onClick={() => toggleFocusPins(card.focusPins)}
+                            >
+                              <Crosshair size={13} aria-hidden="true" />
+                              <span>
+                                {locale === 'en'
+                                  ? 'Show on board'
+                                  : 'Tunjukkan di papan'}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="mentor-btn-primary"
+                            disabled={isRunning}
+                            onClick={onRunAnalysis}
+                          >
+                            <span>
+                              {locale === 'en' ? 'Re-check' : 'Cek ulang'}
+                            </span>
+                          </button>
+                        </div>
+
+                        <div className="mentor-puil-wrap">
+                          <button
+                            type="button"
+                            className="mentor-puil-link"
+                            aria-expanded={isPuilOpen}
+                            onClick={() =>
+                              setOpenPuilCardId(isPuilOpen ? null : card.id)
+                            }
+                          >
+                            <span>
+                              {locale === 'en'
+                                ? 'Related IEC / PUIL rule'
+                                : 'Aturan PUIL terkait'}
+                            </span>
+                            <ChevronRight
+                              size={12}
+                              className={isPuilOpen ? 'is-rotated-90' : ''}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          {isPuilOpen && (
+                            <p className="mentor-puil-note">{card.puilRule}</p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+          </div>
+        )}
+
+        {/* TAB 2: PERCAKAPAN (Clean Chat History — uses single sticky bottom composer) */}
+        {effectiveTab === 'chat' && (
+          <div className="agent-stack agent-stack-chat" role="tabpanel">
+            <div className="mentor-chat-header-row">
+              <span className="mentor-chat-caption">
+                {locale === 'en'
+                  ? 'Circuit-aware Q&A'
+                  : 'Tanya jawab seputar rangkaianmu'}
+              </span>
+              {chatMessages.length > 0 && (
+                <button
+                  id="btn-clear-socratic-chat"
+                  type="button"
+                  className="socratic-clear-btn"
+                  onClick={() => setChatMessages([])}
+                  title={locale === 'en' ? 'Clear chat' : 'Hapus percakapan'}
+                >
+                  <Trash2 size={12} />
+                  <span>{locale === 'en' ? 'Clear' : 'Hapus'}</span>
+                </button>
+              )}
+            </div>
+
+            <div id="socratic-chat-messages" className="socratic-thread">
+              {chatMessages.length === 0 ? (
+                <div className="mentor-empty-state">
+                  <p className="mentor-empty-title">
+                    {locale === 'en'
+                      ? 'Ask anything about your circuit'
+                      : 'Ada yang bikin bingung soal rangkaian ini?'}
+                  </p>
+                  <p className="mentor-empty-sub">
+                    {locale === 'en'
+                      ? 'Pick a quick question below or type your own. I read your live wires and highlight pins automatically.'
+                      : 'Pilih pertanyaan cepat di bawah atau ketik langsung. Saya membaca kabel di papan dan bisa langsung menyorot pinnya.'}
+                  </p>
+                </div>
+              ) : (
+                chatMessages.map((msg) =>
+                  msg.role === 'user' ? (
+                    <div key={msg.id} className="socratic-msg-user">
+                      {msg.text}
+                    </div>
+                  ) : (
+                    <div key={msg.id} className="socratic-msg-ai">
+                      <p className="socratic-answer-text">{msg.text}</p>
+                      {msg.socraticQuestion && (
+                        <div className="socratic-question-box">
+                          <span>{msg.socraticQuestion}</span>
+                        </div>
+                      )}
+                      {((msg.focusPins && msg.focusPins.length > 0) ||
+                        msg.suggestedTool) && (
+                        <div className="socratic-actions-row">
+                          {msg.focusPins && msg.focusPins.length > 0 && (
+                            <button
+                              type="button"
+                              className="mentor-btn-outline mentor-btn-sm"
+                              onClick={() => toggleFocusPins(msg.focusPins!)}
+                            >
+                              <Crosshair size={12} />
+                              <span>
+                                {locale === 'en'
+                                  ? 'Show on board'
+                                  : 'Tunjukkan di papan'}
+                              </span>
+                            </button>
+                          )}
+                          {msg.suggestedTool && (
+                            <button
+                              type="button"
+                              className="mentor-btn-outline mentor-btn-sm"
+                              onClick={() =>
+                                triggerSuggestedTool(msg.suggestedTool!)
+                              }
+                            >
+                              {msg.suggestedTool === 'testpen' && (
+                                <Zap size={12} />
+                              )}
+                              {msg.suggestedTool === 'avo' && (
+                                <Gauge size={12} />
+                              )}
+                              {msg.suggestedTool === 'guide' && (
+                                <Compass size={12} />
+                              )}
+                              {msg.suggestedTool === 'mcb' && (
+                                <Power size={12} />
+                              )}
+                              <span>
+                                {getSuggestedToolLabel(msg.suggestedTool)}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                )
+              )}
+              {isChatLoading && (
+                <div className="socratic-typing">
+                  {locale === 'en'
+                    ? 'Checking your live circuit...'
+                    : 'Sedang memeriksa rangkaianmu...'}
+                </div>
+              )}
+              <div ref={chatEndRef} />
+            </div>
           </div>
         )}
 
@@ -1072,38 +1083,24 @@ export function MentorPanel({
         </div>
       )}
 
-      {/* Permanent Quick-Ask AI Input at Bottom of Sidebar (Always ready without switching tabs) */}
-      {mobileView !== 'tools' && activeMentorTab !== 'coach' && (
-        <div className="mentor-quick-ask-dock">
+      {/* Single Sticky Bottom Chat Composer (Always pinned across Masalah & Percakapan) */}
+      {mobileView !== 'tools' && (
+        <div className="mentor-quick-ask-dock mentor-editorial-composer">
           <div className="mentor-quick-ask-chips">
-            <button
-              type="button"
-              className="mentor-quick-chip"
-              onClick={() => {
-                setActiveMentorTab('coach')
-                void sendSocraticQuestion(
-                  locale === 'en'
-                    ? 'Why does an MCB trip?'
-                    : 'Kenapa MCB bisa trip?',
-                )
-              }}
-            >
-              {locale === 'en' ? 'Why did MCB trip?' : 'Kenapa MCB trip?'}
-            </button>
-            <button
-              type="button"
-              className="mentor-quick-chip"
-              onClick={() => {
-                setActiveMentorTab('coach')
-                void sendSocraticQuestion(
-                  locale === 'en'
-                    ? 'What is the purpose of Ground (PE)?'
-                    : 'Apa fungsi kabel Ground (PE)?',
-                )
-              }}
-            >
-              {locale === 'en' ? 'Role of Ground?' : 'Fungsi Ground?'}
-            </button>
+            {contextualChips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                className="mentor-quick-chip"
+                disabled={isChatLoading}
+                onClick={() => {
+                  setActiveMentorTab('coach')
+                  void sendSocraticQuestion(chip.question)
+                }}
+              >
+                {chip.label}
+              </button>
+            ))}
           </div>
           <form
             className="mentor-quick-ask-form"
@@ -1122,10 +1119,15 @@ export function MentorPanel({
               onChange={(e) => setChatInput(e.target.value)}
               placeholder={
                 locale === 'en'
-                  ? 'Ask AI Electrician...'
-                  : 'Tanya Teknisi AI...'
+                  ? 'Ask anything about your circuit…'
+                  : 'Tanya apa saja tentang rangkaian…'
               }
-              aria-label={locale === 'en' ? 'Ask AI Electrician' : 'Tanya Teknisi AI'}
+              aria-label={
+                locale === 'en'
+                  ? 'Ask anything about your circuit'
+                  : 'Tanya apa saja tentang rangkaian'
+              }
+              disabled={isChatLoading}
             />
             <button
               type="submit"
@@ -1133,7 +1135,7 @@ export function MentorPanel({
               disabled={isChatLoading || chatInput.trim().length === 0}
               aria-label={locale === 'en' ? 'Send question' : 'Kirim pertanyaan'}
             >
-              <Send size={13} />
+              <Send size={15} />
             </button>
           </form>
         </div>
