@@ -2038,6 +2038,15 @@ export function Component25D({
 
         {kind === 'tor' && (
           <>
+            {/* Real-world top 3-phase copper/brass mounting prongs (connect under contactor L1/L2/L3) */}
+            {[26, 59, 92].map((px) => (
+              <g key={`tor-prong-${px}`}>
+                <rect x={px - 5} y={-9} width={10} height={11} rx={2} fill="#D97706" stroke="#92400E" strokeWidth={0.9} />
+                <rect x={px - 2.5} y={-7} width={5} height={7} rx={1} fill="#FDE68A" opacity={0.65} />
+              </g>
+            ))}
+
+            {/* Main dark slate DIN body with crisp beveled edge */}
             <rect
               width={width}
               height={height}
@@ -2046,43 +2055,80 @@ export function Component25D({
               stroke={torTripped ? '#EF4444' : isSelected ? '#FACC15' : '#475569'}
               strokeWidth={torTripped || isSelected ? 2.2 : 1.3}
             />
+            <rect x={4} y={4} width={width - 8} height={height - 8} rx={7} fill="none" stroke="#64748B" strokeWidth={0.6} opacity={0.45} />
+
+            {/* Top nameplate header */}
+            <rect x={9} y={8} width={width - 18} height={19} rx={4} fill="#0F172A" stroke="#334155" strokeWidth={0.8} />
             <text
               x={width / 2}
-              y={24}
+              y={20.5}
               textAnchor="middle"
               fill="#F8FAFC"
-              fontFamily="Google Sans, system-ui, sans-serif"
-              fontSize={11.5}
+              fontFamily="JetBrains Mono, monospace"
+              fontSize={9.5}
               fontWeight={700}
             >
               {tag}
             </text>
-            {/* Thermal amp dial */}
-            <circle cx={34} cy={56} r={14} fill="#0F172A" stroke="#64748B" strokeWidth={1.4} />
-            <line x1={34} y1={56} x2={42} y2={48} stroke="#F59E0B" strokeWidth={2} strokeLinecap="round" />
-            <text
-              x={80}
-              y={53}
-              textAnchor="middle"
-              fill="#94A3B8"
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
-              fontWeight={600}
-            >
-              2.5–4A
+
+            {/* Calibrated thermal current setting dial (left) */}
+            <g transform="translate(34, 55)">
+              <rect x={-21} y={-21} width={42} height={42} rx={8} fill="#1E293B" stroke="#475569" strokeWidth={1} />
+              {/* Radial scale ticks */}
+              {[-130, -90, -50, -10, 30, 70, 110].map((deg) => (
+                <line
+                  key={`tor-tick-${deg}`}
+                  x1={0}
+                  y1={-15.5}
+                  x2={0}
+                  y2={-12.2}
+                  stroke={deg >= 70 ? '#EF4444' : '#CBD5E1'}
+                  strokeWidth={1.1}
+                  transform={`rotate(${deg})`}
+                />
+              ))}
+              <circle r={11.5} fill="#0F172A" stroke="#64748B" strokeWidth={1.1} />
+              <line x1={0} y1={0} x2={6} y2={-6.5} stroke="#F59E0B" strokeWidth={2.2} strokeLinecap="round" />
+              <circle r={2.2} fill="#FDE68A" />
+              <text y={18} textAnchor="middle" fill="#94A3B8" fontFamily="JetBrains Mono, monospace" fontSize={5.8} fontWeight={700}>
+                2.5–4A
+              </text>
+            </g>
+
+            {/* Right: Internal Bimetallic Coil/Heater & Live 95–96 NC Contact Bridge */}
+            <rect x={60} y={34} width={49} height={42} rx={6} fill="#0F172A" stroke={torTripped ? '#EF4444' : '#334155'} strokeWidth={1} />
+            {/* Tiny bimetallic zigzag heater strip */}
+            <path
+              d="M66 44 L71 41 L71 47 L76 41 L76 47 L81 44"
+              fill="none"
+              stroke={torTripped ? '#F87171' : '#F59E0B'}
+              strokeWidth={1.4}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x={96} y={47} textAnchor="middle" fill={torTripped ? '#FCA5A5' : '#86EFAC'} fontFamily="JetBrains Mono, monospace" fontSize={6.5} fontWeight={700}>
+              {torTripped ? 'TRIP' : 'OK'}
             </text>
-            <text
-              x={80}
-              y={66}
-              textAnchor="middle"
-              fill={torTripped ? '#FCA5A5' : '#86EFAC'}
-              fontFamily="JetBrains Mono, monospace"
-              fontSize={8.5}
-              fontWeight={700}
-            >
-              {torTripped ? 'OPEN' : '95–96 NC'}
+
+            {/* Live NC 95–96 mechanical bridge schematic */}
+            <line x1={67} y1={65} x2={76} y2={65} stroke="#CBD5E1" strokeWidth={1.5} />
+            <line x1={93} y1={65} x2={102} y2={65} stroke="#CBD5E1" strokeWidth={1.5} />
+            <circle cx={76} cy={65} r={1.8} fill="#FDE047" />
+            <circle cx={93} cy={65} r={1.8} fill="#FDE047" />
+            <line
+              x1={76}
+              y1={65}
+              x2={torTripped ? 91 : 93}
+              y2={torTripped ? 56 : 65}
+              stroke={torTripped ? '#EF4444' : '#4ADE80'}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <text x={84.5} y={73.5} textAnchor="middle" fill={torTripped ? '#FCA5A5' : '#86EFAC'} fontFamily="JetBrains Mono, monospace" fontSize={6.2} fontWeight={700}>
+              95–96 {torTripped ? 'OPEN' : 'NC'}
             </text>
-            {/* Interactive TEST TRIP / RESET button */}
+
+            {/* Interactive TEST TRIP / RESET plunger */}
             <g
               id="btn-tor-trip"
               onClick={(e) => {
@@ -2092,10 +2138,10 @@ export function Component25D({
               style={{ cursor: 'pointer' }}
             >
               <rect
-                x={16}
-                y={82}
-                width={width - 32}
-                height={28}
+                x={12}
+                y={84}
+                width={width - 24}
+                height={26}
                 rx={6}
                 fill={torTripped ? '#16A34A' : '#DC2626'}
                 stroke={torTripped ? '#86EFAC' : '#FCA5A5'}
@@ -2104,16 +2150,20 @@ export function Component25D({
               />
               <text
                 x={width / 2}
-                y={100}
+                y={100.5}
                 textAnchor="middle"
                 fill="#FFFFFF"
                 fontFamily="JetBrains Mono, monospace"
-                fontSize={9.5}
+                fontSize={9}
                 fontWeight={700}
               >
                 {torTripped ? '↺ RESET TOR' : '⚡ TEST TRIP'}
               </text>
             </g>
+
+            {/* Recessed bottom terminal bay separating 95 NC & 96 NC */}
+            <rect x={8} y={height - 32} width={width - 16} height={26} rx={4} fill="#0F172A" opacity={0.85} />
+            <line x1={width / 2} y1={height - 32} x2={width / 2} y2={height - 6} stroke="#475569" strokeWidth={1.2} />
           </>
         )}
 
@@ -2141,91 +2191,162 @@ export function Component25D({
                   stroke={isThisLatched ? latchColor : isSelected ? '#FACC15' : '#64748B'}
                   strokeWidth={isThisLatched || isSelected ? 2.2 : 1.3}
                 />
-                {/* Top & bottom recessed terminal rail bays */}
-                <rect x={8} y={5} width={width - 16} height={24} rx={4} fill="#1E293B" opacity={0.85} />
-                <rect x={8} y={height - 29} width={width - 16} height={24} rx={4} fill="#1E293B" opacity={0.85} />
+                {/* Top & bottom recessed terminal rail bays with molded phase barriers */}
+                <rect x={8} y={5} width={width - 16} height={26} rx={4} fill="#1E293B" opacity={0.92} />
+                <rect x={8} y={height - 31} width={width - 16} height={26} rx={4} fill="#1E293B" opacity={0.92} />
+                {[42, 80, 118, 156, 194].map((rx) => (
+                  <g key={`km-rib-${rx}`}>
+                    <line x1={rx} y1={6} x2={rx} y2={30} stroke="#475569" strokeWidth={1.2} />
+                    <line x1={rx} y1={height - 30} x2={rx} y2={height - 6} stroke="#475569" strokeWidth={1.2} />
+                  </g>
+                ))}
 
-                {/* Central Industrial Contactor Nameplate (y=46..118, zero badge overlap) */}
-                <rect x={8} y={46} width={width - 16} height={72} rx={6} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
-                <rect x={12} y={50} width={width - 24} height={17} rx={4} fill="#0F172A" />
+                {/* Central Industrial Contactor Nameplate (y=44..120) */}
+                <rect x={8} y={44} width={width - 16} height={76} rx={6} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
+                <rect x={12} y={48} width={width - 24} height={15} rx={3.5} fill="#0F172A" />
                 <text
                   x={width / 2}
-                  y={61.5}
+                  y={58.5}
                   textAnchor="middle"
                   fill="#F8FAFC"
                   fontFamily="JetBrains Mono, monospace"
-                  fontSize={8.5}
+                  fontSize={7.8}
                   fontWeight={700}
                 >
-                  {tag} · 400V 3Φ · COIL {standardSpec.voltage}V
+                  {tag} · 400V 3Φ · AC-3 · {standardSpec.voltage}V
                 </text>
 
-                {/* Left: Mechanical Armature Pull-In + 3-Phase Power Pole LEDs */}
-                <rect
-                  x={12}
-                  y={71}
-                  width={106}
-                  height={42}
-                  rx={5}
-                  fill={isThisLatched ? latchBg : '#E2E8F0'}
+                {/* Live 3-Pole Main Power Contacts (aligned under 1/L1, 3/L2, 5/L3) */}
+                {[23, 61, 99].map((px, i) => (
+                  <g key={`km-pole-${px}`}>
+                    <line x1={px} y1={66} x2={px} y2={82} stroke="#475569" strokeWidth={1.5} />
+                    <line x1={px} y1={96} x2={px} y2={114} stroke="#475569" strokeWidth={1.5} />
+                    <circle cx={px} cy={82} r={1.8} fill="#D97706" />
+                    <circle cx={px} cy={96} r={1.8} fill="#D97706" />
+                    <line
+                      x1={px}
+                      y1={96}
+                      x2={isThisLatched ? px : px - 6}
+                      y2={82}
+                      stroke={isThisLatched ? latchColor : '#475569'}
+                      strokeWidth={2.2}
+                      strokeLinecap="round"
+                    />
+                    <text
+                      x={px}
+                      y={74}
+                      dx={9}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize={5.5}
+                      fontWeight={700}
+                      fill="#64748B"
+                    >
+                      {i + 1}
+                    </text>
+                  </g>
+                ))}
+
+                {/* Aux Contacts: 13–14 NO (x=137) & 21–22 NC (x=175) */}
+                <g>
+                  <line x1={137} y1={66} x2={137} y2={82} stroke="#475569" strokeWidth={1.3} />
+                  <line x1={137} y1={96} x2={137} y2={114} stroke="#475569" strokeWidth={1.3} />
+                  <circle cx={137} cy={82} r={1.6} fill="#64748B" />
+                  <circle cx={137} cy={96} r={1.6} fill="#64748B" />
+                  <line
+                    x1={137}
+                    y1={96}
+                    x2={isThisLatched ? 137 : 131}
+                    y2={82}
+                    stroke={isThisLatched ? '#16A34A' : '#64748B'}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                  />
+                  <text x={137} y={118} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={5.4} fontWeight={700} fill={isThisLatched ? '#15803D' : '#64748B'}>
+                    NO
+                  </text>
+                </g>
+                <g>
+                  <line x1={175} y1={66} x2={175} y2={82} stroke="#475569" strokeWidth={1.3} />
+                  <line x1={175} y1={96} x2={175} y2={114} stroke="#475569" strokeWidth={1.3} />
+                  <circle cx={175} cy={82} r={1.6} fill="#2563EB" />
+                  <circle cx={175} cy={96} r={1.6} fill="#2563EB" />
+                  <line
+                    x1={175}
+                    y1={96}
+                    x2={isThisLatched ? 181 : 175}
+                    y2={82}
+                    stroke={isThisLatched ? '#D97706' : '#2563EB'}
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                  />
+                  <text x={175} y={118} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={5.4} fontWeight={700} fill={isThisLatched ? '#B45309' : '#1D4ED8'}>
+                    NC
+                  </text>
+                </g>
+
+                {/* Dashed mechanical armature coupling bar linking coil A1–A2 to all poles */}
+                <line
+                  x1={23}
+                  y1={89}
+                  x2={199}
+                  y2={89}
                   stroke={isThisLatched ? latchColor : '#94A3B8'}
-                  strokeWidth={1.2}
+                  strokeWidth={1.1}
+                  strokeDasharray="3 2.5"
                 />
-                <rect
-                  x={18}
-                  y={isThisLatched ? 76 : 79}
-                  width={94}
-                  height={16}
-                  rx={3.5}
-                  fill={isThisLatched ? latchColor : '#475569'}
-                />
+
+                {/* Authentic IEC Electromagnet Coil Symbol aligned directly between A1 (top) & A2 (bottom) */}
+                <g>
+                  <line x1={213} y1={65} x2={213} y2={76} stroke={isThisLatched ? '#D97706' : '#64748B'} strokeWidth={1.4} />
+                  <line x1={213} y1={102} x2={213} y2={114} stroke={isThisLatched ? '#D97706' : '#64748B'} strokeWidth={1.4} />
+                  <rect
+                    x={199}
+                    y={76}
+                    width={26}
+                    height={26}
+                    rx={3}
+                    fill={isThisLatched ? '#FEF3C7' : '#E2E8F0'}
+                    stroke={isThisLatched ? '#D97706' : '#475569'}
+                    strokeWidth={1.4}
+                  />
+                  {/* Diagonal coil indicator line + label */}
+                  <line x1={202} y1={99} x2={222} y2={79} stroke={isThisLatched ? '#B45309' : '#64748B'} strokeWidth={1} opacity={0.55} />
+                  <text
+                    x={212}
+                    y={91.5}
+                    textAnchor="middle"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={6.2}
+                    fontWeight={800}
+                    fill={isThisLatched ? '#92400E' : '#334155'}
+                  >
+                    COIL
+                  </text>
+                  <text
+                    x={212}
+                    y={118}
+                    textAnchor="middle"
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={5.4}
+                    fontWeight={700}
+                    fill={isThisLatched ? '#D97706' : '#64748B'}
+                  >
+                    A1–A2
+                  </text>
+                </g>
+
+                {/* Status LED Pill inside nameplate */}
+                <rect x={16} y={102} width={88} height={13} rx={6.5} fill={isThisLatched ? latchBg : '#E2E8F0'} stroke={isThisLatched ? latchColor : '#94A3B8'} strokeWidth={0.9} />
                 <text
-                  x={65}
-                  y={isThisLatched ? 87 : 90}
+                  x={60}
+                  y={111}
                   textAnchor="middle"
-                  fill="#FFFFFF"
+                  fill={isThisLatched ? latchColor : '#475569'}
                   fontFamily="JetBrains Mono, monospace"
-                  fontSize={8}
+                  fontSize={6.2}
                   fontWeight={700}
                 >
                   {isThisLatched ? '● LATCHED' : '○ OPEN'}
-                </text>
-                <text
-                  x={65}
-                  y={107}
-                  textAnchor="middle"
-                  fill={isThisLatched ? latchColor : '#475569'}
-                  fontFamily="JetBrains Mono, monospace"
-                  fontSize={7.2}
-                  fontWeight={700}
-                >
-                  {isThisLatched ? '1-2 · 3-4 · 5-6 ON' : '3Φ POLES OPEN'}
-                </text>
-
-                {/* Right: Auxiliary NO 13-14 & NC 21-22 Electrical Interlock Live Readout */}
-                <rect x={124} y={71} width={100} height={19} rx={4} fill={isThisLatched ? '#DCFCE7' : '#F1F5F9'} stroke={isThisLatched ? '#16A34A' : '#94A3B8'} strokeWidth={1} />
-                <text
-                  x={174}
-                  y={83.5}
-                  textAnchor="middle"
-                  fill={isThisLatched ? '#15803D' : '#475569'}
-                  fontFamily="JetBrains Mono, monospace"
-                  fontSize={7.2}
-                  fontWeight={700}
-                >
-                  13–14 NO: {isThisLatched ? 'CLOSED' : 'OPEN'}
-                </text>
-                <rect x={124} y={94} width={100} height={19} rx={4} fill={isThisLatched ? '#FEF3C7' : '#DBEAFE'} stroke={isThisLatched ? '#D97706' : '#2563EB'} strokeWidth={1} />
-                <text
-                  x={174}
-                  y={106.5}
-                  textAnchor="middle"
-                  fill={isThisLatched ? '#B45309' : '#1D4ED8'}
-                  fontFamily="JetBrains Mono, monospace"
-                  fontSize={7.2}
-                  fontWeight={700}
-                >
-                  21–22 NC: {isThisLatched ? 'LOCK' : 'CLOSED'}
                 </text>
               </>
             )
@@ -2241,59 +2362,62 @@ export function Component25D({
                 stroke={isThisLatched ? latchColor : isSelected ? '#FACC15' : '#64748B'}
                 strokeWidth={isThisLatched || isSelected ? 2.2 : 1.3}
               />
-              <rect x={10} y={10} width={width - 20} height={24} rx={5} fill="#0F172A" />
+              <rect x={10} y={8} width={width - 20} height={22} rx={5} fill="#0F172A" />
               <text
                 x={width / 2}
-                y={25.5}
+                y={22}
                 textAnchor="middle"
                 fill="#F8FAFC"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={9.5}
-                fontWeight={700}
-              >
-                {tag} · {standardSpec.voltage}V
-              </text>
-              {/* Mechanical Armature Pull-In Window */}
-              <rect
-                x={22}
-                y={44}
-                width={width - 44}
-                height={40}
-                rx={6}
-                fill={isThisLatched ? latchBg : '#CBD5E1'}
-                stroke={isThisLatched ? latchColor : '#64748B'}
-                strokeWidth={1.4}
-              />
-              <rect
-                x={32}
-                y={isThisLatched ? 52 : 56}
-                width={width - 64}
-                height={22}
-                rx={4}
-                fill={isThisLatched ? latchColor : '#475569'}
-              />
-              <text
-                x={width / 2}
-                y={isThisLatched ? 67 : 71}
-                textAnchor="middle"
-                fill="#FFFFFF"
                 fontFamily="JetBrains Mono, monospace"
                 fontSize={9}
                 fontWeight={700}
               >
-                {isThisLatched ? '● LATCHED' : '○ OPEN'}
+                {tag} · {standardSpec.voltage}V
               </text>
-              <text
-                x={width / 2}
-                y={104}
-                textAnchor="middle"
-                fill="#475569"
-                fontFamily="JetBrains Mono, monospace"
-                fontSize={8.5}
-                fontWeight={700}
-              >
-                13–14 NO · A1–A2
+
+              {/* Central Schematic: 13–14 NO Contact (left) + Live A1–A2 Coil (right) */}
+              <rect x={10} y={38} width={width - 20} height={74} rx={6} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1} />
+              {/* 13–14 NO contact bridge */}
+              <line x1={38} y1={48} x2={38} y2={62} stroke="#475569" strokeWidth={1.5} />
+              <line x1={38} y1={82} x2={38} y2={100} stroke="#475569" strokeWidth={1.5} />
+              <circle cx={38} cy={62} r={2} fill="#64748B" />
+              <circle cx={38} cy={82} r={2} fill="#64748B" />
+              <line
+                x1={38}
+                y1={82}
+                x2={isThisLatched ? 38 : 30}
+                y2={62}
+                stroke={isThisLatched ? latchColor : '#475569'}
+                strokeWidth={2.2}
+                strokeLinecap="round"
+              />
+              <text x={38} y={108} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={6.2} fontWeight={700} fill="#475569">
+                13–14 NO
               </text>
+
+              {/* Dashed coupling line */}
+              <line x1={40} y1={72} x2={82} y2={72} stroke={isThisLatched ? latchColor : '#94A3B8'} strokeWidth={1.1} strokeDasharray="3 2" />
+
+              {/* Coil box directly aligned with A1/A2 */}
+              <rect
+                x={82}
+                y={58}
+                width={34}
+                height={28}
+                rx={4}
+                fill={isThisLatched ? '#FEF3C7' : '#E2E8F0'}
+                stroke={isThisLatched ? '#D97706' : '#475569'}
+                strokeWidth={1.4}
+              />
+              <text x={99} y={74.5} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={7.2} fontWeight={800} fill={isThisLatched ? '#92400E' : '#334155'}>
+                COIL
+              </text>
+              <text x={99} y={108} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={6.2} fontWeight={700} fill={isThisLatched ? '#D97706' : '#475569'}>
+                A1–A2
+              </text>
+
+              {/* Recessed bottom terminal bay */}
+              <rect x={8} y={height - 32} width={width - 16} height={26} rx={4} fill="#1E293B" opacity={0.9} />
             </>
           )
         })()}
