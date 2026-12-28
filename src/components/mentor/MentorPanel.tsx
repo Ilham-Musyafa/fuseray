@@ -503,33 +503,50 @@ export function MentorPanel({
                 v.affectedPins.length > 0 &&
                 v.affectedPins.every((p) => highlightedPins.includes(p))
               return (
-                <div
+                <article
                   key={v.code}
-                  className={`violation-item ${
+                  className={`mentor-issue-card ${
                     v.severity === 'error'
-                      ? 'violation-error'
-                      : 'violation-warning'
+                      ? 'mentor-issue-error'
+                      : 'mentor-issue-warning'
                   }`}
                 >
-                  <span className="violation-title">
-                    {locale === 'en' ? v.titleEn : v.titleId}
-                  </span>
-                  <span>{locale === 'en' ? v.detailEn : v.detailId}</span>
+                  <div className="mentor-issue-head">
+                    <span className="mentor-issue-title">
+                      {locale === 'en' ? v.titleEn : v.titleId}
+                    </span>
+                    <span
+                      className={`mentor-severity-tag ${
+                        v.severity === 'error' ? 'sev-error' : 'sev-warn'
+                      }`}
+                    >
+                      {v.severity === 'error'
+                        ? locale === 'en'
+                          ? 'Danger'
+                          : 'Bahaya'
+                        : locale === 'en'
+                          ? 'Check'
+                          : 'Periksa'}
+                    </span>
+                  </div>
+                  <p className="mentor-issue-desc">
+                    {locale === 'en' ? v.detailEn : v.detailId}
+                  </p>
                   {v.affectedPins.length > 0 && (
                     <button
                       type="button"
-                      className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
+                      className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
                       onClick={() => toggleFocusPins(v.affectedPins)}
                     >
-                      <Crosshair size={12} />
+                      <Crosshair size={13} className="mentor-pin-icon" />
                       <span>
                         {locale === 'en'
-                          ? `Highlight: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`
-                          : `Sorot Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`}
+                          ? `Show Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`
+                          : `Tunjukkan Pin: ${formatHumanPinList(v.affectedPins.slice(0, 2), ', ')}`}
                       </span>
                     </button>
                   )}
-                </div>
+                </article>
               )
             })}
 
@@ -540,33 +557,48 @@ export function MentorPanel({
                   focusPins.length > 0 &&
                   focusPins.every((p) => highlightedPins.includes(p))
                 return (
-                  <div
+                  <article
                     key={`${d.code}-${d.componentId}-${idx}`}
-                    className={`violation-item ${
+                    className={`mentor-issue-card ${
                       d.severity === 'warning'
-                        ? 'violation-warning'
-                        : 'diagnostic-info-item'
+                        ? 'mentor-issue-warning'
+                        : 'mentor-issue-info'
                     }`}
                   >
-                    <span className="violation-title">
-                      {locale === 'en' ? d.titleEn : d.titleId}
-                    </span>
-                    <span>{locale === 'en' ? d.detailEn : d.detailId}</span>
+                    <div className="mentor-issue-head">
+                      <span className="mentor-issue-title">
+                        {locale === 'en' ? d.titleEn : d.titleId}
+                      </span>
+                      <span
+                        className={`mentor-severity-tag ${
+                          d.severity === 'warning' ? 'sev-warn' : 'sev-info'
+                        }`}
+                      >
+                        {d.severity === 'warning'
+                          ? locale === 'en'
+                            ? 'Hint'
+                            : 'Saran'
+                          : 'Info'}
+                      </span>
+                    </div>
+                    <p className="mentor-issue-desc">
+                      {locale === 'en' ? d.detailEn : d.detailId}
+                    </p>
                     {focusPins.length > 0 && (
                       <button
                         type="button"
-                        className={`diag-pin-btn ${isFocused ? 'diag-pin-btn-active' : ''}`}
+                        className={`mentor-pin-pill ${isFocused ? 'mentor-pin-pill-active' : ''}`}
                         onClick={() => toggleFocusPins(focusPins)}
                       >
-                        <Crosshair size={12} />
+                        <Crosshair size={13} className="mentor-pin-icon" />
                         <span>
                           {locale === 'en'
-                            ? `Highlight: ${formatHumanPinList(focusPins, ', ')}`
-                            : `Sorot Pin: ${formatHumanPinList(focusPins, ', ')}`}
+                            ? `Show Pin: ${formatHumanPinList(focusPins, ', ')}`
+                            : `Tunjukkan Pin: ${formatHumanPinList(focusPins, ', ')}`}
                         </span>
                       </button>
                     )}
-                  </div>
+                  </article>
                 )
               })}
 
@@ -584,31 +616,19 @@ export function MentorPanel({
                 <ChevronRight size={15} />
               </button>
             )}
-
-            <button
-              id="btn-inspector-ask-ai"
-              type="button"
-              className="ask-ai-shortcut-btn"
-              onClick={() => setActiveMentorTab('coach')}
-            >
-              <MessageSquare size={14} />
-              <span>
-                {locale === 'en'
-                  ? 'Ask AI Electrician (Guided Q&A)'
-                  : 'Tanya Teknisi AI (Belajar Bertahap)'}
-              </span>
-            </button>
           </div>
         )}
 
         {/* TAB 2: FAULT TROUBLESHOOTER */}
         {activeMentorTab === 'troubleshooter' && report && (
           <div className="agent-stack" role="tabpanel">
-            <article className="agent-card agent-card-active">
-              <div className="mentor-head">
-                <h3 className="agent-card-title">
-                  <Wrench size={15} color="#2563EB" aria-hidden="true" />
-                  {t.agent2Title}
+            <article className="mentor-calm-status mentor-calm-fix">
+              <div className="mentor-fix-head">
+                <h3 className="mentor-calm-title">
+                  <Wrench size={14} color="var(--accent-primary)" aria-hidden="true" />
+                  <span>
+                    {locale === 'en' ? 'Root Cause & Fix' : 'Penyebab & Solusi'}
+                  </span>
                 </h3>
                 <span
                   className={
@@ -642,13 +662,13 @@ export function MentorPanel({
                   >
                     <span className="repair-step-num">{idx + 1}</span>
                     <span className="repair-step-body">
-                      <span>
+                      <span className="repair-step-text">
                         {locale === 'en' ? step.actionEn : step.actionId}
                       </span>
                       {step.focusPins.length > 0 && (
                         <span className="repair-pin-hint">
-                          <Crosshair size={11} />
-                          {formatHumanPinList(step.focusPins)}
+                          <Crosshair size={12} className="mentor-pin-icon" />
+                          <span>{formatHumanPinList(step.focusPins)}</span>
                         </span>
                       )}
                     </span>
