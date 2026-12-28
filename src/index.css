@@ -9489,7 +9489,7 @@
 
   /* Hide duplicate canvas warning pill when Mentor AI sidebar is already open on Desktop */
   @media (min-width: 961px) {
-    .pro-workspace[data-mentor-collapsed='false'] .board-header .sim-pill-warn {
+    .pro-workspace[data-mentor-collapsed='false'] .canvas-column .sim-pill-warn {
       display: none;
     }
   }
@@ -9546,7 +9546,13 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-inline-size: 0;
+    flex-shrink: 0;
+  }
+
+  .mentor-status-row {
+    display: flex;
+    align-items: center;
+    margin-block-start: 8px;
   }
 
   .mentor-status-pill {
@@ -9731,6 +9737,7 @@
 
   /* 5. Unified Clean Issue Cards (NO colored left border, NO loud badges) */
   .mentor-clean-card {
+    flex-shrink: 0;
     border-radius: 12px;
     border: 1px solid var(--border-subtle);
     background-color: var(--bg-surface-solid);

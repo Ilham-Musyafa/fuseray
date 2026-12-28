@@ -47,8 +47,7 @@ export function humanizeElectricalCopy(text: string, locale: Locale): string {
     .replace(/\bTer-grounding\s*\(PE\)/gi, 'terhubung ke Arde (Ground)')
     .replace(/\bgrounding\s*\(PE\)/gi, 'Arde (Ground)')
     .replace(/\bGrounding\b/g, 'Arde (Ground)')
-    .replace(/\bNetral\b/g, 'Kabel Netral (biru)')
-    .replace(/\bKabel Kabel Netral/g, 'Kabel Netral')
+    .replace(/\b(?:kabel\s+)?Netral(?:\s*\(biru\))?/gi, 'Kabel Netral (biru)')
     .trim()
 }
 

@@ -324,19 +324,6 @@ export function MentorPanel({
               <span>Mentor AI</span>
             </h2>
             <div className="mentor-head-actions">
-              {report && (
-                <span
-                  className={`mentor-status-pill tone-${statusTone}`}
-                  aria-live="polite"
-                >
-                  {statusTone === 'green' ? (
-                    <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                  ) : (
-                    <span className="mentor-status-dot" aria-hidden="true" />
-                  )}
-                  <span>{statusPillText}</span>
-                </span>
-              )}
               <div className="mentor-more-wrap">
                 <button
                   id="btn-mentor-more"
@@ -455,6 +442,21 @@ export function MentorPanel({
               )}
             </div>
           </div>
+          {report && (
+            <div className="mentor-status-row">
+              <span
+                className={`mentor-status-pill tone-${statusTone}`}
+                aria-live="polite"
+              >
+                {statusTone === 'green' ? (
+                  <Check size={12} strokeWidth={2.5} aria-hidden="true" />
+                ) : (
+                  <span className="mentor-status-dot" aria-hidden="true" />
+                )}
+                <span>{statusPillText}</span>
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Clean Progress Strip (0 dari 3 masalah diperbaiki) */}
