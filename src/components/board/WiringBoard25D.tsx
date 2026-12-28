@@ -2030,11 +2030,6 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     <div className="board-canvas-wrap">
       <div className="board-hud">
         <div className="board-hud-status-group">
-          <span className={statusPillClass}>{statusPillText}</span>
-          <span className="board-wire-count mobile-only-control mobile-wire-count">
-            {t.wireCountLabel}: <strong>{wires.length}</strong>
-          </span>
-
           <div className="learn-dropdown-wrap mobile-hud-secondary">
             <button
               id="btn-learning-menu"
@@ -2179,6 +2174,12 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             <Target size={13} />
             <span>{locale === 'en' ? 'Challenge' : 'Tantangan'}</span>
           </button>
+
+          {/* Dynamic status & telemetry pills always sit AFTER fixed buttons so buttons never jump */}
+          <span className={statusPillClass}>{statusPillText}</span>
+          <span className="board-wire-count mobile-only-control mobile-wire-count">
+            {t.wireCountLabel}: <strong>{wires.length}</strong>
+          </span>
 
           {activeModule === 'motor3p' && (
             <span
