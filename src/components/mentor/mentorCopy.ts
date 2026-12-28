@@ -35,19 +35,28 @@ export function humanizeElectricalCopy(text: string, locale: Locale): string {
   if (locale === 'en') {
     return text
       .replace(/^PUIL Violation:\s*/i, '')
-      .replace(/\bPhase 230V\b/g, 'Live wire (brown, 230V)')
+      .replace(/DIN Rail \/ Panel Box \(MCB C10\) Not Grounded \(PE\)/gi, 'MCB panel is not connected to Ground (PE)')
+      .replace(/Wall Socket Not Grounded \(PE\)/gi, 'Wall socket is not connected to Ground (PE)')
+      .replace(/\bPhase 230V\b/g, 'Live wire (230V)')
       .replace(/\bfitting H1\b/gi, 'lamp H1 socket')
+      .replace(/\bMCB OUT\s*[›>→]\s*Switch IN\s*[›>→]\s*Switch OUT\s*[›>→]\s*Lamp L\b/gi, 'MCB (OUT) to Switch (IN), then Switch (OUT) to Lamp (L)')
+      .replace(/\bPLN N\s*[›>→]\s*Lamp N\b/gi, 'PLN (N) directly to Lamp (N)')
       .trim()
   }
   return text
     .replace(/^Pelanggaran PUIL:\s*/i, '')
+    .replace(/Rel DIN \/ Boks Panel \(MCB C10\) Belum Ter-grounding \(PE\)/gi, 'Panel MCB belum terhubung ke Arde (Ground)')
+    .replace(/Stop Kontak Belum Terhubung Ground \(PE\)/gi, 'Stop kontak belum terhubung ke Arde (Ground)')
     .replace(/\bFase 230V\b/g, 'Kabel Fasa (bertegangan)')
+    .replace(/\bFasa \(Merah L1\)/gi, 'Kabel Fasa (merah)')
     .replace(/\bFase\b/g, 'Fasa')
     .replace(/\bfiting H1\b/gi, 'fiting lampu H1')
     .replace(/\bTer-grounding\s*\(PE\)/gi, 'terhubung ke Arde (Ground)')
     .replace(/\bgrounding\s*\(PE\)/gi, 'Arde (Ground)')
     .replace(/\bGrounding\b/g, 'Arde (Ground)')
     .replace(/\b(?:kabel\s+)?Netral(?:\s*\(biru\))?/gi, 'Kabel Netral (biru)')
+    .replace(/\bMCB OUT\s*[›>→]\s*Saklar IN\s*[›>→]\s*Saklar OUT\s*[›>→]\s*Lampu L\b/gi, 'MCB (OUT) ke Saklar (IN), lalu Saklar (OUT) ke Lampu (L)')
+    .replace(/\bPLN N\s*[›>→]\s*Lampu N\b/gi, 'PLN (N) langsung ke Lampu (N)')
     .trim()
 }
 
