@@ -12325,6 +12325,11 @@
   /* =========================================================================
      STYLE B — SEGMENTED TABBED EXERCISE PICKER POPOVER
      ========================================================================= */
+  .floating-topbar {
+    position: relative;
+    z-index: 60;
+  }
+
   .ex-picker-wrap {
     position: relative;
     display: inline-flex;
