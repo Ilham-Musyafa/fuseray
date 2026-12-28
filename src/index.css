@@ -7980,25 +7980,80 @@
     background-color: color-mix(in srgb, var(--accent-primary) 10%, var(--bg-surface));
   }
 
-  /* 2. Dock Guide / Challenge / Move banners cleanly above SVG board (never overlapping row 1 components) */
+  /* 2. Zero-Layout-Shift Top Banner Lane:
+     Reserve a permanent top gutter on .board-stage-frame so toggling Guide, Challenge,
+     Move, Scenario, or Fault Finder NEVER changes SVG board height or zoom scale. */
+  .board-stage-frame {
+    padding-block-start: 56px;
+  }
+
   .board-top-overlays {
-    position: static;
-    inset: auto;
-    inline-size: 100%;
-    padding: 0.25rem 0.65rem 0.15rem;
-    flex-shrink: 0;
-    pointer-events: auto;
-    z-index: 12;
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline: 12px;
+    inline-size: auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 26;
+    animation: boardOverlayEnter 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes boardOverlayEnter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .board-top-overlays > * {
-    flex: 1 1 auto;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    flex: 0 0 auto;
+    inline-size: 100%;
+    pointer-events: auto;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.09);
   }
 
-  /* 3. Move Selected Component Action Bar to top-center of stage so it NEVER collides with bottom-right Zoom Rail */
+  @media (min-width: 961px) {
+    .board-stage-frame {
+      padding-block-start: 60px;
+    }
+
+    /* Keep desktop HUD locked to 1 crisp row so Start/Stop telemetry pills never wrap & zoom the board */
+    .board-hud {
+      flex-wrap: nowrap;
+      min-block-size: 36px;
+      block-size: 36px;
+    }
+
+    .board-hud .board-hint {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .board-stage-frame {
+      padding-block-start: 48px;
+    }
+
+    .board-top-overlays {
+      inset-block-start: 4px;
+      inset-inline: 8px;
+    }
+  }
+
+  /* 3. Place Selected Component Action Bar cleanly inside the reserved top stage lane (never overlapping HUD pills or bottom-right Zoom Rail) */
   .board-floating-bar {
-    inset-block-start: 0.65rem;
+    inset-block-start: 3.1rem;
     inset-block-end: auto;
     z-index: 32;
     max-inline-size: calc(100% - 1.5rem);
@@ -8714,6 +8769,7 @@
 
     .board-top-overlays {
       inset-inline-start: 86px;
+      inset-inline-end: 14px;
     }
   }
 
