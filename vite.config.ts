@@ -11,6 +11,37 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        globPatterns: ['**/*.{js,css,html,svg,ico,webmanifest}'],
+        runtimeCaching: [
+          {
+            urlPattern: /\.(?:webp|png|jpg|jpeg)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fuseray-hardware-images',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'fuseray-google-fonts',
+              expiration: {
+                maxEntries: 12,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
       includeAssets: [
         'favicon.svg',
@@ -58,6 +89,7 @@ export default defineConfig({
     }),
   ],
   build: {
+    target: 'es2022',
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -69,6 +101,14 @@ export default defineConfig({
             {
               name: 'vendor-icons',
               test: /node_modules[\\/]lucide-react[\\/]/,
+            },
+            {
+              name: 'app-data',
+              test: /src[\\/](data|i18n)[\\/]/,
+            },
+            {
+              name: 'app-engine',
+              test: /src[\\/](engine|agents)[\\/]/,
             },
           ],
         },

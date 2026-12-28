@@ -457,6 +457,7 @@ export function BlueprintImportModal({
                     src={referenceImageUrl}
                     alt={uploadedFilename ?? 'Reference circuit diagram'}
                     className="blueprint-ref-img"
+                    decoding="async"
                   />
                 </div>
               )}

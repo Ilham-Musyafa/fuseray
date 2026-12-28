@@ -4756,6 +4756,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   src={getHardwareStudioPreview(selectedComp.kind)}
                   alt=""
                   className="floating-studio-thumb"
+                  loading="lazy"
+                  decoding="async"
                   onError={() => {
                     setBrokenStudioCompId(selectedComp.id)
                     setShowStudioZoom(false)
@@ -4773,6 +4775,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                     src={getHardwareStudioPreview(selectedComp.kind)}
                     alt={locale === 'en' ? selectedComp.labelEn : selectedComp.labelId}
                     className="studio-photo-zoom-img"
+                    decoding="async"
                     onError={() => {
                       setBrokenStudioCompId(selectedComp.id)
                       setShowStudioZoom(false)

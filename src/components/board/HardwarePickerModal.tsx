@@ -556,6 +556,7 @@ function HardwarePreviewVisual({
         alt={alt}
         className="hw-preview-img"
         loading="lazy"
+        decoding="async"
         onError={() => setImgFailed(true)}
       />
     )

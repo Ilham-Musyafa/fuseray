@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { RegionalStandardSpec } from '../../data/regionalStandards'
 import {
   getPlugApplianceSpec,
@@ -72,7 +73,7 @@ const PIN_RING_COLOR: Record<string, string> = {
   earth: '#16A34A',
 }
 
-export function Component25D({
+export const Component25D = memo(function Component25D({
   component,
   locale,
   theme,
@@ -3192,4 +3193,4 @@ export function Component25D({
       </text>
     </g>
   )
-}
+})
