@@ -11343,9 +11343,9 @@
   /* Desktop Spacious 2-Column Antigravity Settings Sheet (>= 769px) */
   @media (min-width: 769px) {
     .agy-settings-sheet {
-      inline-size: min(900px, calc(100vw - 48px));
-      max-block-size: min(82vh, 660px);
-      block-size: min(82vh, 660px);
+      inline-size: min(860px, calc(100vw - 48px));
+      max-block-size: min(86vh, 720px);
+      block-size: min(86vh, 720px);
       border-radius: 26px;
     }
 
@@ -11478,25 +11478,19 @@
       display: none;
     }
 
-    /* Balanced 2-Column Bento Overview Grid on Desktop */
+    /* Clean Full-Width Stacked Antigravity Cards inside Desktop Right Pane */
     .agy-root-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-      align-items: start;
-    }
-
-    .agy-root-grid .agy-section-label {
-      grid-column: 1 / -1;
-      padding: 4px 6px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .agy-root-grid .agy-group-card {
       border-radius: 20px;
     }
 
-    .agy-root-grid .agy-plan-card {
-      grid-column: 1 / -1;
+    .agy-root-grid .agy-row {
+      padding-inline: 20px;
     }
   }
 }
