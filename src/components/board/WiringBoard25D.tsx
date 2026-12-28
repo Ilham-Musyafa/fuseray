@@ -3067,14 +3067,38 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             </feMerge>
           </filter>
 
-          <filter id="wireContactShadow" x="-10%" y="-10%" width="120%" height="125%">
+          <filter id="wireContactShadow" x="-12%" y="-12%" width="124%" height="130%">
             <feDropShadow
-              dx={view3dMode ? 1.4 : 0.8}
-              dy={view3dMode ? 3.4 : 2.2}
-              stdDeviation={view3dMode ? 2.2 : 1.8}
+              dx={view3dMode ? 1.6 : 0.9}
+              dy={view3dMode ? 3.8 : 2.6}
+              stdDeviation={view3dMode ? 2.5 : 2.1}
               floodColor="#0F172A"
-              floodOpacity={isLight && !roomNightMode ? 0.22 : 0.5}
+              floodOpacity={isLight && !roomNightMode ? 0.24 : 0.54}
             />
+          </filter>
+
+          <filter id="ledGlowGreen" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <filter id="ledGlowAmber" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <filter id="ledGlowRed" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="3.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
 
           <pattern
@@ -3101,10 +3125,12 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           </linearGradient>
 
           <linearGradient id="dinRailMetal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={isLight ? '#CBD5E1' : '#475569'} />
-            <stop offset="28%" stopColor={isLight ? '#F1F5F9' : '#94A3B8'} />
-            <stop offset="50%" stopColor={isLight ? '#94A3B8' : '#334155'} />
-            <stop offset="82%" stopColor={isLight ? '#CBD5E1' : '#64748B'} />
+            <stop offset="0%" stopColor={isLight ? '#E2E8F0' : '#64748B'} />
+            <stop offset="18%" stopColor={isLight ? '#F8FAFC' : '#CBD5E1'} />
+            <stop offset="36%" stopColor={isLight ? '#CBD5E1' : '#64748B'} />
+            <stop offset="52%" stopColor={isLight ? '#94A3B8' : '#334155'} />
+            <stop offset="76%" stopColor={isLight ? '#E2E8F0' : '#94A3B8'} />
+            <stop offset="90%" stopColor={isLight ? '#CBD5E1' : '#475569'} />
             <stop offset="100%" stopColor={isLight ? '#64748B' : '#1E293B'} />
           </linearGradient>
 
@@ -3128,10 +3154,18 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             <stop offset="100%" stopColor="#151B26" />
           </linearGradient>
 
-          <radialGradient id="brassScrew" cx="35%" cy="35%" r="65%">
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="55%" stopColor="#CA8A04" />
-            <stop offset="100%" stopColor="#854D0E" />
+          <linearGradient id="castIronMotor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#334155" />
+            <stop offset="28%" stopColor="#1E293B" />
+            <stop offset="72%" stopColor="#162032" />
+            <stop offset="100%" stopColor="#0F172A" />
+          </linearGradient>
+
+          <radialGradient id="brassScrew" cx="32%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#FEF9C3" />
+            <stop offset="32%" stopColor="#FACC15" />
+            <stop offset="68%" stopColor="#B45309" />
+            <stop offset="100%" stopColor="#713F12" />
           </radialGradient>
 
           <radialGradient id="bulbOff" cx="35%" cy="30%" r="70%">
@@ -3396,15 +3430,33 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                     strokeWidth={0.5}
                   />
                 ))}
-                {/* Bright metallic top-lip highlight & lower lip bevel */}
+                {/* Bright metallic top-lip highlight, brushed sheen & lower lip bevel */}
                 <line
                   x1={6}
                   y1={2.5}
                   x2={1122}
                   y2={2.5}
                   stroke="#FFFFFF"
-                  strokeOpacity={0.72}
-                  strokeWidth={1.3}
+                  strokeOpacity={0.82}
+                  strokeWidth={1.4}
+                />
+                <line
+                  x1={10}
+                  y1={4.6}
+                  x2={1118}
+                  y2={4.6}
+                  stroke={isLight ? '#FFFFFF' : '#CBD5E1'}
+                  strokeOpacity={0.32}
+                  strokeWidth={0.75}
+                />
+                <line
+                  x1={10}
+                  y1={rail.h - 5}
+                  x2={1118}
+                  y2={rail.h - 5}
+                  stroke={isLight ? '#F8FAFC' : '#94A3B8'}
+                  strokeOpacity={0.28}
+                  strokeWidth={0.75}
                 />
                 <line
                   x1={6}
@@ -3412,8 +3464,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   x2={1122}
                   y2={rail.h - 2.5}
                   stroke="#0F172A"
-                  strokeOpacity={0.34}
-                  strokeWidth={1.2}
+                  strokeOpacity={0.38}
+                  strokeWidth={1.3}
                 />
                 {/* Left & Right 3D Steel End-Clamp Mounting Brackets with hex bolts */}
                 {[12, 1116].map((bx) => (
