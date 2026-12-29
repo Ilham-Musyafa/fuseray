@@ -209,6 +209,8 @@ export type ViolationCode =
   | 'PHASE_IMBALANCE_WARNING'
   | 'SOCKET_SWITCHED_SERIES'
   | 'UNINSULATED_SPLICE'
+  | 'STAR_DELTA_WIRING_ERROR'
+  | 'PFR_PHASE_LOSS'
 
 export interface CircuitViolation {
   code: ViolationCode
@@ -230,6 +232,8 @@ export type DiagnosticCode =
   | 'SAME_POTENTIAL_NEUTRAL'
   | 'SENSOR_STANDBY'
   | 'SOCKET_UNGROUNDED'
+  | 'STAR_DELTA_OPEN_WINDING'
+  | 'ESTOP_LATCHED'
 
 export interface SimulationDiagnostic {
   code: DiagnosticCode
@@ -251,6 +255,8 @@ export interface SolveCircuitOptions {
   blownFuseIds?: string[]
 }
 
+export type MotorStarDeltaMode = 'off' | 'star' | 'delta' | 'fault'
+
 export interface SimulationResult {
   shortCircuit: boolean
   mcbTripped: boolean
@@ -264,6 +270,7 @@ export interface SimulationResult {
   motorRunning: boolean
   motorDirection: 'off' | 'cw' | 'ccw'
   motorPhaseLoss: boolean
+  motorStarDeltaMode?: MotorStarDeltaMode
   energizedLampIds: string[]
   dimLampIds: string[]
   dimmerBrightnessMap: Record<string, number>

@@ -349,6 +349,13 @@ function buildConductiveGraph(
       } else {
         addEdge(adj, pinKey(comp.id, '11'), pinKey(comp.id, '12'))
       }
+    } else if (comp.kind === 'pfr-3p') {
+      // Phase Failure Relay: 15-18 NO closes ONLY when all 3 distinct phases R-S-T are present; otherwise 15-16 NC closes for fault alarm
+      if (poweredSmartIds.has(comp.id)) {
+        addEdge(adj, pinKey(comp.id, '15'), pinKey(comp.id, '18'))
+      } else {
+        addEdge(adj, pinKey(comp.id, '15'), pinKey(comp.id, '16'))
+      }
     } else if (comp.kind === 'pb-stop' && !switchStates[comp.id]) {
       // PB Stop 1-2 is Normally Closed (opens when STOP is pressed)
       addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
@@ -498,11 +505,15 @@ export function solveCircuit(
     (c) =>
       c.kind === 'mcb' ||
       c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
+      c.kind === 'elcb-4p' ||
       c.kind === 'rcbo' ||
       c.kind === 'fuse-box',
   )
   const contactors = components.filter((c) => c.kind === 'contactor')
-  const elcbs = components.filter((c) => c.kind === 'elcb' || c.kind === 'rcbo')
+  const elcbs = components.filter(
+    (c) => c.kind === 'elcb' || c.kind === 'elcb-4p' || c.kind === 'rcbo',
+  )
   const hasElcb = elcbs.length > 0
   const contactorIdSet = new Set(contactors.map((c) => c.id))
 
@@ -537,10 +548,24 @@ export function solveCircuit(
     let neutralNodes = bfsReachable(adj, neutralSeedKey)
     const earthNodes = bfsReachable(adj, earthSeedKey)
 
-    // Powered smart/sensor relays & IEC timers require full 230V coil supply (Phase + Neutral)
+    // Powered smart/sensor relays, IEC timers & 3-phase PFR relays
     const poweredSmartIds = new Set<string>()
     for (const c of components) {
-      if (c.kind === 'timer-h3cr') {
+      if (c.kind === 'pfr-3p') {
+        const getP = (pinId: string): 'L1' | 'L2' | 'L3' | null => {
+          const k = pinKey(c.id, pinId)
+          if (phaseL1Nodes.has(k)) return 'L1'
+          if (phaseL2Nodes.has(k)) return 'L2'
+          if (phaseL3Nodes.has(k)) return 'L3'
+          return null
+        }
+        const p1 = getP('L1')
+        const p2 = getP('L2')
+        const p3 = getP('L3')
+        if (p1 && p2 && p3 && new Set([p1, p2, p3]).size === 3) {
+          poweredSmartIds.add(c.id)
+        }
+      } else if (c.kind === 'timer-h3cr') {
         const p2 = pinKey(c.id, '2')
         const p7 = pinKey(c.id, '7')
         if (
@@ -1487,6 +1512,8 @@ export function solveCircuit(
   const openNeutralLiveSet = new Set<string>()
   let motorRunning = false
   let motorPhaseLoss = false
+  let motorStarDeltaMode: 'off' | 'star' | 'delta' | 'fault' = 'off'
+  let motorYdWatts = 0
   let computedMotorDirection: 'off' | 'cw' | 'ccw' = 'off'
   let lightingWatts = 0
   const phaseLoads: { L1: number; L2: number; L3: number } = {
@@ -1658,6 +1685,126 @@ export function solveCircuit(
               })
             }
           }
+        }
+      } else if (comp.kind === 'motor3p-yd') {
+        // 6-Terminal Star-Delta (Y-Δ) 3-Phase Induction Motor Physics
+        const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))
+        const u1Key = pinKey(comp.id, 'U1')
+        const v1Key = pinKey(comp.id, 'V1')
+        const w1Key = pinKey(comp.id, 'W1')
+        const w2Key = pinKey(comp.id, 'W2')
+        const u2Key = pinKey(comp.id, 'U2')
+        const v2Key = pinKey(comp.id, 'V2')
+
+        const pU1 = getPhaseAtNode(u1Key)
+        const pV1 = getPhaseAtNode(v1Key)
+        const pW1 = getPhaseAtNode(w1Key)
+        const primaryPresent = [pU1, pV1, pW1].filter(Boolean) as ('L1' | 'L2' | 'L3')[]
+        const primaryDistinct = new Set(primaryPresent)
+
+        if (!torTripped && primaryPresent.length === 3 && primaryDistinct.size === 3) {
+          const fromW2 = bfsReachable(adj, w2Key)
+          const tailsBridged = fromW2.has(u2Key) && fromW2.has(v2Key)
+          const pW2 = getPhaseAtNode(w2Key)
+          const pU2 = getPhaseAtNode(u2Key)
+          const pV2 = getPhaseAtNode(v2Key)
+          const anyTailLive = Boolean(pW2 || pU2 || pV2)
+          const ratedWatts = comp.watts ?? 5500
+          const seq = `${pU1}-${pV1}-${pW1}`
+          const dir: 'cw' | 'ccw' =
+            seq === 'L1-L2-L3' || seq === 'L2-L3-L1' || seq === 'L3-L1-L2'
+              ? 'cw'
+              : 'ccw'
+
+          if (tailsBridged && anyTailLive) {
+            // KM-Star + KM-Delta closed simultaneously without interlock -> Star-Delta Fault!
+            motorStarDeltaMode = 'fault'
+            violations.push({
+              code: 'STAR_DELTA_WIRING_ERROR',
+              severity: 'error',
+              titleEn: `Star-Delta Interlock Fault (${comp.tag}: Y + Δ Closed Together)`,
+              titleId: `Kesalahan Interlock Star-Delta (${comp.tag}: Y + Δ Aktif Bersamaan)`,
+              detailEn:
+                'Terminal W2–U2–V2 are shorted in Star while also fed by live Phase! Add NC 21–22 cross-interlock between KM-Star and KM-Delta.',
+              detailId:
+                'Terminal W2–U2–V2 terhubung bintang (Star) sekaligus tersuplai fasa aktif (Delta)! Pasang interlock silang NC 21–22 antara KM-Star dan KM-Delta.',
+              affectedPins: [w2Key, u2Key, v2Key],
+            })
+          } else if (tailsBridged && !anyTailLive) {
+            // Valid STAR (Y) configuration -> 33% reduced starting power & current!
+            motorRunning = true
+            motorStarDeltaMode = 'star'
+            motorYdWatts += Math.round(ratedWatts / 3)
+            computedMotorDirection = dir
+          } else if (pW2 && pU2 && pV2 && new Set([pW2, pU2, pV2]).size === 3) {
+            // Check Delta (Δ) winding pairing: U1≠U2, V1≠V2, W1≠W2
+            if (pU1 !== pU2 && pV1 !== pV2 && pW1 !== pW2) {
+              motorRunning = true
+              motorStarDeltaMode = 'delta'
+              motorYdWatts += ratedWatts
+              computedMotorDirection = dir
+            } else {
+              motorStarDeltaMode = 'fault'
+              violations.push({
+                code: 'STAR_DELTA_WIRING_ERROR',
+                severity: 'error',
+                titleEn: `Delta (Δ) Winding Pairing Error on ${comp.tag}`,
+                titleId: `Salah Pasangan Kumparan Delta (Δ) pada ${comp.tag}`,
+                detailEn:
+                  'In Delta mode, each stator coil (U1–U2, V1–V2, W1–W2) must receive two DIFFERENT phases (400V across each winding). Check KM-Delta outputs to W2–U2–V2.',
+                detailId:
+                  'Pada mode Delta (Δ), ujung kumparan yang sama (U1–U2, V1–V2, W1–W2) wajib mendapat 2 fasa BERBEDA (400V). Periksa sambungan KM-Delta ke W2–U2–V2.',
+                affectedPins: [w2Key, u2Key, v2Key],
+              })
+            }
+          }
+
+          if (!hasPe) {
+            violations.push({
+              code: 'MISSING_EARTH_PE',
+              severity: 'warning',
+              titleEn: `Star-Delta Motor (${comp.tag}) Missing PE Ground`,
+              titleId: `Motor Star-Delta (${comp.tag}) Belum Ter-grounding (PE)`,
+              detailEn:
+                'Connect PLN PE to the 6-terminal Motor PE lug with a Green-Yellow conductor.',
+              detailId:
+                'Sambungkan PLN PE ke terminal PE Motor 6-Terminal dengan kabel Hijau-Kuning.',
+              affectedPins: [earthSeedKey, pinKey(comp.id, 'PE')],
+            })
+          }
+        } else if (!torTripped && primaryPresent.length > 0) {
+          motorPhaseLoss = true
+          motorStarDeltaMode = 'fault'
+          violations.push({
+            code: 'SINGLE_PHASING_FAULT',
+            severity: 'error',
+            titleEn: `Single-Phasing Fault (Phase Loss on ${comp.tag})`,
+            titleId: `Gangguan Hilang Fasa (Single-Phasing ${comp.tag})`,
+            detailEn: `Only ${primaryDistinct.size} of 3 distinct phases reached ${comp.tag} primary terminals (U1/V1/W1).`,
+            detailId: `Hanya ${primaryDistinct.size} dari 3 fasa berbeda yang mencapai terminal primer ${comp.tag} (U1/V1/W1).`,
+            affectedPins: [u1Key, v1Key, w1Key],
+          })
+        }
+      } else if (comp.kind === 'pfr-3p') {
+        // Flag PFR Phase Loss when wired to at least 1 live phase but missing full R-S-T
+        const l1K = pinKey(comp.id, 'L1')
+        const l2K = pinKey(comp.id, 'L2')
+        const l3K = pinKey(comp.id, 'L3')
+        const p1 = getPhaseAtNode(l1K)
+        const p2 = getPhaseAtNode(l2K)
+        const p3 = getPhaseAtNode(l3K)
+        const present = [p1, p2, p3].filter(Boolean)
+        const distinct = new Set(present)
+        if (present.length > 0 && distinct.size < 3) {
+          violations.push({
+            code: 'PFR_PHASE_LOSS',
+            severity: 'warning',
+            titleEn: `Phase Failure Relay (${comp.tag}) Detected Phase Loss (${distinct.size}/3)`,
+            titleId: `Phase Failure Relay (${comp.tag}) Mendeteksi Hilang Fasa (${distinct.size}/3)`,
+            detailEn: `${comp.tag} opened control contact 15–18 NO and closed alarm contact 15–16 NC because only ${distinct.size} of 3 distinct phases (R–S–T) reached L1/L2/L3.`,
+            detailId: `${comp.tag} memutus kontak kontrol 15–18 NO dan menutup kontak alarm 15–16 NC karena hanya ${distinct.size} dari 3 fasa berbeda (R–S–T) yang masuk ke L1/L2/L3.`,
+            affectedPins: [l1K, l2K, l3K].filter((k) => !getPhaseAtNode(k)),
+          })
         }
       } else if (comp.kind === 'mcb' || comp.kind === 'mcb-3p') {
         if (comp.pins.some((p) => p.id === 'PE')) {
@@ -1845,10 +1992,16 @@ export function solveCircuit(
     }
   }
 
+  const effectiveMotorWatts = motorRunning
+    ? motorYdWatts > 0
+      ? motorYdWatts
+      : 1500
+    : 0
   if (motorRunning) {
-    phaseLoads.L1 += 500
-    phaseLoads.L2 += 500
-    phaseLoads.L3 += 500
+    const perPhaseW = Math.round(effectiveMotorWatts / 3)
+    phaseLoads.L1 += perPhaseW
+    phaseLoads.L2 += perPhaseW
+    phaseLoads.L3 += perPhaseW
   }
 
   const hasThreePhaseSupply = components.some((c) => c.kind === 'supply-3p')
@@ -1889,9 +2042,15 @@ export function solveCircuit(
   }
 
   const roundedLightingWatts = Math.round(lightingWatts)
-  const loadWatts = roundedLightingWatts + (motorRunning ? 1500 : 0)
+  const loadWatts = roundedLightingWatts + effectiveMotorWatts
+  const motorAmps =
+    motorRunning
+      ? motorYdWatts > 0
+        ? motorYdWatts / (Math.sqrt(3) * 400 * 0.85)
+        : 3.8
+      : 0
   const loadAmps = Number(
-    (lightingWatts / supplyVoltage + (motorRunning ? 3.8 : 0)).toFixed(2),
+    (lightingWatts / supplyVoltage + motorAmps).toFixed(2),
   )
 
   const motorDirection: 'off' | 'cw' | 'ccw' = motorRunning
@@ -2147,6 +2306,39 @@ export function solveCircuit(
           })
         }
       }
+      // PR #74: 3-Phase E-Stop Latched & Star-Delta Open Secondary Diagnostics
+      for (const comp of components) {
+        if (comp.kind === 'estop' && switchStates[comp.id]) {
+          diagnostics.push({
+            code: 'ESTOP_LATCHED',
+            severity: 'warning',
+            componentId: comp.id,
+            titleEn: `Emergency Stop (${comp.tag}) Is Latched OPEN`,
+            titleId: `Emergency Stop (${comp.tag}) Masih Terkunci (LOCKED)`,
+            detailEn:
+              'Click the red mushroom E-Stop button to twist-release it before pressing START.',
+            detailId:
+              'Klik tombol jamur merah E-Stop untuk melepas kunci (Reset) sebelum menekan tombol START.',
+          })
+        } else if (comp.kind === 'motor3p-yd' && !motorRunning && motorStarDeltaMode === 'off') {
+          const u1 = getPhaseAtNode(pinKey(comp.id, 'U1'))
+          const v1 = getPhaseAtNode(pinKey(comp.id, 'V1'))
+          const w1 = getPhaseAtNode(pinKey(comp.id, 'W1'))
+          if (u1 && v1 && w1 && new Set([u1, v1, w1]).size === 3) {
+            diagnostics.push({
+              code: 'STAR_DELTA_OPEN_WINDING',
+              severity: 'warning',
+              componentId: comp.id,
+              titleEn: `Star-Delta Motor (${comp.tag}): W2–U2–V2 Still Open`,
+              titleId: `Motor Star-Delta (${comp.tag}): Terminal W2–U2–V2 Belum Tersambung`,
+              detailEn:
+                'U1–V1–W1 have 400V, but W2–U2–V2 are open! Bridge W2–U2–V2 via KM-Star for Star (Y) start, or feed shifted phases via KM-Delta for Delta (Δ) run.',
+              detailId:
+                'U1–V1–W1 sudah mendapat 400V, tetapi W2–U2–V2 masih terbuka! Hubung singkat W2–U2–V2 via KM-Star untuk mode Bintang (Y), atau suplai fasa silang via KM-Delta untuk mode Segitiga (Δ).',
+            })
+          }
+        }
+      }
     }
   }
 
@@ -2176,6 +2368,7 @@ export function solveCircuit(
     motorRunning,
     motorDirection,
     motorPhaseLoss,
+    motorStarDeltaMode,
     energizedLampIds,
     dimLampIds,
     dimmerBrightnessMap,

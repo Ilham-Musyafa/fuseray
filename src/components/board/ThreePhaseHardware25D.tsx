@@ -11,6 +11,7 @@ interface ThreePhaseHardware25DProps {
   selectorPos: 'MAN' | '0' | 'AUTO'
   motorRunning: boolean
   motorDirection: 'cw' | 'ccw' | 'off'
+  motorStarDeltaMode?: 'off' | 'star' | 'delta' | 'fault'
   phaseLive: { L1: boolean; L2: boolean; L3: boolean; N: boolean }
   onToggleMcb?: () => void
   onToggleSwitch?: (switchKey: string) => void
@@ -55,6 +56,7 @@ export function ThreePhaseHardware25D({
   selectorPos,
   motorRunning,
   motorDirection,
+  motorStarDeltaMode,
   phaseLive,
   onToggleMcb,
   onToggleSwitch,
@@ -548,12 +550,41 @@ export function ThreePhaseHardware25D({
   }
 
   if (kind === 'motor3p-yd') {
-    const spinClass =
-      motorRunning && motorDirection === 'ccw'
-        ? 'motor-rotor-spin-ccw'
-        : motorRunning
-          ? 'motor-rotor-spin'
-          : undefined
+    const isStar = motorStarDeltaMode === 'star'
+    const isDelta = motorStarDeltaMode === 'delta'
+    const isFault = motorStarDeltaMode === 'fault'
+    const spinClass = !motorRunning
+      ? undefined
+      : isStar
+        ? 'motor-rotor-spin-slow'
+        : motorDirection === 'ccw'
+          ? 'motor-rotor-spin-ccw'
+          : 'motor-rotor-spin'
+    const badgeFill = isFault
+      ? 'rgba(239, 68, 68, 0.28)'
+      : isStar
+        ? 'rgba(56, 189, 248, 0.24)'
+        : isDelta || motorRunning
+          ? 'rgba(34, 197, 94, 0.24)'
+          : 'rgba(100, 116, 139, 0.25)'
+    const badgeStroke = isFault
+      ? '#EF4444'
+      : isStar
+        ? '#38BDF8'
+        : isDelta || motorRunning
+          ? '#22C55E'
+          : '#64748B'
+    const badgeText = isFault
+      ? 'FAULT!'
+      : isStar
+        ? 'Y · 33%'
+        : isDelta
+          ? 'Δ · 100%'
+          : motorRunning
+            ? motorDirection === 'ccw'
+              ? '↺ CCW'
+              : '↻ CW'
+            : 'IDLE'
     return (
       <>
         {/* Heavy cast-iron 6-terminal motor body */}
@@ -562,8 +593,8 @@ export function ThreePhaseHardware25D({
           height={height}
           rx={14}
           fill="#1E3A5F"
-          stroke={motorRunning ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
-          strokeWidth={motorRunning || isSelected ? 2.4 : 1.5}
+          stroke={isFault ? '#EF4444' : isStar ? '#38BDF8' : motorRunning ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={isFault || motorRunning || isSelected ? 2.4 : 1.5}
         />
         {/* Top & bottom terminal bays (U1-V1-W1 + PE top, W2-U2-V2 bottom) */}
         <rect x={10} y={6} width={width - 20} height={24} rx={5} fill="#0F172A" />
@@ -576,13 +607,13 @@ export function ThreePhaseHardware25D({
 
         {/* Center rotor & cooling fan housing */}
         <g transform={`translate(${width / 2 - 22}, ${height / 2})`}>
-          <circle r={40} fill="#0F172A" stroke={motorRunning ? '#4ADE80' : '#64748B'} strokeWidth={2.2} />
+          <circle r={40} fill="#0F172A" stroke={isFault ? '#EF4444' : isStar ? '#38BDF8' : motorRunning ? '#4ADE80' : '#64748B'} strokeWidth={2.2} />
           <g className={spinClass}>
             {[0, 60, 120, 180, 240, 300].map((deg) => (
               <path
                 key={`yd-blade-${deg}`}
                 d="M 0 -4 L 26 -10 L 28 2 L 0 4 Z"
-                fill={motorRunning ? '#38BDF8' : '#64748B'}
+                fill={isStar ? '#7DD3FC' : motorRunning ? '#4ADE80' : '#64748B'}
                 transform={`rotate(${deg})`}
               />
             ))}
@@ -596,7 +627,7 @@ export function ThreePhaseHardware25D({
           {tag} · Y-Δ
         </text>
         <text x={width - 45} y={74} textAnchor="middle" fill="#38BDF8" fontFamily="JetBrains Mono, monospace" fontSize={7} fontWeight={700}>
-          6-TERM
+          {isStar ? 'STAR START' : isDelta ? 'DELTA RUN' : '6-TERM'}
         </text>
         <text x={width - 45} y={88} textAnchor="middle" fill="#94A3B8" fontFamily="JetBrains Mono, monospace" fontSize={6.5} fontWeight={700}>
           400V · 5.5kW
@@ -607,20 +638,20 @@ export function ThreePhaseHardware25D({
           width={54}
           height={22}
           rx={5}
-          fill={motorRunning ? 'rgba(34, 197, 94, 0.22)' : 'rgba(100, 116, 139, 0.25)'}
-          stroke={motorRunning ? '#22C55E' : '#64748B'}
+          fill={badgeFill}
+          stroke={badgeStroke}
           strokeWidth={1}
         />
         <text
           x={width - 45}
           y={111}
           textAnchor="middle"
-          fill={motorRunning ? '#86EFAC' : '#CBD5E1'}
+          fill={isFault ? '#FCA5A5' : isStar ? '#7DD3FC' : isDelta || motorRunning ? '#86EFAC' : '#CBD5E1'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={7.2}
           fontWeight={800}
         >
-          {motorRunning ? (motorDirection === 'ccw' ? '↺ CCW' : '↻ CW') : 'IDLE'}
+          {badgeText}
         </text>
       </>
     )

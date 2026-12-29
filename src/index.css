@@ -13544,10 +13544,17 @@
     }
   }
 
+  .motor-rotor-spin-slow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: motorSpinCw 1.85s linear infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .tl-tube-strike,
     .arc-flash-star,
-    .arc-flash-ring {
+    .arc-flash-ring,
+    .motor-rotor-spin-slow {
       animation: none;
     }
   }

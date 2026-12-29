@@ -3824,6 +3824,53 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 motorRunning={sim.motorRunning}
                 motorDirection={sim.motorDirection}
                 motorPhaseLoss={sim.motorPhaseLoss}
+                motorStarDeltaMode={sim.motorStarDeltaMode}
+                phaseLive={
+                  comp.kind === 'pfr-3p' ||
+                  comp.kind === 'pilot-rst' ||
+                  comp.kind === 'busbar-3p' ||
+                  comp.kind === 'panel-meter-3p'
+                    ? {
+                        L1:
+                          anyLiveBreaker &&
+                          !sim.mcbTripped &&
+                          sim.livePhaseNodes.includes(
+                            `${comp.id}:${
+                              comp.kind === 'pilot-rst'
+                                ? 'R'
+                                : comp.kind === 'busbar-3p'
+                                  ? 'R1'
+                                  : 'L1'
+                            }`,
+                          ),
+                        L2:
+                          anyLiveBreaker &&
+                          !sim.mcbTripped &&
+                          sim.livePhaseNodes.includes(
+                            `${comp.id}:${
+                              comp.kind === 'pilot-rst'
+                                ? 'S'
+                                : comp.kind === 'busbar-3p'
+                                  ? 'S1'
+                                  : 'L2'
+                            }`,
+                          ),
+                        L3:
+                          anyLiveBreaker &&
+                          !sim.mcbTripped &&
+                          sim.livePhaseNodes.includes(
+                            `${comp.id}:${
+                              comp.kind === 'pilot-rst'
+                                ? 'T'
+                                : comp.kind === 'busbar-3p'
+                                  ? 'T1'
+                                  : 'L3'
+                            }`,
+                          ),
+                        N: sim.liveNeutralNodes.includes(`${comp.id}:N`),
+                      }
+                    : undefined
+                }
                 loadWatts={sim.loadWatts}
                 loadAmps={sim.loadAmps}
                 kwhTamperAlert={sim.kwhTamperAlert}
