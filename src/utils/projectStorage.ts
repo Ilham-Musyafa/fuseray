@@ -3,6 +3,7 @@ import type {
   BoardComponentDef,
   ExerciseId,
   ModuleId,
+  TdosStyle,
   WireConnection,
   WirePoint,
   WireRoutingStyle,
@@ -22,6 +23,7 @@ export interface SavedProject {
   dimmerLevels?: Record<string, number>
   impulseStates?: Record<string, boolean>
   socketAppliances?: Record<string, PlugApplianceId>
+  tdosOverrides?: Record<string, { tdosStyle?: TdosStyle; tdosXray?: boolean }>
   extraRails?: number
   switchStates?: Record<string, boolean>
   torTripped?: boolean

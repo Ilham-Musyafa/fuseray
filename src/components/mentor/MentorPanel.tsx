@@ -49,6 +49,7 @@ import {
   buildUnifiedIssueCards,
   getContextualMentorChips,
 } from './mentorCopy'
+import { SocketSeriesCompareSvg } from '../board/SpliceVisualSvg'
 
 interface MentorPanelProps {
   sim: SimulationResult
@@ -61,6 +62,7 @@ interface MentorPanelProps {
   isCollapsed?: boolean
   onToggleCollapse?: () => void
   onOpenAgenticWeb?: () => void
+  onJumpToBoard?: () => void
 }
 
 export function MentorPanel({
@@ -74,6 +76,7 @@ export function MentorPanel({
   isCollapsed = false,
   onToggleCollapse,
   onOpenAgenticWeb,
+  onJumpToBoard,
 }: MentorPanelProps) {
   const {
     locale,
@@ -838,6 +841,12 @@ export function MentorPanel({
                           <p className="mentor-why-text">{card.whyDetail}</p>
                         </div>
 
+                        {card.id === 'SOCKET_SWITCHED_SERIES' && (
+                          <div className="mentor-socket-compare-wrap">
+                            <SocketSeriesCompareSvg locale={locale} />
+                          </div>
+                        )}
+
                         {card.steps.length > 0 && (
                           <div className="mentor-steps-section">
                             <div className="mentor-steps-header">
@@ -872,21 +881,43 @@ export function MentorPanel({
                         <div className="mentor-card-actions">
                           {card.focusPins.length > 0 && (
                             <button
+                              id={
+                                card.id === 'SOCKET_SWITCHED_SERIES'
+                                  ? 'btn-mentor-show-branch-point'
+                                  : undefined
+                              }
                               type="button"
-                              className={`mentor-btn-outline ${isFocused ? 'is-active' : ''}`}
-                              onClick={() => toggleFocusPins(card.focusPins)}
+                              className={
+                                card.id === 'SOCKET_SWITCHED_SERIES'
+                                  ? 'mentor-btn-primary'
+                                  : `mentor-btn-outline ${isFocused ? 'is-active' : ''}`
+                              }
+                              onClick={() => {
+                                toggleFocusPins(card.focusPins)
+                                if (mobileView === 'mentor' && onJumpToBoard) {
+                                  onJumpToBoard()
+                                }
+                              }}
                             >
                               <Crosshair size={13} aria-hidden="true" />
                               <span>
-                                {locale === 'en'
-                                  ? 'Show on board'
-                                  : 'Tunjukkan di papan'}
+                                {card.id === 'SOCKET_SWITCHED_SERIES'
+                                  ? locale === 'en'
+                                    ? 'Show Branch Point'
+                                    : 'Tunjukkan Titik Cabang'
+                                  : locale === 'en'
+                                    ? 'Show on board'
+                                    : 'Tunjukkan di papan'}
                               </span>
                             </button>
                           )}
                           <button
                             type="button"
-                            className="mentor-btn-primary"
+                            className={
+                              card.id === 'SOCKET_SWITCHED_SERIES'
+                                ? 'mentor-btn-outline'
+                                : 'mentor-btn-primary'
+                            }
                             disabled={isRunning}
                             onClick={onRunAnalysis}
                           >

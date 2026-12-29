@@ -22,8 +22,12 @@ import type {
   MentorTabId,
   ModuleId,
   PinRef,
+  PinRole,
   PresetKind,
   SkillTier,
+  SpliceCover,
+  SpliceType,
+  TdosStyle,
   ThemeMode,
   WireConnection,
   WirePoint,
@@ -152,6 +156,7 @@ interface LabState {
   wattageOverrides: Record<string, number>
   labelOverrides: Record<string, string>
   socketAppliances: Record<string, PlugApplianceId>
+  tdosOverrides: Record<string, { tdosStyle?: TdosStyle; tdosXray?: boolean }>
   extraRails: number
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
@@ -221,6 +226,22 @@ interface LabState {
   addPendingWaypoint: (pt: WirePoint) => void
   cancelPendingPin: () => void
   removeWire: (wireId: string) => void
+  spliceWire: (
+    wireId: string,
+    splicePoint: WirePoint,
+    spliceType?: SpliceType,
+    spliceCover?: SpliceCover,
+  ) => string | null
+  updateSpliceConfig: (
+    componentId: string,
+    updates: { spliceType?: SpliceType; spliceCover?: SpliceCover },
+  ) => void
+  startBranchFromSplice: (componentId: string) => void
+  removeSpliceNode: (componentId: string) => void
+  updateTdosConfig: (
+    componentId: string,
+    updates: { tdosStyle?: TdosStyle; tdosXray?: boolean },
+  ) => void
   clearWires: () => void
   clearWiresByGroup: (group: 'phase' | 'neutral' | 'earth') => void
   loadPreset: (kind: PresetKind) => void
@@ -257,6 +278,59 @@ function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
   const p1 = `${aComp}:${aPin}`
   const p2 = `${bComp}:${bPin}`
   return p1 < p2 ? `${p1}--${p2}` : `${p2}--${p1}`
+}
+
+function roleFromWireType(wireType: WireType): PinRole {
+  if (wireType === 'N') return 'neutral'
+  if (wireType === 'PE') return 'earth'
+  return 'phase'
+}
+
+export function getSpliceMeta(spliceType: SpliceType): {
+  labelEn: string
+  labelId: string
+  coachEn: string
+  coachId: string
+} {
+  switch (spliceType) {
+    case 'pig-tail':
+      return {
+        labelEn: 'Pig Tail Splice',
+        labelId: 'Sambungan Ekor Babi',
+        coachEn:
+          'Pig Tail (Ekor Babi) twists 2–3 parallel wire ends together and caps them with a Lasdop twist nut — standard inside residential T-Dos junction boxes.',
+        coachId:
+          'Sambungan Ekor Babi (Pig Tail) memuntir 2–3 ujung kabel sejajar lalu ditutup Lasdop — standar paling umum di dalam T-Dos rumah tangga.',
+      }
+    case 'western-union':
+      return {
+        labelEn: 'Western Union Splice',
+        labelId: 'Sambungan Puntir Lurus',
+        coachEn:
+          'Western Union (Puntir Lurus) joins conductors inline with high tensile strength for straight cable extensions.',
+        coachId:
+          'Sambungan Puntir Lurus (Western Union) menyambung kabel secara lurus dengan daya tarik kuat untuk perpanjangan jalur.',
+      }
+    case 'wago':
+      return {
+        labelEn: 'Wago 3-Port Connector',
+        labelId: 'Konektor Wago 3-Port',
+        coachEn:
+          'WAGO 221-style lever connector clamps up to 3 conductors safely in a transparent insulated housing — fast, tool-free, and IEC compliant.',
+        coachId:
+          'Konektor tuas Wago 3-port menjepit hingga 3 kabel secara aman dalam rumah berisolasi transparan — cepat, rapi, dan sesuai standar IEC.',
+      }
+    case 't-joint':
+    default:
+      return {
+        labelEn: 'T-Joint Splice',
+        labelId: 'Sambungan T (Cabang)',
+        coachEn:
+          'T-Joint (Sambungan T) taps a branch off a main live/neutral wire without cutting the feeder — ideal for branching Phase to a wall socket before the light switch.',
+        coachId:
+          'Sambungan T mencabang jalur dari tengah kabel utama tanpa memutus kabel induk — cocok untuk mencabang Fasa ke Stop Kontak sebelum Saklar.',
+      }
+  }
 }
 
 let wireCounter = 1
@@ -304,6 +378,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   wattageOverrides: {},
   labelOverrides: {},
   socketAppliances: {},
+  tdosOverrides: {},
   extraRails: loadInitialExtraRails(),
   historyPast: [],
   historyFuture: [],
@@ -1126,6 +1201,209 @@ export const useLabStore = create<LabState>((set, get) => ({
       wires: state.wires.filter((w) => w.id !== wireId),
     })),
 
+  spliceWire: (wireId, splicePoint, spliceType = 't-joint', spliceCover = 'tape') => {
+    const state = get()
+    const targetWire = state.wires.find((w) => w.id === wireId)
+    if (!targetWire) return null
+
+    const spliceIndex =
+      state.customComponents.filter((c) => c.kind === 'splice-node').length + 1
+    const spliceId = `splice-${customCompCounter++}`
+    const snappedX = Math.max(30, Math.min(1100, Math.round((splicePoint.x - 24) / 10) * 10))
+    const snappedY = Math.max(50, Math.min(1340, Math.round((splicePoint.y - 24) / 10) * 10))
+    const meta = getSpliceMeta(spliceType)
+    const effectiveCover: SpliceCover = spliceType === 'wago' ? 'lasdop' : spliceCover
+
+    const spliceComp: BoardComponentDef = {
+      id: spliceId,
+      kind: 'splice-node',
+      tag: `SP${spliceIndex}`,
+      labelEn: meta.labelEn,
+      labelId: meta.labelId,
+      x: snappedX,
+      y: snappedY,
+      width: 48,
+      height: 48,
+      pins: [
+        {
+          id: 'J',
+          label: 'J',
+          dx: 24,
+          dy: 24,
+          role: roleFromWireType(targetWire.wireType),
+        },
+      ],
+      coachEn: meta.coachEn,
+      coachId: meta.coachId,
+      spliceType,
+      spliceCover: effectiveCover,
+      spliceWireType: targetWire.wireType,
+    }
+
+    const segA: WireConnection = {
+      id: `wire-${wireCounter++}`,
+      fromComponentId: targetWire.fromComponentId,
+      fromPinId: targetWire.fromPinId,
+      toComponentId: spliceId,
+      toPinId: 'J',
+      wireType: targetWire.wireType,
+      customColor: targetWire.customColor,
+    }
+    const segB: WireConnection = {
+      id: `wire-${wireCounter++}`,
+      fromComponentId: spliceId,
+      fromPinId: 'J',
+      toComponentId: targetWire.toComponentId,
+      toPinId: targetWire.toPinId,
+      wireType: targetWire.wireType,
+      customColor: targetWire.customColor,
+    }
+
+    playSwitchClick(state.soundEnabled)
+    set((prev) => ({
+      historyPast: [...prev.historyPast, takeSnapshot(prev)].slice(-40),
+      historyFuture: [],
+      customComponents: [...prev.customComponents, spliceComp],
+      wires: [
+        ...prev.wires.filter((w) => w.id !== wireId),
+        segA,
+        segB,
+      ],
+      selectedComponentId: spliceId,
+      pendingPin: null,
+      pendingWaypoints: [],
+    }))
+    return spliceId
+  },
+
+  updateSpliceConfig: (componentId, updates) =>
+    set((state) => {
+      const target = state.customComponents.find(
+        (c) => c.id === componentId && c.kind === 'splice-node',
+      )
+      if (!target) return state
+      const nextType = updates.spliceType ?? target.spliceType ?? 't-joint'
+      const nextCover =
+        updates.spliceCover ??
+        (nextType === 'wago' ? 'lasdop' : target.spliceCover ?? 'tape')
+      const meta = getSpliceMeta(nextType)
+      playSwitchClick(state.soundEnabled)
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        customComponents: state.customComponents.map((c) =>
+          c.id === componentId
+            ? {
+                ...c,
+                spliceType: nextType,
+                spliceCover: nextCover,
+                labelEn: meta.labelEn,
+                labelId: meta.labelId,
+                coachEn: meta.coachEn,
+                coachId: meta.coachId,
+              }
+            : c,
+        ),
+      }
+    }),
+
+  startBranchFromSplice: (componentId) =>
+    set((state) => {
+      const target = state.customComponents.find(
+        (c) => c.id === componentId && c.kind === 'splice-node',
+      )
+      if (!target) return state
+      playSwitchClick(state.soundEnabled)
+      return {
+        selectedWireType: target.spliceWireType ?? state.selectedWireType,
+        pendingPin: { componentId, pinId: 'J' },
+        pendingWaypoints: [],
+        selectedComponentId: null,
+      }
+    }),
+
+  removeSpliceNode: (componentId) =>
+    set((state) => {
+      const target = state.customComponents.find(
+        (c) => c.id === componentId && c.kind === 'splice-node',
+      )
+      if (!target) return state
+      const attached = state.wires.filter(
+        (w) => w.fromComponentId === componentId || w.toComponentId === componentId,
+      )
+      const untouched = state.wires.filter(
+        (w) => w.fromComponentId !== componentId && w.toComponentId !== componentId,
+      )
+
+      let nextWires = untouched
+      // Smart heal: if exactly 2 segments meet at this splice, reconnect them cleanly
+      if (attached.length === 2) {
+        const [w1, w2] = attached
+        const endA =
+          w1.fromComponentId === componentId
+            ? { comp: w1.toComponentId, pin: w1.toPinId }
+            : { comp: w1.fromComponentId, pin: w1.fromPinId }
+        const endB =
+          w2.fromComponentId === componentId
+            ? { comp: w2.toComponentId, pin: w2.toPinId }
+            : { comp: w2.fromComponentId, pin: w2.fromPinId }
+        if (endA.comp !== endB.comp || endA.pin !== endB.pin) {
+          const healedKey = makeWireKey(endA.comp, endA.pin, endB.comp, endB.pin)
+          const dup = untouched.some(
+            (w) =>
+              makeWireKey(w.fromComponentId, w.fromPinId, w.toComponentId, w.toPinId) ===
+              healedKey,
+          )
+          if (!dup) {
+            nextWires = [
+              ...untouched,
+              {
+                id: `wire-${wireCounter++}`,
+                fromComponentId: endA.comp,
+                fromPinId: endA.pin,
+                toComponentId: endB.comp,
+                toPinId: endB.pin,
+                wireType: w1.wireType,
+                customColor: w1.customColor,
+              },
+            ]
+          }
+        }
+      }
+
+      playSwitchClick(state.soundEnabled)
+      return {
+        historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
+        historyFuture: [],
+        customComponents: state.customComponents.filter((c) => c.id !== componentId),
+        wires: nextWires,
+        selectedComponentId:
+          state.selectedComponentId === componentId ? null : state.selectedComponentId,
+      }
+    }),
+
+  updateTdosConfig: (componentId, updates) =>
+    set((state) => {
+      playSwitchClick(state.soundEnabled)
+      const prevOv = state.tdosOverrides[componentId] ?? {}
+      const nextOv = { ...prevOv, ...updates }
+      return {
+        tdosOverrides: {
+          ...state.tdosOverrides,
+          [componentId]: nextOv,
+        },
+        customComponents: state.customComponents.map((c) =>
+          c.id === componentId && c.kind === 'junction-box'
+            ? {
+                ...c,
+                ...(updates.tdosStyle !== undefined ? { tdosStyle: updates.tdosStyle } : {}),
+                ...(updates.tdosXray !== undefined ? { tdosXray: updates.tdosXray } : {}),
+              }
+            : c,
+        ),
+      }
+    }),
+
   clearWires: () =>
     set((state) => ({
       historyPast:
@@ -1134,6 +1412,7 @@ export const useLabStore = create<LabState>((set, get) => ({
           : state.historyPast,
       historyFuture: [],
       wires: [],
+      customComponents: state.customComponents.filter((c) => c.kind !== 'splice-node'),
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed: false,
@@ -1144,6 +1423,11 @@ export const useLabStore = create<LabState>((set, get) => ({
       elcbTripped: false,
       ldrNightMode: true,
       highlightedPins: [],
+      selectedComponentId: state.customComponents.some(
+        (c) => c.id === state.selectedComponentId && c.kind === 'splice-node',
+      )
+        ? null
+        : state.selectedComponentId,
     })),
 
   clearWiresByGroup: (group) =>
@@ -1157,10 +1441,18 @@ export const useLabStore = create<LabState>((set, get) => ({
 
       const remaining = state.wires.filter((w) => !matchesGroup(w.wireType))
       if (remaining.length === state.wires.length) return state
+      const remainingCustom = state.customComponents.filter(
+        (c) =>
+          c.kind !== 'splice-node' ||
+          remaining.some(
+            (w) => w.fromComponentId === c.id || w.toComponentId === c.id,
+          ),
+      )
       return {
         historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
         historyFuture: [],
         wires: remaining,
+        customComponents: remainingCustom,
         pendingPin: null,
         pendingWaypoints: [],
         highlightedPins: [],
@@ -1190,6 +1482,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       historyPast: [...state.historyPast, takeSnapshot(state)].slice(-40),
       historyFuture: [],
       wires: presetWires,
+      customComponents: state.customComponents.filter((c) => c.kind !== 'splice-node'),
       pendingPin: null,
       pendingWaypoints: [],
       mcbClosed: true,
@@ -1301,6 +1594,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       socketAppliances: project.socketAppliances
         ? { ...project.socketAppliances }
         : {},
+      tdosOverrides: project.tdosOverrides ? { ...project.tdosOverrides } : {},
       ...(typeof project.extraRails === 'number'
         ? {
             extraRails: Math.max(0, Math.min(4, Math.round(project.extraRails))),

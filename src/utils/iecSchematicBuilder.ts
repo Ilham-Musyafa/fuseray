@@ -94,6 +94,7 @@ const SUPPLY_PROTECTION_KINDS = new Set<ComponentKind>([
   'n-bus',
   'pe-bus',
   'junction-box',
+  'splice-node',
 ])
 
 const LOAD_KINDS = new Set<ComponentKind>([

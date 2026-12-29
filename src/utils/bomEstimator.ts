@@ -71,6 +71,7 @@ function estimateUnitPriceIdr(kind: ComponentKind): number {
   if (kind === 'lamp-floodlight' || kind === 'lamp-pju') return 195000
   if (kind.startsWith('lamp')) return 55000
   if (kind === 'pe-bus' || kind === 'n-bus' || kind === 'junction-box') return 22000
+  if (kind === 'splice-node') return 4500
   if (kind.startsWith('switch')) return 28000
   return 45000
 }
