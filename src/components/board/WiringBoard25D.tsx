@@ -94,7 +94,6 @@ import type {
   SpliceType,
   TdosStyle,
   WirePoint,
-  WireRoutingStyle,
   WireType,
 } from '../../types/circuit'
 import {
@@ -103,7 +102,6 @@ import {
   pickExamFaultPreset,
 } from '../../utils/examChallenge'
 import {
-  FLAT_VIEW_3D,
   getPinLiftOffset,
   type View3DState,
 } from '../../utils/extrude3d'
@@ -123,6 +121,11 @@ import {
   playTestpenBeep,
 } from '../../utils/soundFx'
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
+import {
+  buildWirePath,
+  getPinCoords,
+  type Row1Box,
+} from '../../utils/wireRouting'
 import { Component25D } from './Component25D'
 import { SpliceCardIconSvg } from './SpliceVisualSvg'
 import type { GuidebookTab } from './LightingGuidebookModal'
@@ -170,222 +173,6 @@ function darkenWireHex(hex: string, factor = 0.72): string {
   return `rgb(${r}, ${g}, ${b})`
 }
 
-function getPinCoords(
-  components: BoardComponentDef[],
-  componentId: string,
-  pinId: string,
-  view3d: View3DState = FLAT_VIEW_3D,
-): { x: number; y: number } | null {
-  const comp = components.find((c) => c.id === componentId)
-  if (!comp) return null
-  const pin = comp.pins.find((p) => p.id === pinId)
-  if (!pin) return null
-  const lift = getPinLiftOffset(comp.kind, view3d, comp.x + comp.width / 2)
-  return { x: comp.x + pin.dx + lift.dx, y: comp.y + pin.dy + lift.dy }
-}
-
-/**
- * Converts a list of bend points into an SVG path with clean rounded 90-degree corners.
- */
-function buildRoundedPolyline(points: WirePoint[], radius = 10): string {
-  if (points.length < 2) return ''
-  if (points.length === 2) {
-    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`
-  }
-
-  let d = `M ${points[0].x} ${points[0].y}`
-  for (let i = 1; i < points.length - 1; i++) {
-    const prev = points[i - 1]
-    const curr = points[i]
-    const next = points[i + 1]
-
-    const v1x = curr.x - prev.x
-    const v1y = curr.y - prev.y
-    const len1 = Math.hypot(v1x, v1y)
-
-    const v2x = next.x - curr.x
-    const v2y = next.y - curr.y
-    const len2 = Math.hypot(v2x, v2y)
-
-    if (len1 < 1 || len2 < 1) {
-      d += ` L ${curr.x} ${curr.y}`
-      continue
-    }
-
-    const r = Math.min(radius, len1 / 2, len2 / 2)
-    const p1x = curr.x - (v1x / len1) * r
-    const p1y = curr.y - (v1y / len1) * r
-    const p2x = curr.x + (v2x / len2) * r
-    const p2y = curr.y + (v2y / len2) * r
-
-    d += ` L ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${curr.x} ${curr.y}, ${p2x.toFixed(1)} ${p2y.toFixed(1)}`
-  }
-
-  const last = points[points.length - 1]
-  d += ` L ${last.x} ${last.y}`
-  return d
-}
-
-function buildCurvedWirePath(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  indexOffset = 0,
-): string {
-  const dx = Math.abs(x2 - x1)
-  const dy = Math.abs(y2 - y1)
-  const bow = Math.min(92, Math.max(40, (dx + dy) * 0.22)) + (indexOffset % 4) * 11
-
-  if (y1 > 180 && y1 < 250 && y2 < 120) {
-    const midX = (x1 + x2) / 2 + 14 + (indexOffset % 3) * 8
-    return `M ${x1} ${y1} C ${x1} ${y1 + 42}, ${midX} ${y1 + 42}, ${midX} ${(y1 + y2) / 2} C ${midX} ${y2 - 36}, ${x2} ${y2 - 36}, ${x2} ${y2}`
-  }
-
-  if (dy < 35) {
-    const arcY = y1 > 260 ? y1 - bow * 0.85 : y1 + bow * 0.85
-    return `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`
-  }
-
-  const c1y = y1 < y2 ? y1 + bow : y1 - bow
-  const c2y = y2 > y1 ? y2 - bow : y2 + bow
-  return `M ${x1} ${y1} C ${x1} ${c1y}, ${x2} ${c2y}, ${x2} ${y2}`
-}
-
-interface Row1Box {
-  left: number
-  right: number
-}
-
-function findClearRiserX(
-  preferredX: number,
-  row1Boxes: Row1Box[],
-  indexOffset: number,
-): number {
-  if (row1Boxes.length === 0) return preferredX
-  const sorted = [...row1Boxes].sort((a, b) => a.left - b.left)
-  const candidates: { center: number; halfWidth: number }[] = [
-    { center: Math.max(12, sorted[0].left - 16), halfWidth: 10 },
-  ]
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const gap = sorted[i + 1].left - sorted[i].right
-    if (gap >= 14) {
-      candidates.push({
-        center: (sorted[i].right + sorted[i + 1].left) / 2,
-        halfWidth: Math.max(4, gap / 2 - 5),
-      })
-    }
-  }
-  candidates.push({
-    center: Math.min(1184, sorted[sorted.length - 1].right + 18),
-    halfWidth: 12,
-  })
-
-  let best = candidates[0]
-  let bestDist = Math.abs(preferredX - best.center)
-  for (const c of candidates) {
-    const d = Math.abs(preferredX - c.center)
-    if (d < bestDist) {
-      best = c
-      bestDist = d
-    }
-  }
-
-  const spread = ((indexOffset % 5) - 2) * 4.5
-  const clampedSpread = Math.max(-best.halfWidth, Math.min(best.halfWidth, spread))
-  return Math.round(best.center + clampedSpread)
-}
-
-function buildWirePath(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  indexOffset = 0,
-  routingStyle: WireRoutingStyle = 'duct90',
-  waypoints?: WirePoint[],
-  pinFanX = 0,
-  row1Boxes: Row1Box[] = [],
-): string {
-  if (waypoints && waypoints.length > 0) {
-    return buildRoundedPolyline([{ x: x1, y: y1 }, ...waypoints, { x: x2, y: y2 }], 11)
-  }
-
-  if (routingStyle === 'curved') {
-    return buildCurvedWirePath(x1, y1, x2, y2, indexOffset)
-  }
-
-  // 90-degree Industrial Panel Duct routing with clean wire separation lanes
-  const laneY = 248 + (indexOffset % 7) * 9.5
-  const stemX1 = x1 + pinFanX
-  const stemX2 = x2 - pinFanX * 0.45
-
-  // One pin is on the TOP edge of Row 1 (y < 120) and the other pin is BELOW Row 1 (y > 175):
-  // Route through a clear vertical inter-module riser gap & top bus channel so ZERO wires cross faceplates!
-  const p1IsTop = y1 < 120 && y2 > 175
-  const p2IsTop = y2 < 120 && y1 > 175
-  if (p1IsTop || p2IsTop) {
-    const botX = p2IsTop ? x1 : x2
-    const botY = p2IsTop ? y1 : y2
-    const topX = p2IsTop ? x2 : x1
-    const topY = p2IsTop ? y2 : y1
-
-    const preferredX =
-      row1Boxes.length > 0
-        ? topX * 0.72 + botX * 0.28
-        : Math.min(botX, topX) + Math.abs(topX - botX) * 0.6
-    const riserX =
-      row1Boxes.length > 0
-        ? findClearRiserX(preferredX, row1Boxes, indexOffset)
-        : Math.round(preferredX + (indexOffset % 3) * 8)
-
-    const ductY =
-      botY < 255
-        ? Math.round(botY + 20 + (indexOffset % 5) * 6.5)
-        : Math.round(248 + (indexOffset % 7) * 8.5)
-    // Keep top horizontal bus neatly between Row-1 captions (y≈44) and Row-1 top edge (y=72)
-    const topBusY = Math.round(Math.max(49, topY - 24 - (indexOffset % 4) * 4.5))
-
-    const orderedPts: WirePoint[] = [
-      { x: botX, y: botY },
-      { x: botX, y: ductY },
-      { x: riserX, y: ductY },
-      { x: riserX, y: topBusY },
-      { x: topX, y: topBusY },
-      { x: topX, y: topY },
-    ]
-    return buildRoundedPolyline(p1IsTop ? orderedPts.reverse() : orderedPts, 9)
-  }
-
-  // Both pins near top of Row 1 (e.g. Q1 IN -> Q2 IN busbar jumper)
-  if (y1 < 120 && y2 < 120) {
-    const busY = Math.min(y1, y2) - 24 - (indexOffset % 4) * 6
-    return buildRoundedPolyline(
-      [
-        { x: x1, y: y1 },
-        { x: x1, y: busY },
-        { x: x2, y: busY },
-        { x: x2, y: y2 },
-      ],
-      8,
-    )
-  }
-
-  // Standard 90-degree route through the central IEC/PUIL conduit channel with subtle stem fan-out
-  const pts: WirePoint[] = [{ x: x1, y: y1 }]
-  if (Math.abs(pinFanX) > 1 && Math.abs(y1 - laneY) > 30) {
-    const fanY1 = y1 < laneY ? y1 + 16 : y1 - 16
-    pts.push({ x: x1, y: fanY1 }, { x: stemX1, y: fanY1 })
-  }
-  pts.push({ x: stemX1, y: laneY }, { x: stemX2, y: laneY })
-  if (Math.abs(pinFanX) > 1 && Math.abs(y2 - laneY) > 30) {
-    const fanY2 = y2 < laneY ? y2 + 16 : y2 - 16
-    pts.push({ x: stemX2, y: fanY2 }, { x: x2, y: fanY2 })
-  }
-  pts.push({ x: x2, y: y2 })
-  return buildRoundedPolyline(pts, 10)
-}
-
 interface TestedPinState {
   exerciseId: string
   componentId: string
@@ -426,6 +213,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   const [view3dMode, setView3dMode] = useState(false)
   const [tiltDeg, setTiltDeg] = useState(20)
   const [yawDeg, setYawDeg] = useState(0)
+  const [orbitDragMode, setOrbitDragMode] = useState(false)
+  const [orbiting, setOrbiting] = useState<{
+    startClientX: number
+    startClientY: number
+    startTilt: number
+    startYaw: number
+  } | null>(null)
   const view3dState: View3DState = {
     enabled: view3dMode,
     tiltDeg,
@@ -1641,6 +1435,24 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   }
 
   const handlePointerDownSvg = (e: React.PointerEvent<SVGSVGElement>) => {
+    // Allow interactive 3D camera orbit via Orbit Mode toggle, Right-Click + Drag, or Alt + Drag
+    if (
+      view3dMode &&
+      !orientationLocked &&
+      !dragging &&
+      !pendingPin &&
+      !editLayoutMode &&
+      (orbitDragMode || e.button === 2 || (e.altKey && e.button === 0))
+    ) {
+      e.preventDefault()
+      setOrbiting({
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startTilt: tiltDeg,
+        startYaw: yawDeg,
+      })
+      return
+    }
     // Allow smooth canvas pan when zoomed in (left-drag on empty board) or middle-mouse drag
     if (dragging || pendingPin || editLayoutMode) return
     const isMiddle = e.button === 1
@@ -1659,6 +1471,15 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   }
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (orbiting) {
+      const dx = e.clientX - orbiting.startClientX
+      const dy = e.clientY - orbiting.startClientY
+      const nextYaw = Math.max(-28, Math.min(28, Math.round(orbiting.startYaw + dx * 0.16)))
+      const nextTilt = Math.max(6, Math.min(34, Math.round(orbiting.startTilt - dy * 0.14)))
+      setYawDeg(nextYaw)
+      setTiltDeg(nextTilt)
+      return
+    }
     if (panning && svgRef.current) {
       const rect = svgRef.current.getBoundingClientRect()
       const dx = ((e.clientX - panning.startClientX) / rect.width) * camW
@@ -3307,7 +3128,15 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           className={
             [
               'wiring-svg',
-              panning ? 'wiring-svg-panning' : zoomLevel > 1.02 ? 'wiring-svg-pannable' : '',
+              orbiting
+                ? 'wiring-svg-orbiting'
+                : orbitDragMode && view3dMode
+                  ? 'wiring-svg-orbit-ready'
+                  : panning
+                    ? 'wiring-svg-panning'
+                    : zoomLevel > 1.02
+                      ? 'wiring-svg-pannable'
+                      : '',
               view3dMode ? 'wiring-svg-3d' : '',
               boardOrientation === 'horizontal' ? 'wiring-svg-horizontal' : '',
             ]
@@ -3323,11 +3152,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 }
               : {}),
             ...(testpenMode ? { cursor: getTestpenCursorCss() } : {}),
-            ...(editLayoutMode ? { touchAction: 'none' } : {}),
+            ...(editLayoutMode || (view3dMode && orbitDragMode)
+              ? { touchAction: 'none' }
+              : {}),
             ...(boardOrientation === 'horizontal'
               ? {
                   transform: view3dMode
-                    ? `rotate(90deg) rotateX(${tiltDeg}deg) rotateZ(${yawDeg}deg)`
+                    ? `rotateX(${tiltDeg}deg) rotateZ(${90 + yawDeg}deg) scale(0.92)`
                     : 'rotate(90deg)',
                 }
               : view3dMode
@@ -3342,16 +3173,23 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             setDragging(null)
             setActiveSnap(null)
             setPanning(null)
+            setOrbiting(null)
           }}
           onPointerLeave={() => {
             setPanning(null)
+            setOrbiting(null)
           }}
           onPointerCancel={() => {
             setDragging(null)
             setActiveSnap(null)
             setPanning(null)
+            setOrbiting(null)
           }}
           onContextMenu={(e) => {
+            if (view3dMode && !orientationLocked) {
+              e.preventDefault()
+              return
+            }
             if (pendingPin) {
               e.preventDefault()
               cancelPendingPin()
@@ -3558,7 +3396,51 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               opacity={roomNightMode ? 0.35 : 0.48}
             />
           </pattern>
+
+          <linearGradient
+            id="panelSpecular3D"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="100%"
+            gradientTransform={`rotate(${Math.round(yawDeg * 1.4)}, 0.5, 0.5)`}
+          >
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity={roomNightMode ? 0.04 : 0.28} />
+            <stop offset="38%" stopColor="#FFFFFF" stopOpacity={0} />
+            <stop offset="56%" stopColor="#93C5FD" stopOpacity={roomNightMode ? 0.06 : 0.1} />
+            <stop offset="100%" stopColor="#0F172A" stopOpacity={roomNightMode ? 0.2 : 0.06} />
+          </linearGradient>
         </defs>
+
+        {/* Physical 3D Beveled Panel Slab Thickness (visible when 3D Desk View is active) */}
+        {view3dMode && (() => {
+          const slabY = Math.round(7 + Math.sin((Math.max(6, tiltDeg) * Math.PI) / 180) * 11)
+          const slabX = Math.round(-Math.sin((yawDeg * Math.PI) / 180) * 8)
+          return (
+            <g pointerEvents="none" className="board-3d-slab-chassis">
+              <rect
+                x={14 + slabX}
+                y={14 + slabY}
+                width={1172}
+                height={BOARD_H - 28}
+                rx={20}
+                fill={roomNightMode || !isLight ? '#1E293B' : '#94A3B8'}
+                stroke={roomNightMode || !isLight ? '#0F172A' : '#64748B'}
+                strokeWidth={1.6}
+              />
+              {/* Subtle metallic underside bevel highlight */}
+              <rect
+                x={16 + slabX * 0.5}
+                y={14 + slabY * 0.55}
+                width={1168}
+                height={BOARD_H - 28}
+                rx={19}
+                fill={roomNightMode || !isLight ? '#334155' : '#CBD5E1'}
+                opacity={0.7}
+              />
+            </g>
+          )
+        })()}
 
         {/* Architectural Panel Backplate (Dynamic 1200 x BOARD_H Workbench) */}
         <rect
@@ -3569,8 +3451,18 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           height={BOARD_H - 28}
           rx={20}
           fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
-          stroke={roomNightMode ? '#1E293B' : isLight ? '#E2E8F0' : '#273142'}
-          strokeWidth={1.5}
+          stroke={
+            view3dMode
+              ? roomNightMode || !isLight
+                ? '#475569'
+                : '#CBD5E1'
+              : roomNightMode
+                ? '#1E293B'
+                : isLight
+                  ? '#E2E8F0'
+                  : '#273142'
+          }
+          strokeWidth={view3dMode ? 2 : 1.5}
         />
         <rect
           data-board-bg="true"
@@ -3582,8 +3474,19 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           fill="url(#panelDotGrid)"
           pointerEvents="none"
         />
+        {view3dMode && (
+          <rect
+            x={14}
+            y={14}
+            width={1172}
+            height={BOARD_H - 28}
+            rx={20}
+            fill="url(#panelSpecular3D)"
+            pointerEvents="none"
+          />
+        )}
 
-        {/* Reactive Ambient Room Light Pools (scales with real Wattage & color temperature) */}
+        {/* Reactive Ambient Room Light Pools (amplified volumetric bounce in 3D + Night mode) */}
         {ambientLightPools.length > 0 && (
           <g clipPath="url(#panelBackplateClip)" pointerEvents="none">
             {ambientLightPools.map((pool) => (
@@ -3591,9 +3494,17 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 key={`pool-${pool.id}`}
                 cx={pool.cx}
                 cy={pool.cy}
-                r={roomNightMode ? pool.radius : pool.radius * 0.58}
+                r={
+                  roomNightMode
+                    ? view3dMode
+                      ? pool.radius * 1.18
+                      : pool.radius
+                    : view3dMode
+                      ? pool.radius * 0.72
+                      : pool.radius * 0.58
+                }
                 fill={`url(#${pool.gradientId})`}
-                opacity={roomNightMode ? 0.95 : 0.24}
+                opacity={roomNightMode ? (view3dMode ? 1 : 0.95) : view3dMode ? 0.32 : 0.24}
               />
             ))}
           </g>
@@ -4005,7 +3916,15 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 wire.waypoints,
                 pinFanX,
                 row1Boxes,
+                { x: p1.baseX, y: p1.baseY },
+                { x: p2.baseX, y: p2.baseY },
               )
+              const wireShadowDx = view3dMode
+                ? Math.round((Math.sin((yawDeg * Math.PI) / 180) * -4.2 + 2.0) * 10) / 10
+                : 0
+              const wireShadowDy = view3dMode
+                ? Math.round((3.4 + Math.sin((Math.max(6, tiltDeg) * Math.PI) / 180) * 5.2) * 10) / 10
+                : 0
               // Never fall back to live wireColorOverrides so changing Wire Color Studio
               // only affects newly drawn wires (and Paint mode), never existing wires.
               const color =
@@ -4046,6 +3965,20 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                         ? `${formatWireLabel(wire)} — Click to inspect, recolor, or delete`
                         : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
                   </title>
+
+                  {/* 0. Directional 3D Cast Shadow on Panel Backplate (moves smoothly with Tilt & Yaw) */}
+                  {view3dMode && (
+                    <path
+                      d={d}
+                      transform={`translate(${wireShadowDx}, ${wireShadowDy})`}
+                      fill="none"
+                      stroke={roomNightMode || !isLight ? 'rgba(0, 0, 0, 0.5)' : 'rgba(15, 23, 42, 0.2)'}
+                      strokeWidth={6.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      pointerEvents="none"
+                    />
+                  )}
 
                   {/* 1. Soft blurred contact shadow + 2. Darker insulation edge rim (replaces cartoonish white sticker halo) */}
                   <g filter="url(#wireContactShadow)">
@@ -4316,6 +4249,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   0,
                   wireRoutingStyle,
                   pendingWaypoints,
+                  0,
+                  [],
+                  { x: pendingCoords.baseX, y: pendingCoords.baseY },
                 )}
                 fill="none"
                 stroke={wireColorOverrides[selectedWireType]}
@@ -4629,6 +4565,11 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 guidedToCoords.y,
                 0,
                 wireRoutingStyle,
+                undefined,
+                0,
+                [],
+                { x: guidedFromCoords.baseX, y: guidedFromCoords.baseY },
+                { x: guidedToCoords.baseX, y: guidedToCoords.baseY },
               )}
               fill="none"
               stroke="#10B981"
@@ -4950,6 +4891,48 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           role="region"
           aria-label={locale === 'en' ? '3D Workbench orientation controls' : 'Kontrol orientasi meja 3D'}
         >
+          <button
+            id="btn-3d-orbit"
+            type="button"
+            className={`board-3d-orbit-btn ${orbitDragMode ? 'is-active' : ''}`}
+            disabled={orientationLocked}
+            aria-pressed={orbitDragMode}
+            onClick={() => setOrbitDragMode((prev) => !prev)}
+            title={
+              locale === 'en'
+                ? 'Toggle 3D Orbit Drag (or hold Right-Click / Alt + Drag anywhere)'
+                : 'Aktifkan Geser Orbit 3D (atau tahan Klik Kanan / Alt + Geser di papan)'
+            }
+          >
+            <Compass size={13} />
+            <span>{locale === 'en' ? 'Orbit' : 'Orbit'}</span>
+          </button>
+          <div className="board-3d-presets" role="group" aria-label="3D camera presets">
+            {[
+              { id: 'iso', labelEn: 'Iso', labelId: 'Iso', tilt: 26, yaw: -14 },
+              { id: 'front', labelEn: 'Front', labelId: 'Depan', tilt: 20, yaw: 0 },
+              { id: 'low', labelEn: 'Low', labelId: 'Rendah', tilt: 34, yaw: 8 },
+              { id: 'top', labelEn: 'Top', labelId: 'Atas', tilt: 8, yaw: 0 },
+            ].map((p) => {
+              const isPresetActive =
+                Math.abs(tiltDeg - p.tilt) <= 1 && Math.abs(yawDeg - p.yaw) <= 1
+              return (
+                <button
+                  key={p.id}
+                  id={`btn-3d-preset-${p.id}`}
+                  type="button"
+                  className={`board-3d-preset-btn ${isPresetActive ? 'is-active' : ''}`}
+                  disabled={orientationLocked}
+                  onClick={() => {
+                    setTiltDeg(p.tilt)
+                    setYawDeg(p.yaw)
+                  }}
+                >
+                  {locale === 'en' ? p.labelEn : p.labelId}
+                </button>
+              )
+            })}
+          </div>
           <span className="board-3d-label">
             {orientationLocked ? <Lock size={13} /> : <Box size={13} />}
             <span>{locale === 'en' ? 'Tilt' : 'Miring'} {tiltDeg}°</span>
@@ -4971,7 +4954,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             type="button"
             className="board-3d-btn"
             disabled={orientationLocked}
-            onClick={() => setYawDeg((y) => Math.max(-24, y - 6))}
+            onClick={() => setYawDeg((y) => Math.max(-28, y - 6))}
             title={
               orientationLocked
                 ? locale === 'en'
@@ -5002,7 +4985,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             type="button"
             className="board-3d-btn"
             disabled={orientationLocked}
-            onClick={() => setYawDeg((y) => Math.min(24, y + 6))}
+            onClick={() => setYawDeg((y) => Math.min(28, y + 6))}
             title={
               orientationLocked
                 ? locale === 'en'
