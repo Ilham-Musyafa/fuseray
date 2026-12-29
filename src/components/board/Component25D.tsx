@@ -1977,44 +1977,102 @@ export const Component25D = memo(function Component25D({
                     </g>
                   )}
 
-                  {/* Interactive Animated Appliance Card */}
+                  {/* Interactive Animated Appliance Card (2.5D architectural faceplate matching Switch & Socket) */}
                   <g transform={`translate(${cardX}, ${cardY})`}>
+                    {/* Soft ambient drop shadow */}
                     <rect
                       x={2}
                       y={4}
                       width={cardW}
                       height={cardH}
-                      rx={11}
+                      rx={12}
                       fill="rgba(15, 23, 42, 0.14)"
                     />
+                    {/* Main molded faceplate body */}
                     <rect
                       width={cardW}
                       height={cardH}
-                      rx={11}
-                      fill={isLight ? '#FFFFFF' : '#1E293B'}
+                      rx={12}
+                      fill={isLight ? 'url(#switchFrame)' : '#1E293B'}
                       stroke={
                         shockRisk
                           ? '#DC2626'
                           : isSocketLive
                             ? '#16A34A'
                             : isLight
-                              ? '#CBD5E1'
+                              ? '#94A3B8'
                               : '#475569'
                       }
                       strokeWidth={shockRisk || isSocketLive ? 2 : 1.3}
                     />
+                    {/* Crisp outer bevel highlight */}
+                    <rect
+                      x={2}
+                      y={2}
+                      width={cardW - 4}
+                      height={cardH - 4}
+                      rx={10}
+                      fill="none"
+                      stroke={isLight ? '#FFFFFF' : '#64748B'}
+                      strokeOpacity={isLight ? 0.85 : 0.25}
+                      strokeWidth={1}
+                    />
+                    {/* Inner recessed showroom panel */}
+                    <rect
+                      x={6}
+                      y={6}
+                      width={cardW - 12}
+                      height={62}
+                      rx={8}
+                      fill={isLight ? '#F8FAFC' : '#0F172A'}
+                      stroke={isLight ? '#E2E8F0' : '#334155'}
+                      strokeWidth={0.9}
+                    />
 
                     {/* Appliance Animated Vector Art */}
                     {pluggedAppliance === 'charger' && (
-                      <g transform="translate(36, 12)">
-                        <rect x={6} y={2} width={30} height={48} rx={5} fill="#0F172A" stroke="#475569" strokeWidth={1.5} />
-                        <rect x={9} y={7} width={24} height={36} rx={2.5} fill={isSocketLive ? '#052E16' : '#1E293B'} />
+                      <g transform="translate(36, 10)">
+                        {/* Status LED dot */}
+                        <circle
+                          cx={54}
+                          cy={6}
+                          r={3.2}
+                          fill={isSocketLive ? '#22C55E' : '#94A3B8'}
+                          stroke={isSocketLive ? '#BBF7D0' : '#CBD5E1'}
+                          strokeWidth={0.8}
+                          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
+                        />
+                        {/* Soft contact shadow */}
+                        <ellipse cx={21} cy={51} rx={15} ry={2.8} fill="rgba(15, 23, 42, 0.16)" />
+                        {/* USB-C cable plugged at bottom */}
+                        <path
+                          d="M 21 48 L 21 53 C 21 55, 27 56, 33 54"
+                          fill="none"
+                          stroke="#334155"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                        />
+                        <rect x={18} y={45} width={6} height={4.5} rx={1.2} fill="#475569" stroke="#1E293B" strokeWidth={0.6} />
+                        {/* Sleek brushed titanium phone body */}
+                        <rect x={6} y={2} width={30} height={44} rx={5.5} fill="#0F172A" stroke="#64748B" strokeWidth={1.3} />
+                        <rect x={7.5} y={3.5} width={27} height={41} rx={4.2} fill="none" stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={0.8} />
+                        {/* Display glass */}
+                        <rect x={9} y={6} width={24} height={36} rx={3} fill={isSocketLive ? '#064E3B' : '#1E293B'} />
+                        {/* Top speaker notch */}
+                        <rect x={16.5} y={7.6} width={9} height={1.8} rx={0.9} fill="#020617" />
                         {/* Battery icon inside phone screen */}
-                        <rect x={15} y={16} width={12} height={20} rx={2} fill="none" stroke={isSocketLive ? '#4ADE80' : '#64748B'} strokeWidth={1.5} />
-                        <rect x={18} y={13.5} width={6} height={2.5} rx={1} fill={isSocketLive ? '#4ADE80' : '#64748B'} />
+                        <rect x={14.5} y={14.5} width={13} height={21} rx={2.2} fill="rgba(2, 6, 23, 0.45)" stroke={isSocketLive ? '#4ADE80' : '#64748B'} strokeWidth={1.3} />
+                        <rect x={18} y={12} width={6} height={2.5} rx={0.9} fill={isSocketLive ? '#4ADE80' : '#64748B'} />
                         {isSocketLive && (
-                          <rect x={17} y={22} width={8} height={12} rx={1} fill="#22C55E" className="plugged-glow-pulse" />
+                          <>
+                            <rect x={16.6} y={27} width={8.8} height={6.2} rx={1} fill="#22C55E" />
+                            <rect x={16.6} y={21} width={8.8} height={4.6} rx={1} fill="#4ADE80" className="plugged-glow-pulse" />
+                            {/* Crisp lightning bolt */}
+                            <path d="M 22.2 16.5 L 18.8 22.5 L 21.4 22.5 L 19.8 27.5 L 23.4 21 L 20.8 21 Z" fill="#FEF08A" />
+                          </>
                         )}
+                        {/* Diagonal glass reflection */}
+                        <path d="M 9.5 14 L 24 6 L 31 6 L 9.5 22 Z" fill="#FFFFFF" opacity={0.12} />
                       </g>
                     )}
 
@@ -2124,93 +2182,241 @@ export const Component25D = memo(function Component25D({
                     )}
 
                     {pluggedAppliance === 'tv' && (
-                      <g transform="translate(21, 14)">
-                        <rect x={0} y={0} width={72} height={42} rx={4} fill="#0F172A" stroke="#475569" strokeWidth={1.6} />
+                      <g transform="translate(21, 13)">
+                        {/* Soft contact shadow */}
+                        <ellipse cx={36} cy={49.5} rx={24} ry={2.6} fill="rgba(15, 23, 42, 0.16)" />
+                        {/* Metallic V-stand feet */}
+                        <path d="M 18 42 L 10 49 M 54 42 L 62 49" stroke="#64748B" strokeWidth={3} strokeLinecap="round" />
+                        <path d="M 18 42 L 10 49 M 54 42 L 62 49" stroke="#CBD5E1" strokeWidth={1} strokeLinecap="round" />
+                        {/* Brushed aluminum outer bezel */}
+                        <rect x={0} y={0} width={72} height={43} rx={4.5} fill="#0F172A" stroke="#64748B" strokeWidth={1.6} />
+                        <rect x={1.2} y={1.2} width={69.6} height={40.6} rx={3.5} fill="none" stroke="#CBD5E1" strokeOpacity={0.35} strokeWidth={0.8} />
+                        {/* Display screen */}
                         <rect
-                          x={4}
-                          y={4}
-                          width={64}
+                          x={3.6}
+                          y={3.6}
+                          width={64.8}
                           height={34}
                           rx={2}
-                          fill={isSocketLive ? '#0EA5E9' : '#1E293B'}
-                          opacity={isSocketLive ? 0.92 : 1}
+                          fill={isSocketLive ? '#0284C7' : '#1E293B'}
                         />
                         {isSocketLive && (
-                          <path
-                            d="M 10 26 Q 22 14, 34 22 T 60 18"
-                            fill="none"
-                            stroke="#E0F2FE"
-                            strokeWidth={2.2}
-                            strokeLinecap="round"
-                            className="plugged-glow-pulse"
-                          />
+                          <>
+                            <rect x={3.6} y={3.6} width={64.8} height={34} rx={2} fill="url(#castIronMotor)" opacity={0.28} />
+                            <path
+                              d="M 10 27 Q 22 14, 34 22 T 60 17"
+                              fill="none"
+                              stroke="#E0F2FE"
+                              strokeWidth={2}
+                              strokeLinecap="round"
+                              className="plugged-glow-pulse"
+                            />
+                            <path
+                              d="M 10 31 Q 26 24, 42 29 T 62 24"
+                              fill="none"
+                              stroke="#7DD3FC"
+                              strokeOpacity={0.65}
+                              strokeWidth={1.2}
+                              strokeLinecap="round"
+                            />
+                          </>
                         )}
-                        <rect x={28} y={42} width={16} height={4} fill="#475569" />
-                        <rect x={20} y={46} width={32} height={3} rx={1.5} fill="#334155" />
+                        {/* Diagonal glass reflection */}
+                        <path d="M 3.6 3.6 L 42 3.6 L 14 37.6 L 3.6 37.6 Z" fill="#FFFFFF" opacity={isSocketLive ? 0.14 : 0.08} />
+                        {/* Lower chin bar + glowing standby/power LED */}
+                        <rect x={28} y={39} width={16} height={2.2} rx={1} fill="#334155" />
+                        <circle
+                          cx={36}
+                          cy={40.1}
+                          r={1.6}
+                          fill={isSocketLive ? '#22C55E' : '#EF4444'}
+                          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
+                        />
                       </g>
                     )}
 
                     {pluggedAppliance === 'rice-cooker' && (
-                      <g transform="translate(31, 16)">
-                        <rect x={4} y={14} width={44} height={32} rx={7} fill="#F8FAFC" stroke="#64748B" strokeWidth={1.5} />
-                        <path d="M 6 15 Q 26 2, 46 15 Z" fill="#E2E8F0" stroke="#64748B" strokeWidth={1.4} />
-                        <rect x={21} y={4} width={10} height={4} rx={2} fill="#475569" />
+                      <g transform="translate(31, 13)">
+                        {/* Soft contact shadow */}
+                        <ellipse cx={26} cy={49} rx={22} ry={3.2} fill="rgba(15, 23, 42, 0.16)" />
+                        {/* Side feet */}
+                        <rect x={10} y={44.5} width={6.5} height={4} rx={1.8} fill="#334155" />
+                        <rect x={35.5} y={44.5} width={6.5} height={4} rx={1.8} fill="#334155" />
+                        {/* Top carry handle arch behind lid */}
+                        <path d="M 4 21 C 0 18, 0 28, 4 27 M 48 21 C 52 18, 52 28, 48 27" fill="none" stroke="#64748B" strokeWidth={2.4} strokeLinecap="round" />
+                        {/* Main metallic cylindrical drum */}
+                        <rect x={4} y={16} width={44} height={30} rx={8} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.4} />
+                        {/* Brushed steel body band */}
+                        <rect x={4.8} y={20} width={42.4} height={20} rx={4} fill="#CBD5E1" stroke="#94A3B8" strokeWidth={0.7} />
+                        {/* Vertical specular highlight left-side */}
+                        <rect x={8.5} y={19} width={5.5} height={23} rx={2.5} fill="#FFFFFF" opacity={0.48} />
+                        {/* Hinged domed white lid */}
+                        <path d="M 5.5 18.5 Q 26 2.5, 46.5 18.5 Z" fill="#F8FAFC" stroke="#64748B" strokeWidth={1.3} />
+                        <path d="M 10 15.5 Q 26 6, 42 15.5" fill="none" stroke="#FFFFFF" strokeWidth={1.6} opacity={0.9} />
+                        {/* Chrome steam vent & lid latch button */}
+                        <rect x={21} y={5.5} width={10} height={4.2} rx={2} fill="#94A3B8" stroke="#475569" strokeWidth={0.7} />
+                        <rect x={23.5} y={6.5} width={5} height={1.6} rx={0.8} fill="#1E293B" />
+                        <rect x={21.5} y={14.5} width={9} height={3.5} rx={1.4} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.7} />
+                        {/* Front recessed control bezel */}
+                        <rect x={18} y={24} width={16} height={19} rx={3.5} fill="#F1F5F9" stroke="#64748B" strokeWidth={0.9} />
+                        <rect x={20} y={26} width={12} height={5} rx={1.2} fill="#0F172A" />
+                        {/* Dual Cook/Warm LEDs */}
                         <circle
-                          cx={26}
-                          cy={32}
-                          r={5}
-                          fill={isSocketLive ? '#EF4444' : '#CBD5E1'}
-                          className={isSocketLive ? 'plugged-glow-pulse' : ''}
+                          cx={23}
+                          cy={28.5}
+                          r={1.6}
+                          fill={isSocketLive ? '#EF4444' : '#475569'}
+                          filter={isSocketLive ? 'url(#ledGlowRed)' : undefined}
                         />
+                        <circle
+                          cx={29}
+                          cy={28.5}
+                          r={1.6}
+                          fill={isSocketLive ? '#F59E0B' : '#475569'}
+                        />
+                        {/* Mechanical cook lever switch */}
+                        <rect x={21.5} y={34} width={9} height={6} rx={1.6} fill={isSocketLive ? '#CBD5E1' : '#E2E8F0'} stroke="#475569" strokeWidth={0.8} />
+                        <line x1={23} y1={37} x2={29} y2={37} stroke="#475569" strokeWidth={0.9} strokeLinecap="round" />
+                        {/* Rising animated steam wisps */}
                         {isSocketLive && (
-                          <path d="M 18 2 Q 20 -3, 18 -6 M 32 2 Q 34 -3, 32 -6" fill="none" stroke="#94A3B8" strokeWidth={1.6} strokeLinecap="round" className="plugged-glow-pulse" />
+                          <path
+                            d="M 21 3 Q 23 -1.5, 20 -5 M 29 3 Q 31 -1.5, 28 -5"
+                            fill="none"
+                            stroke="#94A3B8"
+                            strokeWidth={1.6}
+                            strokeLinecap="round"
+                            className="plugged-glow-pulse"
+                          />
                         )}
                       </g>
                     )}
 
                     {pluggedAppliance === 'iron' && (
-                      <g transform="translate(22, 18)">
+                      <g transform="translate(22, 15)">
+                        {/* Soft contact shadow */}
+                        <ellipse cx={35} cy={46.5} rx={29} ry={2.8} fill="rgba(15, 23, 42, 0.16)" />
+                        {/* Rear cord strain relief */}
+                        <path d="M 55 24 L 64 18" stroke="#334155" strokeWidth={3} strokeLinecap="round" />
+                        <path d="M 55 24 L 64 18" stroke="#94A3B8" strokeWidth={0.8} strokeDasharray="2 2" strokeLinecap="round" />
+                        {/* Ergonomic dark-blue rubberized handle */}
                         <path
-                          d="M 8 36 L 62 36 Q 66 36, 60 28 L 46 14 L 18 14 Q 10 14, 12 22 Z"
-                          fill={isSocketLive ? '#DBEAFE' : '#E2E8F0'}
-                          stroke="#475569"
-                          strokeWidth={1.6}
+                          d="M 21 22 L 26 9 C 28 6, 48 6, 52 12 L 56 26"
+                          fill="none"
+                          stroke="#1E3A8A"
+                          strokeWidth={5.5}
+                          strokeLinecap="round"
                           strokeLinejoin="round"
                         />
-                        <path d="M 20 14 L 24 6 L 48 6 L 44 14" fill="none" stroke="#2563EB" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                        <path
+                          d="M 25 10 C 28 7.5, 46 7.5, 50 12"
+                          fill="none"
+                          stroke="#60A5FA"
+                          strokeOpacity={0.55}
+                          strokeWidth={1.4}
+                          strokeLinecap="round"
+                        />
+                        {/* Sculpted glossy upper shell */}
+                        <path
+                          d="M 7 35 L 59 35 C 63 35, 62 28, 56 23 L 43 16 L 19 18 C 12 20, 8 27, 7 35 Z"
+                          fill="#F1F5F9"
+                          stroke="#475569"
+                          strokeWidth={1.4}
+                          strokeLinejoin="round"
+                        />
+                        {/* Blue accent side panel */}
+                        <path
+                          d="M 11 33 L 56 33 C 54 27, 46 22, 34 22 C 22 22, 14 27, 11 33 Z"
+                          fill={isSocketLive ? '#DBEAFE' : '#E2E8F0'}
+                          stroke="#94A3B8"
+                          strokeWidth={0.8}
+                        />
+                        {/* Circular temperature dial */}
+                        <circle cx={34} cy={27} r={5} fill="#E2E8F0" stroke="#475569" strokeWidth={1} />
+                        <circle cx={34} cy={27} r={3} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.7} />
+                        <line x1={34} y1={24.5} x2={34} y2={26.5} stroke="#1E3A8A" strokeWidth={1} strokeLinecap="round" />
+                        {/* Amber thermostat indicator LED */}
+                        <circle
+                          cx={46}
+                          cy={28}
+                          r={2.2}
+                          fill={isSocketLive ? '#F59E0B' : '#94A3B8'}
+                          filter={isSocketLive ? 'url(#ledGlowAmber)' : undefined}
+                        />
+                        {/* Brushed stainless soleplate with heat glow */}
                         <rect
-                          x={6}
-                          y={36}
+                          x={5}
+                          y={35}
                           width={58}
-                          height={5.5}
+                          height={6}
                           rx={2.5}
                           fill={isSocketLive ? '#F97316' : '#94A3B8'}
+                          stroke="#475569"
+                          strokeWidth={1.1}
                           className={isSocketLive ? 'plugged-glow-pulse' : ''}
                         />
+                        <line x1={9} y1={36.8} x2={59} y2={36.8} stroke="#FFFFFF" strokeOpacity={0.5} strokeWidth={0.9} />
+                        {/* Steam wisps */}
+                        {isSocketLive && (
+                          <path
+                            d="M 14 43 Q 16 46, 14 48 M 28 43 Q 30 46, 28 48 M 42 43 Q 44 46, 42 48"
+                            fill="none"
+                            stroke="#FDBA74"
+                            strokeWidth={1.4}
+                            strokeLinecap="round"
+                            className="plugged-glow-pulse"
+                          />
+                        )}
                       </g>
                     )}
 
                     {pluggedAppliance === 'kettle' && (
-                      <g transform="translate(31, 14)">
+                      <g transform="translate(30, 11)">
+                        {/* Soft contact shadow */}
+                        <ellipse cx={26} cy={52.5} rx={21} ry={2.8} fill="rgba(15, 23, 42, 0.16)" />
+                        {/* Pouring spout on left */}
+                        <path d="M 12 12 L 4 14 L 9 23 Z" fill="#CBD5E1" stroke="#475569" strokeWidth={1.1} strokeLinejoin="round" />
+                        {/* Ergonomic curved black handle */}
+                        <path d="M 41 16 C 53 15, 55 31, 43 38" fill="none" stroke="#1E293B" strokeWidth={4.5} strokeLinecap="round" />
+                        <path d="M 43 17 C 51 17, 52.5 29, 44 35.5" fill="none" stroke="#475569" strokeWidth={1.1} strokeLinecap="round" />
+                        {/* Tapered brushed stainless steel body */}
                         <path
-                          d="M 10 10 L 40 10 L 44 44 L 6 44 Z"
-                          fill="#F1F5F9"
+                          d="M 11 10 L 39 10 L 44 44 L 6 44 Z"
+                          fill="#E2E8F0"
                           stroke="#475569"
-                          strokeWidth={1.6}
+                          strokeWidth={1.4}
                           strokeLinejoin="round"
                         />
-                        <path d="M 42 16 Q 54 16, 54 28 Q 54 38, 43 38" fill="none" stroke="#334155" strokeWidth={3} strokeLinecap="round" />
-                        <rect
-                          x={11}
-                          y={32}
-                          width={28}
-                          height={8}
-                          rx={3}
-                          fill={isSocketLive ? '#EF4444' : '#CBD5E1'}
-                          className={isSocketLive ? 'plugged-glow-pulse' : ''}
+                        {/* Vertical metallic specular highlight */}
+                        <path d="M 15 12 L 19 12 L 15 42 L 11 42 Z" fill="#FFFFFF" opacity={0.55} />
+                        <path d="M 33 12 L 36.5 12 L 40 42 L 36.5 42 Z" fill="#94A3B8" opacity={0.3} />
+                        {/* Translucent water-level window */}
+                        <rect x={23} y={18} width={6.5} height={19} rx={2.5} fill="#0F172A" stroke="#64748B" strokeWidth={0.9} />
+                        <rect x={24.1} y={24} width={4.3} height={11.8} rx={1.6} fill={isSocketLive ? '#38BDF8' : '#64748B'} opacity={0.88} />
+                        {[22, 26, 30, 34].map((wy) => (
+                          <line key={wy} x1={24} y1={wy} x2={26.5} y2={wy} stroke="#E2E8F0" strokeWidth={0.6} />
+                        ))}
+                        {/* Hinged domed lid & knob */}
+                        <path d="M 11.5 10 Q 25 3.5, 38.5 10 Z" fill="#F8FAFC" stroke="#475569" strokeWidth={1.1} />
+                        <rect x={21.5} y={4.5} width={7} height={3} rx={1.2} fill="#334155" />
+                        {/* 360-degree dark heating dock base */}
+                        <rect x={5} y={44} width={40} height={7} rx={3} fill="#1E293B" stroke="#475569" strokeWidth={1.1} />
+                        <circle
+                          cx={25}
+                          cy={47.5}
+                          r={2.2}
+                          fill={isSocketLive ? '#EF4444' : '#64748B'}
+                          filter={isSocketLive ? 'url(#ledGlowRed)' : undefined}
                         />
+                        {/* Rising animated steam wisps */}
                         {isSocketLive && (
-                          <path d="M 19 6 Q 21 0, 19 -4 M 30 6 Q 32 0, 30 -4" fill="none" stroke="#FB923C" strokeWidth={1.8} strokeLinecap="round" className="plugged-glow-pulse" />
+                          <path
+                            d="M 16 6 Q 18 1, 15 -3 M 28 3 Q 30 -1, 27 -4"
+                            fill="none"
+                            stroke="#FB923C"
+                            strokeWidth={1.7}
+                            strokeLinecap="round"
+                            className="plugged-glow-pulse"
+                          />
                         )}
                       </g>
                     )}
