@@ -1483,9 +1483,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     }
 
     const onSvgWheel = (e: WheelEvent) => {
-      // Allow pinch/Ctrl+wheel everywhere; allow plain wheel zoom on desktop viewports
+      // Allow pinch/Ctrl+wheel everywhere; let plain wheel scroll vertically when extra DIN rails are active
       const isDesktop = typeof window !== 'undefined' && window.innerWidth > 1080
-      if (!e.ctrlKey && !e.metaKey && !isDesktop) return
+      if (!e.ctrlKey && !e.metaKey && (!isDesktop || extraRails > 0)) return
       e.preventDefault()
       if (zoomLocked) {
         warnLocked()
@@ -1509,7 +1509,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
       railEl?.removeEventListener('wheel', onRailWheel)
       svgEl?.removeEventListener('wheel', onSvgWheel)
     }
-  }, [zoomLocked, locale])
+  }, [zoomLocked, locale, extraRails])
 
   // Ensure Move Mode dragging cleanly ends even if pointer is released outside the SVG bounds
   useEffect(() => {
