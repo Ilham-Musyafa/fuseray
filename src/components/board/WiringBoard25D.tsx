@@ -2027,7 +2027,18 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   }
 
   return (
-    <div className="board-canvas-wrap">
+    <div
+      className="board-canvas-wrap"
+      data-sim-state={
+        !mcbClosed
+          ? 'stopped'
+          : sim.shortCircuit
+            ? 'short'
+            : sim.violations.some((v) => v.severity === 'error')
+              ? 'critical'
+              : 'live'
+      }
+    >
       <div className="board-hud">
         <div className="board-hud-status-group">
           <div className="learn-dropdown-wrap mobile-hud-secondary">
