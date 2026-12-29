@@ -13263,8 +13263,11 @@
     block-size: auto;
   }
 
+  .mentor-card-actions:has(#btn-mentor-show-branch-point) {
+    grid-template-columns: 1.65fr 1fr;
+  }
+
   #btn-mentor-show-branch-point {
-    flex: 1.65 1 auto;
     font-size: 0.74rem;
     padding-inline: 10px;
     white-space: nowrap;
