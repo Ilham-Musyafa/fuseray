@@ -1888,51 +1888,107 @@ export const Component25D = memo(function Component25D({
                     )}
 
                     {pluggedAppliance === 'fan' && (
-                      <g transform="translate(57, 36)">
+                      <g transform="translate(57, 32)">
                         {/* Status LED dot */}
                         <circle
                           cx={32}
-                          cy={-20}
-                          r={3.8}
+                          cy={-16}
+                          r={3.5}
                           fill={isSocketLive ? '#22C55E' : '#94A3B8'}
                           stroke={isSocketLive ? '#BBF7D0' : '#CBD5E1'}
                           strokeWidth={0.9}
                           filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
                         />
+                        {/* Pedestal neck & weighted base with 0-1-2-3 speed buttons */}
+                        <rect x={-4.5} y={16} width={9} height={15} rx={2} fill="#475569" />
+                        <rect x={-2} y={16} width={2.5} height={15} fill="#94A3B8" opacity={0.45} />
+                        <rect x={-16} y={29} width={32} height={7} rx={3.5} fill="#1E293B" stroke="#475569" strokeWidth={0.8} />
+                        <line x1={-12} y1={30.4} x2={12} y2={30.4} stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={0.9} />
+                        {/* Speed button bar (0 · 1 · 2 · 3) */}
+                        {[-9, -3, 3, 9].map((bx, i) => (
+                          <rect
+                            key={bx}
+                            x={bx - 1.8}
+                            y={31.2}
+                            width={3.6}
+                            height={2.8}
+                            rx={0.8}
+                            fill={isSocketLive && i === 2 ? '#22C55E' : i === 0 ? '#64748B' : '#CBD5E1'}
+                          />
+                        ))}
+
+                        {/* Recessed cage backing & chrome outer bezel */}
                         <circle
-                          r={24}
-                          fill={isSocketLive ? '#EFF6FF' : '#F1F5F9'}
-                          stroke={isSocketLive ? '#2563EB' : '#64748B'}
-                          strokeWidth={isSocketLive ? 1.9 : 1.5}
+                          r={23.5}
+                          fill={isSocketLive ? '#E0F2FE' : '#E2E8F0'}
+                          stroke="#64748B"
+                          strokeWidth={2}
                         />
+                        <circle
+                          r={21.2}
+                          fill={isSocketLive ? '#F0F9FF' : '#F8FAFC'}
+                          stroke={isSocketLive ? '#38BDF8' : '#94A3B8'}
+                          strokeWidth={1.1}
+                        />
+
+                        {/* Subtle rotating airflow ring behind grille */}
                         {isSocketLive && (
                           <circle
-                            r={20}
+                            r={18.2}
                             fill="none"
                             stroke="#38BDF8"
-                            strokeOpacity={0.55}
-                            strokeWidth={2.4}
-                            strokeDasharray="9 8"
+                            strokeOpacity={0.5}
+                            strokeWidth={2.5}
+                            strokeDasharray="10 8"
                             className="plugged-fan-spin"
                           />
                         )}
-                        <circle r={19} fill="none" stroke="#CBD5E1" strokeWidth={0.8} strokeDasharray="3 3" />
-                        <g className={isSocketLive ? 'plugged-fan-spin' : ''}>
+
+                        {/* 3 Swept Aerodynamic Bezier Blades */}
+                        <g className={isSocketLive ? 'plugged-fan-spin' : undefined}>
                           {[0, 120, 240].map((deg) => (
-                            <ellipse
+                            <g key={deg} transform={`rotate(${deg})`}>
+                              <path
+                                d="M -1.5 -3 C -6.5 -6, -9.5 -14.5, -3.2 -18.8 C 2.2 -20.5, 7.2 -15.5, 5.2 -9 C 4.2 -5.8, 2.2 -3.6, 1.5 -3 Z"
+                                fill={isSocketLive ? '#2563EB' : '#64748B'}
+                                stroke={isSocketLive ? '#93C5FD' : '#475569'}
+                                strokeWidth={0.7}
+                                opacity={0.92}
+                              />
+                              {/* Blade specular edge */}
+                              <path
+                                d="M -2.5 -16 C 1 -17.8, 4.4 -14.2, 3.6 -9.8"
+                                fill="none"
+                                stroke="#FFFFFF"
+                                strokeOpacity={isSocketLive ? 0.38 : 0.2}
+                                strokeWidth={0.9}
+                                strokeLinecap="round"
+                              />
+                            </g>
+                          ))}
+                        </g>
+
+                        {/* Safety Wire Guard Grille (in FRONT of blades) */}
+                        <g pointerEvents="none" opacity={0.62}>
+                          {[0, 30, 60, 90, 120, 150].map((deg) => (
+                            <line
                               key={deg}
-                              cx={0}
-                              cy={-10.5}
-                              rx={5.2}
-                              ry={10.5}
-                              fill={isSocketLive ? '#2563EB' : '#94A3B8'}
-                              opacity={0.9}
+                              x1={0}
+                              y1={-21.2}
+                              x2={0}
+                              y2={21.2}
+                              stroke={isSocketLive ? '#1E3A8A' : '#475569'}
+                              strokeWidth={0.55}
                               transform={`rotate(${deg})`}
                             />
                           ))}
-                          <circle r={4.4} fill="#1E293B" />
-                          <circle r={1.8} fill={isSocketLive ? '#7DD3FC' : '#64748B'} />
+                          <circle r={13.5} fill="none" stroke={isSocketLive ? '#1E3A8A' : '#475569'} strokeWidth={0.55} />
                         </g>
+
+                        {/* Brushed Metallic Center Spinner Hub Cap */}
+                        <circle r={5.4} fill="#1E293B" stroke="#94A3B8" strokeWidth={1.1} />
+                        <circle r={3.6} fill={isSocketLive ? '#38BDF8' : '#64748B'} />
+                        <circle cx={-1} cy={-1} r={1.1} fill="rgba(255,255,255,0.65)" />
                       </g>
                     )}
 
