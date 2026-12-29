@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
+  ArrowUp,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -10,13 +11,13 @@ import {
   Download,
   Gauge,
   Globe,
+  KeyRound,
   MessageSquare,
   MoreHorizontal,
   Paintbrush,
   Palette,
   Power,
   RotateCcw,
-  Send,
   Sparkles,
   Target,
   Trash2,
@@ -132,7 +133,9 @@ export function MentorPanel({
     open: boolean
   } | null>(null)
   const [activeIssueId, setActiveIssueId] = useState<string | null>(null)
+  const [openStepsCardId, setOpenStepsCardId] = useState<string | null>(null)
   const [openPuilCardId, setOpenPuilCardId] = useState<string | null>(null)
+  const [showKeyPopover, setShowKeyPopover] = useState(false)
   const [peakTracker, setPeakTracker] = useState<{
     exercise: string
     peak: number
@@ -437,7 +440,7 @@ export function MentorPanel({
           <span className="mentor-sheet-pill" aria-hidden="true" />
         </button>
 
-        {/* Style A Clean Editorial Header */}
+        {/* Style A Borderless Editorial Header (Single Compact Row) */}
         <div className="mentor-header-block mentor-editorial-header">
           <div className="mentor-head">
             <h2 className="mentor-title">
@@ -449,6 +452,20 @@ export function MentorPanel({
               <span>Mentor AI</span>
             </h2>
             <div className="mentor-head-actions">
+              {report && (
+                <span
+                  className={`mentor-score-chip tone-${statusTone}`}
+                  aria-live="polite"
+                  title={statusPillText}
+                >
+                  {statusTone === 'green' ? (
+                    <Check size={11} strokeWidth={2.7} aria-hidden="true" />
+                  ) : (
+                    <span className="mentor-status-dot" aria-hidden="true" />
+                  )}
+                  <span>{score}</span>
+                </span>
+              )}
               <div className="mentor-more-wrap">
                 <button
                   id="btn-mentor-more"
@@ -567,77 +584,64 @@ export function MentorPanel({
               )}
             </div>
           </div>
-          {report && (
-            <div className="mentor-status-row">
-              <span
-                className={`mentor-status-pill tone-${statusTone}`}
-                aria-live="polite"
-              >
-                {statusTone === 'green' ? (
-                  <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                ) : (
-                  <span className="mentor-status-dot" aria-hidden="true" />
-                )}
-                <span>{statusPillText}</span>
-              </span>
-            </div>
-          )}
         </div>
 
-        {/* Clean Progress Strip (0 dari 3 masalah diperbaiki) */}
-        {report && totalTracked > 0 && !isAllSafe && (
-          <div className="mentor-progress-strip" aria-live="polite">
-            <span className="mentor-progress-label">
-              {locale === 'en'
-                ? `${fixedCount} of ${totalTracked} issues fixed`
-                : `${fixedCount} dari ${totalTracked} masalah diperbaiki`}
-            </span>
-            <div className="mentor-progress-track" aria-hidden="true">
+        {/* Style A: Soft Segmented Pill Switch + Hairline Progress */}
+        <div className="mentor-seg-wrap">
+          <div
+            className="mentor-seg-tabs"
+            role="tablist"
+            aria-label={t.mentorHeading}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                e.preventDefault()
+                setActiveMentorTab(effectiveTab === 'issues' ? 'coach' : 'inspector')
+              }
+            }}
+          >
+            <button
+              id="mentor-tab-inspector"
+              type="button"
+              role="tab"
+              className="mentor-seg-tab"
+              aria-selected={effectiveTab === 'issues'}
+              onClick={() => setActiveMentorTab('inspector')}
+            >
+              <span>{locale === 'en' ? 'Issues' : 'Masalah'}</span>
+              {issueCards.length > 0 && (
+                <span className="mentor-seg-count">{issueCards.length}</span>
+              )}
+            </button>
+            <button
+              id="mentor-tab-coach"
+              type="button"
+              role="tab"
+              className="mentor-seg-tab"
+              aria-selected={effectiveTab === 'chat'}
+              onClick={() => setActiveMentorTab('coach')}
+            >
+              <span>{locale === 'en' ? 'Chat' : 'Percakapan'}</span>
+              {chatMessages.length > 0 && (
+                <span className="mentor-chat-dot" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {report && totalTracked > 0 && !isAllSafe && (
+            <div
+              className="mentor-hairline-progress"
+              title={
+                locale === 'en'
+                  ? `${fixedCount} of ${totalTracked} issues fixed`
+                  : `${fixedCount} dari ${totalTracked} masalah diperbaiki`
+              }
+              aria-hidden="true"
+            >
               <div
-                className="mentor-progress-fill"
+                className="mentor-hairline-progress-fill"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-          </div>
-        )}
-
-        {/* Style A: 2 Clean Underline Tabs (Masalah | Percakapan) */}
-        <div
-          className="mentor-underline-tabs"
-          role="tablist"
-          aria-label={t.mentorHeading}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              e.preventDefault()
-              setActiveMentorTab(effectiveTab === 'issues' ? 'coach' : 'inspector')
-            }
-          }}
-        >
-          <button
-            id="mentor-tab-inspector"
-            type="button"
-            role="tab"
-            className="mentor-underline-tab"
-            aria-selected={effectiveTab === 'issues'}
-            onClick={() => setActiveMentorTab('inspector')}
-          >
-            {locale === 'en'
-              ? `Issues${issueCards.length > 0 ? ` (${issueCards.length})` : ''}`
-              : `Masalah${issueCards.length > 0 ? ` (${issueCards.length})` : ''}`}
-          </button>
-          <button
-            id="mentor-tab-coach"
-            type="button"
-            role="tab"
-            className="mentor-underline-tab"
-            aria-selected={effectiveTab === 'chat'}
-            onClick={() => setActiveMentorTab('coach')}
-          >
-            {locale === 'en' ? 'Chat' : 'Percakapan'}
-            {chatMessages.length > 0 && (
-              <span className="mentor-chat-dot" aria-hidden="true" />
-            )}
-          </button>
+          )}
         </div>
 
         {/* TAB 1: MASALAH (Unified Problem + Fix Cards) */}
@@ -787,7 +791,7 @@ export function MentorPanel({
               </div>
             )}
 
-            {/* Unified Issue Cards (First card open by default, others collapsed cleanly) */}
+            {/* Style A Borderless Editorial Issue List (Active focus issue + 1-line hairline rows) */}
             {!isRunning &&
               issueCards.map((card, idx) => {
                 const defaultOpenId = issueCards[0]?.id ?? null
@@ -798,66 +802,119 @@ export function MentorPanel({
                 const isFocused =
                   card.focusPins.length > 0 &&
                   card.focusPins.every((p) => highlightedPins.includes(p))
+                const isStepsOpen = openStepsCardId === card.id
                 const isPuilOpen = openPuilCardId === card.id
                 const panelId = `mentor-card-body-${idx}`
+
+                if (!isOpen) {
+                  return (
+                    <article
+                      key={card.id}
+                      className="mentor-editorial-row"
+                    >
+                      <button
+                        type="button"
+                        className="mentor-editorial-row-btn"
+                        aria-expanded={false}
+                        aria-controls={panelId}
+                        onClick={() => setActiveIssueId(card.id)}
+                      >
+                        <span
+                          className={`mentor-sev-dot dot-${card.severity}`}
+                          aria-hidden="true"
+                        />
+                        <span className="mentor-editorial-row-title">
+                          {card.title}
+                        </span>
+                        <ChevronRight
+                          size={15}
+                          className="mentor-editorial-row-chevron"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </article>
+                  )
+                }
 
                 return (
                   <article
                     key={card.id}
-                    className={`mentor-clean-card ${isOpen ? 'is-open' : ''}`}
+                    className="mentor-editorial-active"
                   >
+                    <div className="mentor-editorial-meta-row">
+                      <span className={`mentor-sev-pill sev-${card.severity}`}>
+                        {card.severityLabel}
+                      </span>
+                      <button
+                        type="button"
+                        className="mentor-puil-inline-btn"
+                        aria-expanded={isPuilOpen}
+                        onClick={() =>
+                          setOpenPuilCardId(isPuilOpen ? null : card.id)
+                        }
+                      >
+                        <span>
+                          {locale === 'en' ? 'PUIL / IEC' : 'Aturan PUIL'}
+                        </span>
+                        <ChevronRight
+                          size={11}
+                          className={isPuilOpen ? 'is-rotated-90' : ''}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      className="mentor-clean-trigger"
-                      aria-expanded={isOpen}
+                      className="mentor-editorial-title-btn"
+                      aria-expanded={true}
                       aria-controls={panelId}
-                      onClick={() =>
-                        setActiveIssueId(isOpen ? '__none__' : card.id)
-                      }
+                      onClick={() => setActiveIssueId('__none__')}
                     >
-                      <span
-                        className={`mentor-sev-dot dot-${card.severity}`}
-                        aria-hidden="true"
-                      />
-                      <span className="mentor-clean-head-text">
-                        <span className="mentor-clean-title">{card.title}</span>
-                        <span className="mentor-clean-subtitle">
-                          {card.severityLabel} · {card.shortReason}
-                        </span>
+                      <span className="mentor-editorial-heading">
+                        {card.title}
                       </span>
-                      <ChevronDown
-                        size={16}
-                        className={`mentor-accordion-chevron ${isOpen ? 'is-rotated' : ''}`}
-                        aria-hidden="true"
-                      />
                     </button>
 
-                    {isOpen && (
-                      <div id={panelId} className="mentor-clean-body">
-                        <div className="mentor-why-block">
-                          <h4 className="mentor-why-heading">
-                            {card.whyHeading}
-                          </h4>
-                          <p className="mentor-why-text">{card.whyDetail}</p>
+                    <div id={panelId} className="mentor-editorial-body">
+                      <p className="mentor-editorial-summary">
+                        {card.whyDetail}
+                      </p>
+
+                      {isPuilOpen && (
+                        <p className="mentor-puil-note">{card.puilRule}</p>
+                      )}
+
+                      {card.id === 'SOCKET_SWITCHED_SERIES' && (
+                        <div className="mentor-socket-compare-wrap">
+                          <SocketSeriesCompareSvg locale={locale} />
                         </div>
+                      )}
 
-                        {card.id === 'SOCKET_SWITCHED_SERIES' && (
-                          <div className="mentor-socket-compare-wrap">
-                            <SocketSeriesCompareSvg locale={locale} />
-                          </div>
-                        )}
+                      {card.steps.length > 0 && (
+                        <div className="mentor-editorial-steps-wrap">
+                          <button
+                            type="button"
+                            className={`mentor-steps-pill-toggle ${isStepsOpen ? 'is-open' : ''}`}
+                            aria-expanded={isStepsOpen}
+                            onClick={() =>
+                              setOpenStepsCardId(isStepsOpen ? null : card.id)
+                            }
+                          >
+                            <span>
+                              {locale === 'en'
+                                ? `How to fix (${card.steps.length} ${card.steps.length === 1 ? 'step' : 'steps'})`
+                                : `Cara memperbaiki (${card.steps.length} langkah)`}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              className={`mentor-accordion-chevron ${isStepsOpen ? 'is-rotated' : ''}`}
+                              aria-hidden="true"
+                            />
+                          </button>
 
-                        {card.steps.length > 0 && (
-                          <div className="mentor-steps-section">
-                            <div className="mentor-steps-header">
-                              <Wrench size={13} aria-hidden="true" />
-                              <span>
-                                {locale === 'en'
-                                  ? 'How to fix'
-                                  : 'Langkah perbaikan'}
-                              </span>
-                            </div>
-                            <ol className="mentor-steps-box">
+                          {isStepsOpen && (
+                            <ol className="mentor-editorial-steps-list">
                               {card.steps.map((step, sIdx) => (
                                 <li
                                   key={`${card.id}-step-${sIdx}`}
@@ -875,84 +932,51 @@ export function MentorPanel({
                                 </li>
                               ))}
                             </ol>
-                          </div>
-                        )}
-
-                        <div className="mentor-card-actions">
-                          {card.focusPins.length > 0 && (
-                            <button
-                              id={
-                                card.id === 'SOCKET_SWITCHED_SERIES'
-                                  ? 'btn-mentor-show-branch-point'
-                                  : undefined
-                              }
-                              type="button"
-                              className={
-                                card.id === 'SOCKET_SWITCHED_SERIES'
-                                  ? 'mentor-btn-primary'
-                                  : `mentor-btn-outline ${isFocused ? 'is-active' : ''}`
-                              }
-                              onClick={() => {
-                                toggleFocusPins(card.focusPins)
-                                if (mobileView === 'mentor' && onJumpToBoard) {
-                                  onJumpToBoard()
-                                }
-                              }}
-                            >
-                              <Crosshair size={13} aria-hidden="true" />
-                              <span>
-                                {card.id === 'SOCKET_SWITCHED_SERIES'
-                                  ? locale === 'en'
-                                    ? 'Show Branch Point'
-                                    : 'Tunjukkan Titik Cabang'
-                                  : locale === 'en'
-                                    ? 'Show on board'
-                                    : 'Tunjukkan di papan'}
-                              </span>
-                            </button>
                           )}
+                        </div>
+                      )}
+
+                      <div className="mentor-editorial-actions">
+                        {card.focusPins.length > 0 && (
                           <button
-                            type="button"
-                            className={
+                            id={
                               card.id === 'SOCKET_SWITCHED_SERIES'
-                                ? 'mentor-btn-outline'
-                                : 'mentor-btn-primary'
+                                ? 'btn-mentor-show-branch-point'
+                                : undefined
                             }
-                            disabled={isRunning}
-                            onClick={onRunAnalysis}
-                          >
-                            <span>
-                              {locale === 'en' ? 'Re-check' : 'Cek ulang'}
-                            </span>
-                          </button>
-                        </div>
-
-                        <div className="mentor-puil-wrap">
-                          <button
                             type="button"
-                            className="mentor-puil-link"
-                            aria-expanded={isPuilOpen}
-                            onClick={() =>
-                              setOpenPuilCardId(isPuilOpen ? null : card.id)
-                            }
+                            className={`mentor-pill-primary ${isFocused ? 'is-focused' : ''}`}
+                            onClick={() => {
+                              toggleFocusPins(card.focusPins)
+                              if (mobileView === 'mentor' && onJumpToBoard) {
+                                onJumpToBoard()
+                              }
+                            }}
                           >
+                            <Crosshair size={13} aria-hidden="true" />
                             <span>
-                              {locale === 'en'
-                                ? 'Related IEC / PUIL rule'
-                                : 'Aturan PUIL terkait'}
+                              {card.id === 'SOCKET_SWITCHED_SERIES'
+                                ? locale === 'en'
+                                  ? 'Show branch point'
+                                  : 'Titik cabang'
+                                : locale === 'en'
+                                  ? 'Show on board'
+                                  : 'Lihat di papan'}
                             </span>
-                            <ChevronRight
-                              size={12}
-                              className={isPuilOpen ? 'is-rotated-90' : ''}
-                              aria-hidden="true"
-                            />
                           </button>
-                          {isPuilOpen && (
-                            <p className="mentor-puil-note">{card.puilRule}</p>
-                          )}
-                        </div>
+                        )}
+                        <button
+                          type="button"
+                          className="mentor-pill-ghost"
+                          disabled={isRunning}
+                          onClick={onRunAnalysis}
+                        >
+                          <span>
+                            {locale === 'en' ? 'Re-check' : 'Cek ulang'}
+                          </span>
+                        </button>
                       </div>
-                    )}
+                    </div>
                   </article>
                 )
               })}
@@ -1249,90 +1273,96 @@ export function MentorPanel({
       {/* Single Sticky Bottom Chat Composer (Always pinned across Masalah & Percakapan) */}
       {mobileView !== 'tools' && (
         <div className="mentor-quick-ask-dock mentor-editorial-composer">
-          <div className="mentor-quick-ask-chips">
-            {contextualChips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                className="mentor-quick-chip"
-                disabled={isChatLoading}
-                onClick={() => {
-                  setActiveMentorTab('coach')
-                  void sendSocraticQuestion(chip.question)
+          {effectiveTab === 'chat' && (
+            <div className="mentor-quick-ask-chips">
+              {contextualChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className="mentor-quick-chip"
+                  disabled={isChatLoading}
+                  onClick={() => {
+                    setActiveMentorTab('coach')
+                    void sendSocraticQuestion(chip.question)
+                  }}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {showKeyPopover && (
+            <div className="oaw-key-strip oaw-key-popover">
+              <input
+                id="oaw-inline-api-key"
+                type="password"
+                autoComplete="off"
+                className="oaw-key-input"
+                data-agent-check="key"
+                value={oawKeyInput}
+                onChange={(e) => setOawKeyInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void applyOawApiKey()
+                  }
                 }}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-          <div className="oaw-key-strip">
-            <input
-              id="oaw-inline-api-key"
-              type="password"
-              autoComplete="off"
-              className="oaw-key-input"
-              data-agent-check="key"
-              value={oawKeyInput}
-              onChange={(e) => setOawKeyInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  void applyOawApiKey()
+                placeholder={
+                  oawKeyReady
+                    ? locale === 'en'
+                      ? '3-Agent Key active · paste to change'
+                      : 'Kunci 3-Agent aktif · tempel untuk ganti'
+                    : locale === 'en'
+                      ? 'BYOK / Otari API key…'
+                      : 'Kunci API Otari / BYOK…'
                 }
-              }}
-              placeholder={
-                oawKeyReady
-                  ? locale === 'en'
-                    ? '3-Agent Web Key active · paste to change'
-                    : 'Kunci 3-Agent aktif · tempel untuk ganti'
-                  : locale === 'en'
-                    ? 'BYOK / Otari API key (3-Agent Web)…'
-                    : 'Kunci API Otari / BYOK (3-Agent)…'
-              }
-              aria-label={
-                locale === 'en'
-                  ? 'API key for Open Agentic Web 3-Agent network'
-                  : 'Kunci API jaringan 3-Agent Open Agentic Web'
-              }
-            />
-            <button
-              id="oaw-inline-api-save"
-              type="button"
-              className={
-                oawKeyReady
-                  ? 'oaw-key-save-btn oaw-key-save-ready'
-                  : 'oaw-key-save-btn'
-              }
-              data-agent-check="key-save"
-              disabled={oawKeySaving || !oawKeyInput.trim()}
-              onClick={() => void applyOawApiKey()}
-            >
-              {oawKeyReady
-                ? locale === 'en'
-                  ? 'Saved'
-                  : 'Aktif'
-                : locale === 'en'
-                  ? 'Save'
-                  : 'Simpan'}
-            </button>
-            {onOpenAgenticWeb && (
-              <button
-                type="button"
-                className="oaw-otari-launch-btn"
-                onClick={onOpenAgenticWeb}
-                title={
+                aria-label={
                   locale === 'en'
-                    ? 'Open 3-Agent Network & Connect with Mozilla Otari'
-                    : 'Buka Jaringan 3-Agent & Hubungkan Mozilla Otari'
+                    ? 'API key for Open Agentic Web 3-Agent network'
+                    : 'Kunci API jaringan 3-Agent Open Agentic Web'
                 }
+              />
+              <button
+                id="oaw-inline-api-save"
+                type="button"
+                className={
+                  oawKeyReady
+                    ? 'oaw-key-save-btn oaw-key-save-ready'
+                    : 'oaw-key-save-btn'
+                }
+                data-agent-check="key-save"
+                disabled={oawKeySaving || !oawKeyInput.trim()}
+                onClick={() => void applyOawApiKey()}
               >
-                <Globe size={12} />
-                <span>Otari</span>
+                {oawKeyReady
+                  ? locale === 'en'
+                    ? 'Saved'
+                    : 'Aktif'
+                  : locale === 'en'
+                    ? 'Save'
+                    : 'Simpan'}
               </button>
-            )}
-          </div>
+              {onOpenAgenticWeb && (
+                <button
+                  type="button"
+                  className="oaw-otari-launch-btn"
+                  onClick={onOpenAgenticWeb}
+                  title={
+                    locale === 'en'
+                      ? 'Open 3-Agent Network & Connect with Mozilla Otari'
+                      : 'Buka Jaringan 3-Agent & Hubungkan Mozilla Otari'
+                  }
+                >
+                  <Globe size={12} />
+                  <span>Otari</span>
+                </button>
+              )}
+            </div>
+          )}
+
           <form
-            className="mentor-quick-ask-form"
+            className="mentor-capsule-form"
             onSubmit={(e) => {
               e.preventDefault()
               if (!chatInput.trim()) return
@@ -1340,17 +1370,37 @@ export function MentorPanel({
               void sendSocraticQuestion(chatInput)
             }}
           >
+            <button
+              id="btn-mentor-key-toggle"
+              type="button"
+              className={`mentor-capsule-key-btn ${showKeyPopover ? 'is-open' : ''} ${oawKeyReady ? 'is-ready' : ''}`}
+              aria-expanded={showKeyPopover}
+              onClick={() => setShowKeyPopover((v) => !v)}
+              title={
+                locale === 'en'
+                  ? 'BYOK / Otari 3-Agent API Key'
+                  : 'Kunci API BYOK / Otari 3-Agent'
+              }
+              aria-label={
+                locale === 'en'
+                  ? 'Toggle BYOK / Otari API key settings'
+                  : 'Buka pengaturan kunci API BYOK / Otari'
+              }
+            >
+              <KeyRound size={14} aria-hidden="true" />
+              {oawKeyReady && <span className="mentor-key-ready-dot" aria-hidden="true" />}
+            </button>
             <input
               id="mentor-quick-ask-input"
               type="text"
-              className="mentor-quick-ask-input"
+              className="mentor-capsule-input"
               data-agent-check="input"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder={
                 locale === 'en'
-                  ? 'Ask anything about your circuit…'
-                  : 'Tanya apa saja tentang rangkaian…'
+                  ? 'Ask Mentor AI…'
+                  : 'Tanya Mentor AI…'
               }
               aria-label={
                 locale === 'en'
@@ -1361,12 +1411,12 @@ export function MentorPanel({
             />
             <button
               type="submit"
-              className="mentor-quick-ask-send"
+              className="mentor-capsule-send"
               data-agent-check="send"
               disabled={isChatLoading || chatInput.trim().length === 0}
               aria-label={locale === 'en' ? 'Send question' : 'Kirim pertanyaan'}
             >
-              <Send size={15} />
+              <ArrowUp size={15} strokeWidth={2.4} />
             </button>
           </form>
         </div>

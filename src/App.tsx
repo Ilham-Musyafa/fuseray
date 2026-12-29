@@ -936,6 +936,524 @@ export function App() {
     (wire) => activeModule === 'motor3p' || wire.availableInLighting,
   )
 
+  // Style 3 Floating Bottom Conductor, Custom Color & Power Dock
+  const floatingDockNode = (
+    <footer className="floating-dock" aria-label="Wiring controls">
+          {visibleWireSpecs.map((wire) => {
+            const activeHex = wireColorOverrides[wire.id] ?? wire.colorHex
+            const isDefaultPe = wire.id === 'PE' && activeHex === DEFAULT_WIRE_COLORS.PE
+            const swatchStyle =
+              isDefaultPe && wire.stripeHex
+                ? {
+                    backgroundImage: `repeating-linear-gradient(135deg, ${activeHex} 0 5px, ${wire.stripeHex} 5px 10px)`,
+                  }
+                : { backgroundColor: activeHex }
+  
+            const wireLabel =
+              activeModule === 'motor3p'
+                ? wire.id === 'L1'
+                  ? 'L1 (R)'
+                  : wire.id === 'L2'
+                    ? 'L2 (S)'
+                    : wire.id === 'L3'
+                      ? 'L3 (T)'
+                      : wire.id === 'N'
+                        ? 'N'
+                        : 'PE'
+                : locale === 'en'
+                  ? wire.labelEn
+                  : wire.labelId
+  
+            const wireTooltip =
+              wire.id === 'L1'
+                ? locale === 'en'
+                  ? 'Phase (L1) — Live power input (230V)'
+                  : 'Fasa (L1) — Kabel listrik masuk bertegangan 230V'
+                : wire.id === 'N'
+                  ? locale === 'en'
+                    ? 'Neutral (N) — Return path (0V)'
+                    : 'Netral (N) — Jalur balik arus (0V)'
+                  : wire.id === 'PE'
+                    ? locale === 'en'
+                      ? 'Ground (PE) — Anti-shock safety earth'
+                      : 'Ground (PE) — Kabel pengaman anti-setrum'
+                    : locale === 'en'
+                      ? `${wire.labelEn} · ${wire.iecCode}`
+                      : `${wire.labelId} · ${wire.iecCode}`
+  
+            return (
+              <button
+                key={wire.id}
+                id={`wire-${wire.id}`}
+                type="button"
+                className="wire-pill"
+                aria-pressed={selectedWireType === wire.id}
+                title={wireTooltip}
+                onClick={() => setSelectedWireType(wire.id)}
+              >
+                <span
+                  className="wire-swatch"
+                  style={swatchStyle}
+                  aria-hidden="true"
+                />
+                <span className="wire-label-full">{wireLabel}</span>
+                <span className="wire-label-short" aria-hidden="true">
+                  {wire.id}
+                </span>
+              </button>
+            )
+          })}
+  
+          <button
+            ref={dockColorBtnRef}
+            id="btn-dock-wire-colors"
+            type="button"
+            className="dock-color-trigger-btn desktop-only-control"
+            popoverTarget="dock-wire-color-menu"
+            popoverTargetAction="toggle"
+            aria-haspopup="menu"
+            aria-expanded={dockColorOpen}
+            aria-controls="dock-wire-color-menu"
+            title={
+              locale === 'en'
+                ? 'Customize wire color & routing style (90° / Curved)'
+                : 'Atur warna kabel & gaya jalur (Siku 90° / Lengkung)'
+            }
+            aria-label={
+              locale === 'en' ? 'Wire color & style' : 'Warna & gaya kabel'
+            }
+          >
+            <Palette size={14} />
+          </button>
+  
+          <div
+            ref={dockColorMenuRef}
+            id="dock-wire-color-menu"
+            popover="auto"
+            role="menu"
+            aria-labelledby="btn-dock-wire-colors"
+            className="dock-popover-menu dock-color-popover"
+          >
+            <div className="dock-color-pop-head">
+              <strong>
+                {locale === 'en'
+                  ? `Cable Style (${selectedWireType})`
+                  : `Gaya Kabel (${selectedWireType})`}
+              </strong>
+              <button
+                type="button"
+                className="dock-color-reset-btn"
+                onClick={resetWireColors}
+                title={locale === 'en' ? 'Reset standard colors' : 'Reset warna standar'}
+              >
+                <RotateCcw size={11} />
+                <span>{locale === 'en' ? 'Reset' : 'Reset'}</span>
+              </button>
+            </div>
+            <div className="dock-color-routing-row">
+              <button
+                type="button"
+                aria-pressed={wireRoutingStyle === 'duct90'}
+                className={
+                  wireRoutingStyle === 'duct90'
+                    ? 'dock-routing-chip active'
+                    : 'dock-routing-chip'
+                }
+                onClick={() => setWireRoutingStyle('duct90')}
+              >
+                {locale === 'en' ? '90° Panel' : 'Siku 90°'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={wireRoutingStyle === 'curved'}
+                className={
+                  wireRoutingStyle === 'curved'
+                    ? 'dock-routing-chip active'
+                    : 'dock-routing-chip'
+                }
+                onClick={() => setWireRoutingStyle('curved')}
+              >
+                {locale === 'en' ? 'Curved' : 'Lengkung'}
+              </button>
+            </div>
+            <div className="dock-color-swatch-grid">
+              {MARKET_WIRE_COLORS.map((sw) => {
+                const activeHex =
+                  wireColorOverrides[selectedWireType] ??
+                  DEFAULT_WIRE_COLORS[selectedWireType]
+                return (
+                  <button
+                    key={sw.hex}
+                    type="button"
+                    className={
+                      activeHex.toLowerCase() === sw.hex.toLowerCase()
+                        ? 'dock-color-swatch active'
+                        : 'dock-color-swatch'
+                    }
+                    style={{ backgroundColor: sw.hex }}
+                    title={locale === 'en' ? sw.nameEn : sw.nameId}
+                    aria-label={locale === 'en' ? sw.nameEn : sw.nameId}
+                    onClick={() => setWireColor(selectedWireType, sw.hex)}
+                  />
+                )
+              })}
+            </div>
+          </div>
+  
+          <span className="dock-divider" aria-hidden="true" />
+  
+          <button
+            id="mcb-main-toggle"
+            type="button"
+            className={sim.mcbTripped ? 'mcb-dock-btn mcb-dock-tripped' : 'mcb-dock-btn'}
+            aria-pressed={mcbClosed}
+            onClick={toggleMcb}
+            title={
+              sim.mcbTripped
+                ? locale === 'en'
+                  ? 'MCB Tripped — click to reset breaker'
+                  : 'MCB Trip — klik untuk reset pengaman'
+                : mcbClosed
+                  ? locale === 'en'
+                    ? 'Live Simulation ON — click to shut off MCB safely before wiring'
+                    : 'Simulasi Aktif — klik untuk matikan MCB sebelum merangkai kabel'
+                  : locale === 'en'
+                    ? 'Safe Wiring State (0V) — click to energize MCB & start live simulation'
+                    : 'Aman Merangkai (0V) — klik untuk menyalakan MCB & mulai simulasi'
+            }
+          >
+            {sim.mcbTripped ? (
+              <Zap size={14} />
+            ) : mcbClosed ? (
+              <Square size={12} fill="currentColor" />
+            ) : (
+              <Play size={14} fill="currentColor" />
+            )}
+            <span className="dock-label-full">
+              {sim.mcbTripped
+                ? 'Reset'
+                : mcbClosed
+                  ? 'Stop'
+                  : locale === 'en'
+                    ? 'Start'
+                    : 'Mulai'}
+            </span>
+            <span className="dock-label-short" aria-hidden="true">
+              {sim.mcbTripped
+                ? 'Reset'
+                : mcbClosed
+                  ? 'Stop'
+                  : locale === 'en'
+                    ? 'Start'
+                    : 'Mulai'}
+            </span>
+          </button>
+  
+          {(() => {
+            const phaseCount = wires.filter(
+              (w) =>
+                w.wireType === 'L1' || w.wireType === 'L2' || w.wireType === 'L3',
+            ).length
+            const neutralCount = wires.filter((w) => w.wireType === 'N').length
+            const peCount = wires.filter((w) => w.wireType === 'PE').length
+  
+            return (
+              <>
+                <button
+                  ref={dockClearBtnRef}
+                  id="btn-clear-wires"
+                  type="button"
+                  className="clear-dock-btn"
+                  disabled={wires.length === 0}
+                  aria-haspopup="menu"
+                  aria-expanded={dockClearMenuOpen}
+                  aria-controls="dock-clear-menu"
+                  onClick={() => dockClearMenuRef.current?.togglePopover()}
+                  aria-label={t.clearWires}
+                  title={
+                    locale === 'en'
+                      ? 'Delete Phase only, Neutral only, PE only, or All wires'
+                      : 'Hapus semua Fasa saja, Netral saja, Ground saja, atau Semua kabel'
+                  }
+                >
+                  <Trash2 size={14} />
+                  <span className="dock-action-label">{t.clearWires}</span>
+                  <ChevronDown size={12} aria-hidden="true" />
+                </button>
+  
+                <div
+                  ref={dockClearMenuRef}
+                  id="dock-clear-menu"
+                  popover="auto"
+                  role="menu"
+                  aria-labelledby="btn-clear-wires"
+                  className="dock-more-menu dock-clear-menu"
+                >
+                  <button
+                    id="btn-clear-phase"
+                    type="button"
+                    role="menuitem"
+                    className="dock-menu-item"
+                    disabled={phaseCount === 0}
+                    onClick={() => {
+                      dockClearMenuRef.current?.hidePopover()
+                      clearWiresByGroup('phase')
+                    }}
+                  >
+                    <span
+                      className="clear-wire-dot"
+                      style={{ backgroundColor: wireColorOverrides.L1 }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === 'en'
+                        ? 'Delete All Phase Only'
+                        : 'Hapus Semua Fasa Saja'}
+                    </span>
+                    <span className="clear-wire-count">{phaseCount}</span>
+                  </button>
+  
+                  <button
+                    id="btn-clear-neutral"
+                    type="button"
+                    role="menuitem"
+                    className="dock-menu-item"
+                    disabled={neutralCount === 0}
+                    onClick={() => {
+                      dockClearMenuRef.current?.hidePopover()
+                      clearWiresByGroup('neutral')
+                    }}
+                  >
+                    <span
+                      className="clear-wire-dot"
+                      style={{ backgroundColor: wireColorOverrides.N }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === 'en'
+                        ? 'Delete All Neutral Only'
+                        : 'Hapus Semua Netral Saja'}
+                    </span>
+                    <span className="clear-wire-count">{neutralCount}</span>
+                  </button>
+  
+                  <button
+                    id="btn-clear-pe"
+                    type="button"
+                    role="menuitem"
+                    className="dock-menu-item"
+                    disabled={peCount === 0}
+                    onClick={() => {
+                      dockClearMenuRef.current?.hidePopover()
+                      clearWiresByGroup('earth')
+                    }}
+                  >
+                    <span
+                      className="clear-wire-dot"
+                      style={{
+                        backgroundImage:
+                          'repeating-linear-gradient(135deg, #16A34A 0 4px, #FACC15 4px 8px)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {locale === 'en'
+                        ? 'Delete All Ground (PE)'
+                        : 'Hapus Semua Ground (PE)'}
+                    </span>
+                    <span className="clear-wire-count">{peCount}</span>
+                  </button>
+  
+                  <div className="dock-menu-divider" role="separator" />
+  
+                  <button
+                    id="btn-clear-all-wires"
+                    type="button"
+                    role="menuitem"
+                    className="dock-menu-item dock-menu-item-danger"
+                    disabled={wires.length === 0}
+                    onClick={() => {
+                      dockClearMenuRef.current?.hidePopover()
+                      clearWires()
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    <span>
+                      {locale === 'en'
+                        ? 'Delete All Wires'
+                        : 'Hapus Semua Kabel'}
+                    </span>
+                    <span className="clear-wire-count">{wires.length}</span>
+                  </button>
+                </div>
+              </>
+            )
+          })()}
+  
+          <span className="dock-divider" aria-hidden="true" />
+  
+          <button
+            id="btn-save-project"
+            type="button"
+            className={saveFeedback ? 'wire-pill save-dock-btn save-dock-saved' : 'wire-pill save-dock-btn'}
+            onClick={() => setSaveModalOpen(true)}
+            aria-label={
+              locale === 'en'
+                ? 'Save or load circuit projects'
+                : 'Simpan atau muat proyek rangkaian'
+            }
+            title={
+              locale === 'en'
+                ? 'Save or Load your circuit projects (Ctrl+S)'
+                : 'Simpan atau Muat proyek rangkaian Anda (Ctrl+S)'
+            }
+          >
+            <Save size={14} />
+            <span className="dock-action-label">
+              {saveFeedback
+                ? locale === 'en'
+                  ? 'Saved!'
+                  : 'Tersimpan!'
+                : savedProjects.length > 0
+                  ? locale === 'en'
+                    ? `Save (${savedProjects.length})`
+                    : `Simpan (${savedProjects.length})`
+                  : locale === 'en'
+                    ? 'Save'
+                    : 'Simpan'}
+            </span>
+          </button>
+  
+          <button
+            ref={dockMoreBtnRef}
+            id="btn-dock-more"
+            type="button"
+            className="wire-pill dock-more-btn"
+            aria-haspopup="menu"
+            aria-expanded={dockMenuOpen}
+            aria-controls="dock-more-menu"
+            aria-label={
+              locale === 'en'
+                ? 'More actions: Export, Import, Report'
+                : 'Menu lainnya: Ekspor, Impor, Laporan'
+            }
+            title={
+              locale === 'en'
+                ? 'Export JSON, Import JSON, or Print Lab Report'
+                : 'Ekspor JSON, Impor JSON, atau Cetak Laporan Praktikum'
+            }
+            onClick={() => dockMenuRef.current?.togglePopover()}
+          >
+            <MoreHorizontal size={15} />
+            <span className="dock-action-label">
+              {locale === 'en' ? 'More' : 'Menu'}
+            </span>
+          </button>
+  
+          <div
+            ref={dockMenuRef}
+            id="dock-more-menu"
+            popover="auto"
+            role="menu"
+            aria-labelledby="btn-dock-more"
+            className="dock-more-menu"
+            onKeyDown={handleDockMenuKeyDown}
+          >
+            <button
+              id="btn-share-link"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                dockMenuRef.current?.hidePopover()
+                void handleShareCircuitLink()
+              }}
+              title={
+                locale === 'en'
+                  ? 'Copy a 1-click URL snapshot of this circuit to share'
+                  : 'Salin tautan URL rangkaian saat ini untuk dibagikan'
+              }
+            >
+              <Share2 size={14} />
+              <span>{locale === 'en' ? 'Share Link' : 'Bagikan Link'}</span>
+            </button>
+  
+            <button
+              id="btn-export-json"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              disabled={wires.length === 0}
+              onClick={() => {
+                dockMenuRef.current?.hidePopover()
+                handleExportLoadout()
+              }}
+              title={
+                locale === 'en'
+                  ? 'Export current wiring as JSON loadout'
+                  : 'Unduh rangkaian saat ini sebagai file JSON'
+              }
+            >
+              <Download size={14} />
+              <span>{locale === 'en' ? 'Export JSON' : 'Ekspor JSON'}</span>
+            </button>
+  
+            <button
+              id="btn-import-json"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                dockMenuRef.current?.hidePopover()
+                fileInputRef.current?.click()
+              }}
+              title={
+                locale === 'en'
+                  ? 'Load a saved FuseRay JSON circuit file'
+                  : 'Muat file soal rangkaian JSON FuseRay'
+              }
+            >
+              <Upload size={14} />
+              <span>{locale === 'en' ? 'Import JSON' : 'Impor JSON'}</span>
+            </button>
+  
+            <button
+              id="btn-print-report"
+              type="button"
+              role="menuitem"
+              className="dock-menu-item"
+              onClick={() => {
+                dockMenuRef.current?.hidePopover()
+                setReportPreviewOpen(true)
+              }}
+              title={
+                locale === 'en'
+                  ? 'Preview, Print, or Save PDF Lab Report'
+                  : 'Pratinjau, Cetak, atau Simpan PDF Laporan Praktikum'
+              }
+            >
+              <Printer size={14} />
+              <span>{locale === 'en' ? 'Lab Report (PDF)' : 'Laporan Praktikum'}</span>
+            </button>
+          </div>
+  
+          {shareToast && (
+            <div id="share-link-toast" className="share-link-toast" role="status" aria-live="polite">
+              {shareToast}
+            </div>
+          )}
+  
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportLoadout}
+            style={{ display: 'none' }}
+            aria-label="Import FuseRay JSON Loadout"
+          />
+        </footer>
+  )
+
   return (
     <div className="pro-shell" data-theme={theme} data-mobile-view={mobileView}>
       {/* Style 3 Floating Top Toolbar (Crisp 1-Row on Desktop, 2-Row Compact on Mobile) */}
@@ -1113,6 +1631,7 @@ export function App() {
         <section className="canvas-column" aria-label={t.workbenchTitle}>
           <WiringBoard25D
             sim={sim}
+            bottomDock={floatingDockNode}
             onOpenMentor={() => {
               setMentorCollapsed(false)
               setMobileView('mentor')
@@ -1179,521 +1698,6 @@ export function App() {
         )}
       </main>
 
-      {/* Style 3 Floating Bottom Conductor, Custom Color & Power Dock */}
-      <footer className="floating-dock" aria-label="Wiring controls">
-        {visibleWireSpecs.map((wire) => {
-          const activeHex = wireColorOverrides[wire.id] ?? wire.colorHex
-          const isDefaultPe = wire.id === 'PE' && activeHex === DEFAULT_WIRE_COLORS.PE
-          const swatchStyle =
-            isDefaultPe && wire.stripeHex
-              ? {
-                  backgroundImage: `repeating-linear-gradient(135deg, ${activeHex} 0 5px, ${wire.stripeHex} 5px 10px)`,
-                }
-              : { backgroundColor: activeHex }
-
-          const wireLabel =
-            activeModule === 'motor3p'
-              ? wire.id === 'L1'
-                ? 'L1 (R)'
-                : wire.id === 'L2'
-                  ? 'L2 (S)'
-                  : wire.id === 'L3'
-                    ? 'L3 (T)'
-                    : wire.id === 'N'
-                      ? 'N'
-                      : 'PE'
-              : locale === 'en'
-                ? wire.labelEn
-                : wire.labelId
-
-          const wireTooltip =
-            wire.id === 'L1'
-              ? locale === 'en'
-                ? 'Phase (L1) — Live power input (230V)'
-                : 'Fasa (L1) — Kabel listrik masuk bertegangan 230V'
-              : wire.id === 'N'
-                ? locale === 'en'
-                  ? 'Neutral (N) — Return path (0V)'
-                  : 'Netral (N) — Jalur balik arus (0V)'
-                : wire.id === 'PE'
-                  ? locale === 'en'
-                    ? 'Ground (PE) — Anti-shock safety earth'
-                    : 'Ground (PE) — Kabel pengaman anti-setrum'
-                  : locale === 'en'
-                    ? `${wire.labelEn} · ${wire.iecCode}`
-                    : `${wire.labelId} · ${wire.iecCode}`
-
-          return (
-            <button
-              key={wire.id}
-              id={`wire-${wire.id}`}
-              type="button"
-              className="wire-pill"
-              aria-pressed={selectedWireType === wire.id}
-              title={wireTooltip}
-              onClick={() => setSelectedWireType(wire.id)}
-            >
-              <span
-                className="wire-swatch"
-                style={swatchStyle}
-                aria-hidden="true"
-              />
-              <span className="wire-label-full">{wireLabel}</span>
-              <span className="wire-label-short" aria-hidden="true">
-                {wire.id}
-              </span>
-            </button>
-          )
-        })}
-
-        <button
-          ref={dockColorBtnRef}
-          id="btn-dock-wire-colors"
-          type="button"
-          className="dock-color-trigger-btn desktop-only-control"
-          popoverTarget="dock-wire-color-menu"
-          popoverTargetAction="toggle"
-          aria-haspopup="menu"
-          aria-expanded={dockColorOpen}
-          aria-controls="dock-wire-color-menu"
-          title={
-            locale === 'en'
-              ? 'Customize wire color & routing style (90° / Curved)'
-              : 'Atur warna kabel & gaya jalur (Siku 90° / Lengkung)'
-          }
-          aria-label={
-            locale === 'en' ? 'Wire color & style' : 'Warna & gaya kabel'
-          }
-        >
-          <Palette size={14} />
-        </button>
-
-        <div
-          ref={dockColorMenuRef}
-          id="dock-wire-color-menu"
-          popover="auto"
-          role="menu"
-          aria-labelledby="btn-dock-wire-colors"
-          className="dock-popover-menu dock-color-popover"
-        >
-          <div className="dock-color-pop-head">
-            <strong>
-              {locale === 'en'
-                ? `Cable Style (${selectedWireType})`
-                : `Gaya Kabel (${selectedWireType})`}
-            </strong>
-            <button
-              type="button"
-              className="dock-color-reset-btn"
-              onClick={resetWireColors}
-              title={locale === 'en' ? 'Reset standard colors' : 'Reset warna standar'}
-            >
-              <RotateCcw size={11} />
-              <span>{locale === 'en' ? 'Reset' : 'Reset'}</span>
-            </button>
-          </div>
-          <div className="dock-color-routing-row">
-            <button
-              type="button"
-              aria-pressed={wireRoutingStyle === 'duct90'}
-              className={
-                wireRoutingStyle === 'duct90'
-                  ? 'dock-routing-chip active'
-                  : 'dock-routing-chip'
-              }
-              onClick={() => setWireRoutingStyle('duct90')}
-            >
-              {locale === 'en' ? '90° Panel' : 'Siku 90°'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={wireRoutingStyle === 'curved'}
-              className={
-                wireRoutingStyle === 'curved'
-                  ? 'dock-routing-chip active'
-                  : 'dock-routing-chip'
-              }
-              onClick={() => setWireRoutingStyle('curved')}
-            >
-              {locale === 'en' ? 'Curved' : 'Lengkung'}
-            </button>
-          </div>
-          <div className="dock-color-swatch-grid">
-            {MARKET_WIRE_COLORS.map((sw) => {
-              const activeHex =
-                wireColorOverrides[selectedWireType] ??
-                DEFAULT_WIRE_COLORS[selectedWireType]
-              return (
-                <button
-                  key={sw.hex}
-                  type="button"
-                  className={
-                    activeHex.toLowerCase() === sw.hex.toLowerCase()
-                      ? 'dock-color-swatch active'
-                      : 'dock-color-swatch'
-                  }
-                  style={{ backgroundColor: sw.hex }}
-                  title={locale === 'en' ? sw.nameEn : sw.nameId}
-                  aria-label={locale === 'en' ? sw.nameEn : sw.nameId}
-                  onClick={() => setWireColor(selectedWireType, sw.hex)}
-                />
-              )
-            })}
-          </div>
-        </div>
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        <button
-          id="mcb-main-toggle"
-          type="button"
-          className={sim.mcbTripped ? 'mcb-dock-btn mcb-dock-tripped' : 'mcb-dock-btn'}
-          aria-pressed={mcbClosed}
-          onClick={toggleMcb}
-          title={
-            sim.mcbTripped
-              ? locale === 'en'
-                ? 'MCB Tripped — click to reset breaker'
-                : 'MCB Trip — klik untuk reset pengaman'
-              : mcbClosed
-                ? locale === 'en'
-                  ? 'Live Simulation ON — click to shut off MCB safely before wiring'
-                  : 'Simulasi Aktif — klik untuk matikan MCB sebelum merangkai kabel'
-                : locale === 'en'
-                  ? 'Safe Wiring State (0V) — click to energize MCB & start live simulation'
-                  : 'Aman Merangkai (0V) — klik untuk menyalakan MCB & mulai simulasi'
-          }
-        >
-          {sim.mcbTripped ? (
-            <Zap size={14} />
-          ) : mcbClosed ? (
-            <Square size={12} fill="currentColor" />
-          ) : (
-            <Play size={14} fill="currentColor" />
-          )}
-          <span className="dock-label-full">
-            {sim.mcbTripped
-              ? 'Reset'
-              : mcbClosed
-                ? 'Stop'
-                : locale === 'en'
-                  ? 'Start'
-                  : 'Mulai'}
-          </span>
-          <span className="dock-label-short" aria-hidden="true">
-            {sim.mcbTripped
-              ? 'Reset'
-              : mcbClosed
-                ? 'Stop'
-                : locale === 'en'
-                  ? 'Start'
-                  : 'Mulai'}
-          </span>
-        </button>
-
-        {(() => {
-          const phaseCount = wires.filter(
-            (w) =>
-              w.wireType === 'L1' || w.wireType === 'L2' || w.wireType === 'L3',
-          ).length
-          const neutralCount = wires.filter((w) => w.wireType === 'N').length
-          const peCount = wires.filter((w) => w.wireType === 'PE').length
-
-          return (
-            <>
-              <button
-                ref={dockClearBtnRef}
-                id="btn-clear-wires"
-                type="button"
-                className="clear-dock-btn"
-                disabled={wires.length === 0}
-                aria-haspopup="menu"
-                aria-expanded={dockClearMenuOpen}
-                aria-controls="dock-clear-menu"
-                onClick={() => dockClearMenuRef.current?.togglePopover()}
-                aria-label={t.clearWires}
-                title={
-                  locale === 'en'
-                    ? 'Delete Phase only, Neutral only, PE only, or All wires'
-                    : 'Hapus semua Fasa saja, Netral saja, Ground saja, atau Semua kabel'
-                }
-              >
-                <Trash2 size={14} />
-                <span className="dock-action-label">{t.clearWires}</span>
-                <ChevronDown size={12} aria-hidden="true" />
-              </button>
-
-              <div
-                ref={dockClearMenuRef}
-                id="dock-clear-menu"
-                popover="auto"
-                role="menu"
-                aria-labelledby="btn-clear-wires"
-                className="dock-more-menu dock-clear-menu"
-              >
-                <button
-                  id="btn-clear-phase"
-                  type="button"
-                  role="menuitem"
-                  className="dock-menu-item"
-                  disabled={phaseCount === 0}
-                  onClick={() => {
-                    dockClearMenuRef.current?.hidePopover()
-                    clearWiresByGroup('phase')
-                  }}
-                >
-                  <span
-                    className="clear-wire-dot"
-                    style={{ backgroundColor: wireColorOverrides.L1 }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {locale === 'en'
-                      ? 'Delete All Phase Only'
-                      : 'Hapus Semua Fasa Saja'}
-                  </span>
-                  <span className="clear-wire-count">{phaseCount}</span>
-                </button>
-
-                <button
-                  id="btn-clear-neutral"
-                  type="button"
-                  role="menuitem"
-                  className="dock-menu-item"
-                  disabled={neutralCount === 0}
-                  onClick={() => {
-                    dockClearMenuRef.current?.hidePopover()
-                    clearWiresByGroup('neutral')
-                  }}
-                >
-                  <span
-                    className="clear-wire-dot"
-                    style={{ backgroundColor: wireColorOverrides.N }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {locale === 'en'
-                      ? 'Delete All Neutral Only'
-                      : 'Hapus Semua Netral Saja'}
-                  </span>
-                  <span className="clear-wire-count">{neutralCount}</span>
-                </button>
-
-                <button
-                  id="btn-clear-pe"
-                  type="button"
-                  role="menuitem"
-                  className="dock-menu-item"
-                  disabled={peCount === 0}
-                  onClick={() => {
-                    dockClearMenuRef.current?.hidePopover()
-                    clearWiresByGroup('earth')
-                  }}
-                >
-                  <span
-                    className="clear-wire-dot"
-                    style={{
-                      backgroundImage:
-                        'repeating-linear-gradient(135deg, #16A34A 0 4px, #FACC15 4px 8px)',
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {locale === 'en'
-                      ? 'Delete All Ground (PE)'
-                      : 'Hapus Semua Ground (PE)'}
-                  </span>
-                  <span className="clear-wire-count">{peCount}</span>
-                </button>
-
-                <div className="dock-menu-divider" role="separator" />
-
-                <button
-                  id="btn-clear-all-wires"
-                  type="button"
-                  role="menuitem"
-                  className="dock-menu-item dock-menu-item-danger"
-                  disabled={wires.length === 0}
-                  onClick={() => {
-                    dockClearMenuRef.current?.hidePopover()
-                    clearWires()
-                  }}
-                >
-                  <Trash2 size={14} />
-                  <span>
-                    {locale === 'en'
-                      ? 'Delete All Wires'
-                      : 'Hapus Semua Kabel'}
-                  </span>
-                  <span className="clear-wire-count">{wires.length}</span>
-                </button>
-              </div>
-            </>
-          )
-        })()}
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        <button
-          id="btn-save-project"
-          type="button"
-          className={saveFeedback ? 'wire-pill save-dock-btn save-dock-saved' : 'wire-pill save-dock-btn'}
-          onClick={() => setSaveModalOpen(true)}
-          aria-label={
-            locale === 'en'
-              ? 'Save or load circuit projects'
-              : 'Simpan atau muat proyek rangkaian'
-          }
-          title={
-            locale === 'en'
-              ? 'Save or Load your circuit projects (Ctrl+S)'
-              : 'Simpan atau Muat proyek rangkaian Anda (Ctrl+S)'
-          }
-        >
-          <Save size={14} />
-          <span className="dock-action-label">
-            {saveFeedback
-              ? locale === 'en'
-                ? 'Saved!'
-                : 'Tersimpan!'
-              : savedProjects.length > 0
-                ? locale === 'en'
-                  ? `Save (${savedProjects.length})`
-                  : `Simpan (${savedProjects.length})`
-                : locale === 'en'
-                  ? 'Save'
-                  : 'Simpan'}
-          </span>
-        </button>
-
-        <button
-          ref={dockMoreBtnRef}
-          id="btn-dock-more"
-          type="button"
-          className="wire-pill dock-more-btn"
-          aria-haspopup="menu"
-          aria-expanded={dockMenuOpen}
-          aria-controls="dock-more-menu"
-          aria-label={
-            locale === 'en'
-              ? 'More actions: Export, Import, Report'
-              : 'Menu lainnya: Ekspor, Impor, Laporan'
-          }
-          title={
-            locale === 'en'
-              ? 'Export JSON, Import JSON, or Print Lab Report'
-              : 'Ekspor JSON, Impor JSON, atau Cetak Laporan Praktikum'
-          }
-          onClick={() => dockMenuRef.current?.togglePopover()}
-        >
-          <MoreHorizontal size={15} />
-          <span className="dock-action-label">
-            {locale === 'en' ? 'More' : 'Menu'}
-          </span>
-        </button>
-
-        <div
-          ref={dockMenuRef}
-          id="dock-more-menu"
-          popover="auto"
-          role="menu"
-          aria-labelledby="btn-dock-more"
-          className="dock-more-menu"
-          onKeyDown={handleDockMenuKeyDown}
-        >
-          <button
-            id="btn-share-link"
-            type="button"
-            role="menuitem"
-            className="dock-menu-item"
-            onClick={() => {
-              dockMenuRef.current?.hidePopover()
-              void handleShareCircuitLink()
-            }}
-            title={
-              locale === 'en'
-                ? 'Copy a 1-click URL snapshot of this circuit to share'
-                : 'Salin tautan URL rangkaian saat ini untuk dibagikan'
-            }
-          >
-            <Share2 size={14} />
-            <span>{locale === 'en' ? 'Share Link' : 'Bagikan Link'}</span>
-          </button>
-
-          <button
-            id="btn-export-json"
-            type="button"
-            role="menuitem"
-            className="dock-menu-item"
-            disabled={wires.length === 0}
-            onClick={() => {
-              dockMenuRef.current?.hidePopover()
-              handleExportLoadout()
-            }}
-            title={
-              locale === 'en'
-                ? 'Export current wiring as JSON loadout'
-                : 'Unduh rangkaian saat ini sebagai file JSON'
-            }
-          >
-            <Download size={14} />
-            <span>{locale === 'en' ? 'Export JSON' : 'Ekspor JSON'}</span>
-          </button>
-
-          <button
-            id="btn-import-json"
-            type="button"
-            role="menuitem"
-            className="dock-menu-item"
-            onClick={() => {
-              dockMenuRef.current?.hidePopover()
-              fileInputRef.current?.click()
-            }}
-            title={
-              locale === 'en'
-                ? 'Load a saved FuseRay JSON circuit file'
-                : 'Muat file soal rangkaian JSON FuseRay'
-            }
-          >
-            <Upload size={14} />
-            <span>{locale === 'en' ? 'Import JSON' : 'Impor JSON'}</span>
-          </button>
-
-          <button
-            id="btn-print-report"
-            type="button"
-            role="menuitem"
-            className="dock-menu-item"
-            onClick={() => {
-              dockMenuRef.current?.hidePopover()
-              setReportPreviewOpen(true)
-            }}
-            title={
-              locale === 'en'
-                ? 'Preview, Print, or Save PDF Lab Report'
-                : 'Pratinjau, Cetak, atau Simpan PDF Laporan Praktikum'
-            }
-          >
-            <Printer size={14} />
-            <span>{locale === 'en' ? 'Lab Report (PDF)' : 'Laporan Praktikum'}</span>
-          </button>
-        </div>
-
-        {shareToast && (
-          <div id="share-link-toast" className="share-link-toast" role="status" aria-live="polite">
-            {shareToast}
-          </div>
-        )}
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          onChange={handleImportLoadout}
-          style={{ display: 'none' }}
-          aria-label="Import FuseRay JSON Loadout"
-        />
-      </footer>
 
       <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>
