@@ -13284,6 +13284,112 @@
       padding: 12px 13px;
     }
   }
+
+  /* ── PR #71: Immersive 3D Mode — Orbit Drag, Camera Presets & Physical Slab Depth ── */
+  .wiring-svg-orbit-ready {
+    cursor: grab;
+  }
+
+  .wiring-svg-orbiting {
+    cursor: grabbing !important;
+    transition: none !important;
+  }
+
+  .board-3d-pill {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    max-inline-size: calc(100% - 24px);
+    justify-content: center;
+  }
+
+  .board-3d-orbit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(248, 250, 252, 0.9);
+    color: var(--text-primary);
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .board-3d-orbit-btn:hover:not(:disabled):not(.is-active) {
+    border-color: #2563EB;
+    color: #2563EB;
+  }
+
+  .board-3d-orbit-btn.is-active,
+  .board-3d-orbit-btn.is-active:hover {
+    background: #2563EB;
+    border-color: #2563EB;
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  }
+
+  [data-theme='dark'] .board-3d-orbit-btn {
+    background: rgba(30, 41, 59, 0.9);
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+
+  [data-theme='dark'] .board-3d-orbit-btn.is-active {
+    background: #3B82F6;
+    border-color: #3B82F6;
+    color: #FFFFFF;
+  }
+
+  .board-3d-presets {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(226, 232, 240, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.24);
+  }
+
+  [data-theme='dark'] .board-3d-presets {
+    background: rgba(15, 23, 42, 0.75);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+
+  .board-3d-preset-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 0.71rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .board-3d-preset-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+  }
+
+  .board-3d-preset-btn.is-active {
+    background: #FFFFFF;
+    color: #0F172A;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+  }
+
+  [data-theme='dark'] .board-3d-preset-btn.is-active {
+    background: #334155;
+    color: #F8FAFC;
+  }
+
+  .board-3d-stage.board-rotated-horizontal {
+    perspective: 1450px;
+  }
+
+  .wiring-svg-3d.wiring-svg-horizontal {
+    transform-origin: center center;
+  }
 }
 
 
