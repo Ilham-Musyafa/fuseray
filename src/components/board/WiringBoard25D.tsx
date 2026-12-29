@@ -2063,6 +2063,20 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     >
       <div className="board-hud">
         <div className="board-hud-status-group">
+          <button
+            id="btn-toolbar-catalog"
+            type="button"
+            className="toolbar-catalog-primary desktop-only-control"
+            onClick={() => setPickerMode('add')}
+            title={
+              locale === 'en'
+                ? `Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
+                : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
+            }
+          >
+            <LayoutGrid size={14} />
+            <span>{locale === 'en' ? 'Parts' : 'Alat'}</span>
+          </button>
           <div className="learn-dropdown-wrap mobile-hud-secondary">
             <button
               id="btn-learning-menu"
@@ -2716,21 +2730,6 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         className="board-left-tool-rail desktop-only-control"
         aria-label={locale === 'en' ? 'Workbench tools' : 'Alat kerja papan'}
       >
-        <button
-          id="btn-rail-catalog"
-          type="button"
-          className="left-rail-btn left-rail-primary"
-          onClick={() => setPickerMode('add')}
-          title={
-            locale === 'en'
-              ? `Electrical Parts Catalog (${LIGHTING_HARDWARE_CATALOG.length} parts)`
-              : `Katalog Alat Listrik (${LIGHTING_HARDWARE_CATALOG.length} komponen)`
-          }
-        >
-          <LayoutGrid size={19} />
-          <span>{locale === 'en' ? 'Parts' : 'Katalog'}</span>
-        </button>
-        <span className="left-rail-divider" aria-hidden="true" />
         <button
           id="btn-rail-testpen"
           type="button"
