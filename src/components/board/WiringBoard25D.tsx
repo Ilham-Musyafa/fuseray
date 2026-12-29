@@ -1868,6 +1868,31 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
   const diagSignature = sim.diagnostics
     .map((d) => `${d.code}:${d.componentId}`)
     .join('|')
+
+  // Distinguish 1-Phase Lighting Workbench vs 3-Phase Industrial Panel Enclosure (PHB / SDP)
+  const [boardZoneOverride, setBoardZoneOverride] = useState<'auto' | 'lighting' | 'panel3p'>('auto')
+  const autoIs3Phase =
+    activeModule === 'motor3p' ||
+    effectiveComponents.some(
+      (c) =>
+        c.kind === 'supply-3p' ||
+        c.kind === 'mcb-3p' ||
+        c.kind === 'elcb-4p' ||
+        c.kind === 'contactor' ||
+        c.kind === 'tor' ||
+        c.kind === 'motor3p' ||
+        c.kind === 'motor3p-yd' ||
+        c.kind === 'busbar-3p' ||
+        c.kind === 'pfr-3p' ||
+        c.kind === 'panel-meter-3p' ||
+        c.kind === 'pilot-rst' ||
+        c.kind === 'buzzer-panel' ||
+        c.kind === 'estop' ||
+        c.kind === 'selector-moa',
+    )
+  const isPanel3P =
+    boardZoneOverride === 'panel3p' ||
+    (boardZoneOverride === 'auto' && autoIs3Phase)
   const showLiveDiagnostics =
     mcbClosed &&
     sim.violations.length === 0 &&
@@ -2561,7 +2586,44 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
         className="board-stage-frame"
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
+        data-panel-zone={isPanel3P ? 'panel3p' : 'lighting'}
       >
+      <div
+        className="board-mode-segment-pill"
+        role="group"
+        aria-label={locale === 'en' ? 'Installation mode indicator' : 'Indikator mode instalasi'}
+      >
+        <button
+          id="btn-zone-lighting"
+          type="button"
+          className={!isPanel3P ? 'board-mode-seg-btn is-active-1p' : 'board-mode-seg-btn'}
+          aria-pressed={!isPanel3P}
+          onClick={() => setBoardZoneOverride('lighting')}
+          title={
+            locale === 'en'
+              ? '1-Phase Lighting Workbench (230V · L/N/PE)'
+              : 'Papan Instalasi Penerangan 1-Fasa (230V · L/N/PE)'
+          }
+        >
+          <Lightbulb size={12} />
+          <span>{locale === 'en' ? '1P Lighting' : '1P Penerangan'}</span>
+        </button>
+        <button
+          id="btn-zone-panel3p"
+          type="button"
+          className={isPanel3P ? 'board-mode-seg-btn is-active-3p' : 'board-mode-seg-btn'}
+          aria-pressed={isPanel3P}
+          onClick={() => setBoardZoneOverride('panel3p')}
+          title={
+            locale === 'en'
+              ? '3-Phase Industrial Box Panel (PHB · 400V R-S-T) — Lighting parts can still be added!'
+              : 'Box Panel Listrik 3-Fasa (PHB · 400V R-S-T) — alat Penerangan tetap bisa ditambahkan!'
+          }
+        >
+          <Box size={12} />
+          <span>{locale === 'en' ? '3P Panel PHB' : '3P Panel PHB'}</span>
+        </button>
+      </div>
       <div
         className="din-rail-floating-pill"
         role="group"
@@ -3456,20 +3518,24 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           y={14}
           width={1172}
           height={BOARD_H - 28}
-          rx={20}
+          rx={isPanel3P ? 14 : 20}
           fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
           stroke={
-            view3dMode
+            isPanel3P
               ? roomNightMode || !isLight
                 ? '#475569'
-                : '#CBD5E1'
-              : roomNightMode
-                ? '#1E293B'
-                : isLight
-                  ? '#E2E8F0'
-                  : '#273142'
+                : '#64748B'
+              : view3dMode
+                ? roomNightMode || !isLight
+                  ? '#475569'
+                  : '#CBD5E1'
+                : roomNightMode
+                  ? '#1E293B'
+                  : isLight
+                    ? '#E2E8F0'
+                    : '#273142'
           }
-          strokeWidth={view3dMode ? 2 : 1.5}
+          strokeWidth={isPanel3P ? 4.5 : view3dMode ? 2 : 1.5}
         />
         <rect
           data-board-bg="true"
@@ -3477,10 +3543,126 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           y={14}
           width={1172}
           height={BOARD_H - 28}
-          rx={20}
+          rx={isPanel3P ? 14 : 20}
           fill="url(#panelDotGrid)"
           pointerEvents="none"
         />
+
+        {/* Industrial Box Panel Listrik 3-Fasa (PHB / SDP) Enclosure Details */}
+        {isPanel3P && (
+          <g className="panel-3p-enclosure" pointerEvents="none">
+            {/* Subtle brushed steel backplate tint + inner door gasket frame */}
+            <rect
+              x={16}
+              y={16}
+              width={1168}
+              height={BOARD_H - 32}
+              rx={12}
+              fill={isLight ? 'rgba(148, 163, 184, 0.08)' : 'rgba(15, 23, 42, 0.24)'}
+              stroke={isLight ? '#94A3B8' : '#334155'}
+              strokeWidth={1.2}
+              strokeDasharray="6 4"
+              strokeOpacity={0.55}
+            />
+            {/* Top-center industrial mounting plate collar & riveted PHB nameplate (seated on bezel so component titles never overlap) */}
+            <g transform="translate(415, 4)">
+              <rect
+                x={0}
+                y={0}
+                width={370}
+                height={21}
+                rx={6}
+                fill={isLight ? '#0F172A' : '#020617'}
+                stroke={isLight ? '#475569' : '#64748B'}
+                strokeWidth={1.2}
+              />
+              {/* 4 corner rivets */}
+              <circle cx={8} cy={5.5} r={1.6} fill="#94A3B8" />
+              <circle cx={362} cy={5.5} r={1.6} fill="#94A3B8" />
+              <circle cx={8} cy={15.5} r={1.6} fill="#94A3B8" />
+              <circle cx={362} cy={15.5} r={1.6} fill="#94A3B8" />
+              {/* IEC Phase Color Dots: R S T N PE */}
+              <circle cx={26} cy={10.5} r={3.2} fill="#B45309" stroke="#FDE68A" strokeWidth={0.7} />
+              <circle cx={35} cy={10.5} r={3.2} fill="#111827" stroke="#94A3B8" strokeWidth={0.7} />
+              <circle cx={44} cy={10.5} r={3.2} fill="#64748B" stroke="#E2E8F0" strokeWidth={0.7} />
+              <circle cx={53} cy={10.5} r={3.2} fill="#2563EB" stroke="#93C5FD" strokeWidth={0.7} />
+              <circle cx={62} cy={10.5} r={3.2} fill="#16A34A" stroke="#FEF08A" strokeWidth={1.1} />
+              <text
+                x={208}
+                y={14}
+                textAnchor="middle"
+                fill="#F8FAFC"
+                fontFamily="JetBrains Mono, ui-monospace, monospace"
+                fontSize={9.8}
+                fontWeight={800}
+                letterSpacing="0.06em"
+              >
+                {locale === 'en'
+                  ? 'PANEL PHB · 3-PHASE 400V (R·S·T)'
+                  : 'PANEL PHB · 3-FASA 400V (R·S·T)'}
+              </text>
+            </g>
+            {/* Left industrial steel door hinges */}
+            {[118, BOARD_H * 0.5 - 24, BOARD_H - 166].map((hy, idx) => (
+              <g key={`hinge-${idx}`} transform={`translate(7, ${hy})`}>
+                <rect
+                  x={0}
+                  y={0}
+                  width={11}
+                  height={48}
+                  rx={3}
+                  fill={isLight ? '#475569' : '#334155'}
+                  stroke={isLight ? '#334155' : '#64748B'}
+                  strokeWidth={1}
+                />
+                <line x1={3.5} y1={14} x2={7.5} y2={14} stroke="#94A3B8" strokeWidth={1.2} />
+                <line x1={3.5} y1={34} x2={7.5} y2={34} stroke="#94A3B8" strokeWidth={1.2} />
+              </g>
+            ))}
+            {/* Right industrial cam-lock latches */}
+            {[200, BOARD_H - 236].map((ly, idx) => (
+              <g key={`latch-${idx}`} transform={`translate(1181, ${ly})`}>
+                <rect
+                  x={0}
+                  y={0}
+                  width={12}
+                  height={36}
+                  rx={3}
+                  fill={isLight ? '#334155' : '#1E293B'}
+                  stroke="#64748B"
+                  strokeWidth={1}
+                />
+                <circle cx={6} cy={18} r={3.2} fill="#CBD5E1" />
+                <line x1={4.2} y1={18} x2={7.8} y2={18} stroke="#0F172A" strokeWidth={1.1} />
+              </g>
+            ))}
+            {/* Bottom subtle zone legend strip inside panel */}
+            <g transform={`translate(48, ${BOARD_H - 48})`}>
+              <rect
+                x={0}
+                y={0}
+                width={520}
+                height={20}
+                rx={10}
+                fill={isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(248, 250, 252, 0.08)'}
+                stroke={isLight ? 'rgba(100, 116, 139, 0.28)' : 'rgba(148, 163, 184, 0.24)'}
+                strokeWidth={0.9}
+              />
+              <text
+                x={12}
+                y={13.5}
+                fill={isLight ? '#334155' : '#CBD5E1'}
+                fontFamily="JetBrains Mono, ui-monospace, monospace"
+                fontSize={9.2}
+                fontWeight={700}
+              >
+                {locale === 'en'
+                  ? 'BOX PANEL · 400V L–L POWER (R/S/T)  |  230V L–N CONTROL & LIGHTING ALLOWED'
+                  : 'BOX PANEL · DAYA 400V (R/S/T)  |  KONTROL 230V & ALAT PENERANGAN BISA DIGABUNG'}
+              </text>
+            </g>
+          </g>
+        )}
         {view3dMode && (
           <rect
             x={14}
@@ -6219,6 +6401,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           <HardwarePickerModal
             open={pickerMode !== null}
             mode={pickerMode}
+            isPanel3P={isPanel3P}
             swapTargetLabel={
               selectedComp
                 ? locale === 'en'
