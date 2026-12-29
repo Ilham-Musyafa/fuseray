@@ -2,24 +2,31 @@ import { useEffect, useState } from 'react'
 import {
   BookOpen,
   CheckCircle2,
+  ClipboardCheck,
   Compass,
   Cpu,
+  Lightbulb,
   Play,
   ShieldCheck,
   X,
   Zap,
 } from 'lucide-react'
+import type { BeginnerScenario } from '../../data/beginnerScenarios'
+import { THREE_PHASE_SCENARIOS } from '../../data/threePhaseScenarios'
 import type { ExerciseId, Locale } from '../../types/circuit'
 
 interface ThreePhaseGuideModalProps {
   open: boolean
   locale: Locale
   activeExercise: ExerciseId
+  activeScenarioId?: string | null
+  completedScenarioIds?: string[]
   onStartTutorial: (exerciseId: ExerciseId, loadDemo: boolean) => void
+  onStartScenario?: (scenario: BeginnerScenario) => void
   onClose: () => void
 }
 
-type AcademyTab = 'basics' | 'components' | 'tutorials'
+type AcademyTab = 'scenarios' | 'tutorials' | 'basics' | 'components'
 
 interface StarterPartCard {
   code: string
@@ -58,22 +65,22 @@ const STARTER_PARTS: StarterPartCard[] = [
     roleId:
       'Saklar elektromagnetik daya besar. Koil kontrol 230V (A1–A2) menarik 3 kontak daya utama 400V (1–2, 3–4, 5–6) secara aman.',
     tipEn:
-      '13–14 NO = Self-holding latch · 21–22 NC = Cross-interlock against FWD+REV short.',
+      '13–14 NO = Self-holding latch · 21–22 NC = Cross-interlock against FWD+REV or Y+Δ short.',
     tipId:
-      '13–14 NO = Pengunci agar motor tetap jalan · 21–22 NC = Interlock anti korslet Maju+Mundur.',
+      '13–14 NO = Pengunci agar motor tetap jalan · 21–22 NC = Interlock anti korslet Maju+Mundur atau Y+Δ.',
   },
   {
     code: 'F2 · TOR',
     color: '#D97706',
-    nameEn: 'Thermal Overload Relay (95–96)',
-    nameId: 'Thermal Overload Relay (95–96)',
-    terminals: '95 NC › 96 NC (Control Protection Loop)',
+    nameEn: 'Thermal Overload Relay (95–96 NC & 97–98 NO)',
+    nameId: 'Thermal Overload Relay (95–96 NC & 97–98 NO)',
+    terminals: '95–96 NC (Stop Coil) · 97–98 NO (Trip Pilot / Buzzer)',
     roleEn:
-      'Protects motor windings from overheating or single-phasing by opening NC contact 95–96 to drop out the contactor coil.',
+      'Protects motor windings from overheating: opens 95–96 NC to drop out the contactor and closes 97–98 NO to light up the Amber Trip Lamp / Buzzer.',
     roleId:
-      'Melindungi kumparan motor agar tidak terbakar saat beban lebih dengan membuka kontak NC 95–96 untuk memutus koil kontaktor.',
-    tipEn: 'Wire 95–96 in series right before the red STOP button.',
-    tipId: 'Pasang seri 95–96 tepat sebelum tombol STOP merah.',
+      'Melindungi kumparan motor dari panas berlebih: membuka 95–96 NC untuk memutus koil dan menutup 97–98 NO untuk menyalakan Lampu Kuning / Buzzer Trip.',
+    tipEn: 'Wire 95–96 in series before STOP; wire 97–98 to the Amber TRIP Pilot Lamp.',
+    tipId: 'Pasang 95–96 seri sebelum STOP; sambungkan 97–98 ke Pilot Lamp Kuning TRIP.',
   },
   {
     code: 'S0 / S1',
@@ -89,17 +96,43 @@ const STARTER_PARTS: StarterPartCard[] = [
     tipId: 'Kalau motor mati saat tombol START dilepas, periksa kabel pengunci 13–14!',
   },
   {
-    code: 'M1 · 3Φ',
+    code: 'M1 · Y-Δ',
     color: '#0F766E',
-    nameEn: '3-Phase Induction Motor (400V)',
-    nameId: 'Motor Induksi 3-Phase (400V)',
-    terminals: 'U1 · V1 · W1 · PE (NO Neutral!)',
+    nameEn: '6-Terminal Star-Delta Motor (400V)',
+    nameId: 'Motor 3-Fasa 6-Terminal Star-Delta (Y-Δ)',
+    terminals: 'U1 · V1 · W1 · PE (Top) & W2 · U2 · V2 (Bottom)',
     roleEn:
-      'Creates a rotating magnetic field using 3 distinct phases (R-S-T). Swapping any 2 phases (e.g. L1 ↔ L3) reverses rotation (CW ↔ CCW).',
+      'Starts in Star (Y: W2–U2–V2 bridged) at 33% starting current, then switches via H3CR Timer to Delta (Δ: U1–W2, V1–U2, W1–V2) for 100% power.',
     roleId:
-      'Membentuk medan magnet putar dari 3 fasa berbeda (R-S-T). Menukar 2 fasa (misal L1 ↔ L3) langsung membalik arah putaran (CW ↔ CCW).',
-    tipEn: 'Missing 1 phase = Single-Phasing stall! Always connect PE ground.',
-    tipId: 'Hilang 1 fasa = Single-Phasing (motor macet/panas)! Wajib pasang Ground PE.',
+      'Start lembut di mode Bintang (Y: W2–U2–V2 dijumper) dengan arus 33%, lalu pindah via Timer H3CR ke Segitiga (Δ) untuk daya 100%.',
+    tipEn: 'Never close KM-Star and KM-Delta together — always use 21–22 NC interlock!',
+    tipId: 'Jangan pernah aktifkan KM-Star & KM-Delta bersamaan — wajib interlock 21–22 NC!',
+  },
+  {
+    code: 'KF · PFR',
+    color: '#7C3AED',
+    nameEn: 'Phase Failure Relay (R–S–T Protection)',
+    nameId: 'Phase Failure Relay / PFR (Hilang Fasa)',
+    terminals: 'L1/R · L2/S · L3/T · 15 (COM) · 16 (NC Alarm) · 18 (NO Control)',
+    roleEn:
+      'Monitors all 3 incoming phases. Closes 15–18 NO only when R, S, T are all healthy; trips 15–16 NC alarm on single-phasing.',
+    roleId:
+      'Memantau kelengkapan 3 fasa masuk. Menutup 15–18 NO hanya jika R, S, T lengkap; memicu alarm 15–16 NC saat hilang 1 fasa.',
+    tipEn: 'Put PFR 15–18 NO in series with your control loop to prevent motor burnout.',
+    tipId: 'Pasang PFR 15–18 NO seri di jalur kontrol agar motor aman dari single-phasing.',
+  },
+  {
+    code: 'ES · NC',
+    color: '#B91C1C',
+    nameEn: 'Emergency Stop (Latching Mushroom NC)',
+    nameId: 'Emergency Stop (Jamur Merah NC Pengunci)',
+    terminals: '1 NC › 2 NC (Twist-to-Release Latching)',
+    roleEn:
+      'Mandatory safety cut-off at the start of every industrial control panel. Stays locked OPEN once pressed until manually reset.',
+    roleId:
+      'Pemutus darurat wajib di paling depan panel kontrol industri. Tetap terkunci OFF setelah ditekan hingga diputar/diklik reset.',
+    tipEn: 'If START does nothing, check whether E-Stop is still LOCKED!',
+    tipId: 'Jika tombol START tidak merespons, cek apakah E-Stop masih posisi LOCKED!',
   },
 ]
 
@@ -173,10 +206,14 @@ export function ThreePhaseGuideModal({
   open,
   locale,
   activeExercise,
+  activeScenarioId,
+  completedScenarioIds = [],
   onStartTutorial,
+  onStartScenario,
   onClose,
 }: ThreePhaseGuideModalProps) {
-  const [tab, setTab] = useState<AcademyTab>('tutorials')
+  const [tab, setTab] = useState<AcademyTab>('scenarios')
+  const [expandedHintId, setExpandedHintId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -193,6 +230,9 @@ export function ThreePhaseGuideModal({
   if (!open) return null
 
   const isEn = locale === 'en'
+  const completed3pCount = THREE_PHASE_SCENARIOS.filter((s) =>
+    completedScenarioIds.includes(s.id),
+  ).length
 
   return (
     <div
@@ -215,13 +255,13 @@ export function ThreePhaseGuideModal({
             <div>
               <h2 id="three-phase-academy-title" className="skill-modal-title">
                 {isEn
-                  ? '3-Phase Starter Academy & Interactive Tutorials'
-                  : 'Akademi Starter 3-Phase & Tutorial Interaktif'}
+                  ? '3-Phase Industrial Academy & 8 Practice Labs'
+                  : 'Akademi 3-Fasa Industri & 8 Soal Praktik'}
               </h2>
               <p className="skill-modal-sub">
                 {isEn
-                  ? 'Beginner-friendly reference for 400V R-S-T power, contactor terminals, and guided hands-on wiring.'
-                  : 'Panduan lengkap pemula untuk listrik 3-Phase 400V R-S-T, terminal kontaktor, dan tutorial rakit interaktif.'}
+                  ? 'Master 400V R-S-T distribution, DOL, Forward-Reverse, Star-Delta (Y-Δ), Sequential, Manual-Auto & PFR protection.'
+                  : 'Kuasai distribusi 400V R-S-T, DOL, Forward-Reverse, Star-Delta (Y-Δ), Sequential, Manual-Auto & proteksi PFR.'}
               </p>
             </div>
           </div>
@@ -237,8 +277,23 @@ export function ThreePhaseGuideModal({
           </button>
         </div>
 
-        {/* 3 Interactive Academy Tabs */}
+        {/* 4 Interactive Academy Tabs */}
         <div className="academy-tabs" role="tablist" aria-label="3-Phase Academy sections">
+          <button
+            id="tab-3p-scenarios"
+            type="button"
+            role="tab"
+            aria-selected={tab === 'scenarios'}
+            className={tab === 'scenarios' ? 'academy-tab academy-tab-active' : 'academy-tab'}
+            onClick={() => setTab('scenarios')}
+          >
+            <ClipboardCheck size={14} />
+            <span>
+              {isEn
+                ? `8 Practice Labs (${completed3pCount}/${THREE_PHASE_SCENARIOS.length})`
+                : `Latihan ${THREE_PHASE_SCENARIOS.length} Soal 3P (${completed3pCount}/${THREE_PHASE_SCENARIOS.length})`}
+            </span>
+          </button>
           <button
             id="tab-3p-tutorials"
             type="button"
@@ -248,7 +303,7 @@ export function ThreePhaseGuideModal({
             onClick={() => setTab('tutorials')}
           >
             <Compass size={14} />
-            <span>{isEn ? '1. Interactive Tutorials' : '1. Pilih Tutorial'}</span>
+            <span>{isEn ? '3 Live Demos' : '3 Demo Cepat'}</span>
           </button>
           <button
             id="tab-3p-basics"
@@ -259,7 +314,7 @@ export function ThreePhaseGuideModal({
             onClick={() => setTab('basics')}
           >
             <BookOpen size={14} />
-            <span>{isEn ? '2. 400V vs 230V Basics' : '2. Dasar 400V vs 230V'}</span>
+            <span>{isEn ? '400V vs 230V' : 'Dasar 400V vs 230V'}</span>
           </button>
           <button
             id="tab-3p-components"
@@ -270,9 +325,141 @@ export function ThreePhaseGuideModal({
             onClick={() => setTab('components')}
           >
             <Cpu size={14} />
-            <span>{isEn ? '3. Starter Hardware Guide' : '3. Mengenal Alat Starter'}</span>
+            <span>{isEn ? 'Industrial Parts' : 'Kamus Alat 3P'}</span>
           </button>
         </div>
+
+        {/* TAB 0: 8 Structured 3-Phase Industrial Scenarios */}
+        {tab === 'scenarios' && (
+          <div className="guidebook-scenarios-wrap">
+            <div className="guidebook-scenarios-head">
+              <div>
+                <strong>
+                  {isEn
+                    ? `3-Phase Industrial Practice · ${completed3pCount} / ${THREE_PHASE_SCENARIOS.length} Completed`
+                    : `Praktikum Industri 3-Fasa · ${completed3pCount} / ${THREE_PHASE_SCENARIOS.length} Selesai`}
+                </strong>
+                <p style={{ margin: '0.2rem 0 0', fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                  {isEn
+                    ? 'Every lab places exact unwired 3-phase hardware on the board with a real-time pass/fail checklist.'
+                    : 'Setiap soal langsung menata komponen 3-fasa di papan (tanpa kabel) lengkap dengan checklist lulus real-time.'}
+                </p>
+              </div>
+            </div>
+            <div className="scenario-cards-grid">
+              {THREE_PHASE_SCENARIOS.map((scn) => {
+                const isDone = completedScenarioIds.includes(scn.id)
+                const isActive = activeScenarioId === scn.id
+                const showHint = expandedHintId === scn.id
+                return (
+                  <article
+                    key={scn.id}
+                    id={`scenario-3p-card-${scn.number}`}
+                    className={
+                      isActive
+                        ? 'scenario-card scenario-card-active'
+                        : isDone
+                          ? 'scenario-card scenario-card-done'
+                          : 'scenario-card'
+                    }
+                  >
+                    <div className="scenario-card-top">
+                      <div className="scenario-card-badges">
+                        <span className="scenario-num-badge">
+                          {isEn ? `3P Lab #${scn.number}` : `Soal 3P #${scn.number}`}
+                        </span>
+                        <span
+                          className={
+                            scn.difficulty === 'dasar'
+                              ? 'scenario-diff-badge diff-basic'
+                              : 'scenario-diff-badge diff-mid'
+                          }
+                        >
+                          {scn.difficulty === 'dasar'
+                            ? isEn
+                              ? 'Fundamental'
+                              : 'Dasar 3P'
+                            : isEn
+                              ? 'Industrial'
+                              : 'Industri'}
+                        </span>
+                        {isDone && (
+                          <span className="scenario-done-badge">
+                            <CheckCircle2 size={12} />
+                            <span>{isEn ? 'Passed' : 'Lulus'}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <h4 className="scenario-card-title">
+                      {isEn ? scn.titleEn : scn.titleId}
+                    </h4>
+                    <p className="scenario-card-brief">
+                      {isEn ? scn.briefEn : scn.briefId}
+                    </p>
+
+                    <div className="scenario-tools-list">
+                      {(isEn ? scn.toolsEn : scn.toolsId).map((tool) => (
+                        <span key={tool} className="scenario-tool-chip">
+                          {tool}
+                        </span>
+                      ))}
+                    </div>
+
+                    {showHint && (
+                      <div className="scenario-hint-box">
+                        <strong>{isEn ? 'Logic Hint:' : 'Petunjuk Logika:'}</strong>{' '}
+                        {isEn ? scn.hintEn : scn.hintId}
+                      </div>
+                    )}
+
+                    <div className="scenario-card-actions">
+                      <button
+                        type="button"
+                        className="board-tool-btn"
+                        onClick={() =>
+                          setExpandedHintId((prev) => (prev === scn.id ? null : scn.id))
+                        }
+                      >
+                        <Lightbulb size={13} />
+                        <span>
+                          {showHint
+                            ? isEn
+                              ? 'Hide Hint'
+                              : 'Tutup Petunjuk'
+                            : isEn
+                              ? 'Wiring Hint'
+                              : 'Petunjuk'}
+                        </span>
+                      </button>
+                      <button
+                        id={`btn-start-3p-scn-${scn.number}`}
+                        type="button"
+                        className="academy-btn-primary"
+                        onClick={() => {
+                          onStartScenario?.(scn)
+                          onClose()
+                        }}
+                      >
+                        <Play size={12} />
+                        <span>
+                          {isActive
+                            ? isEn
+                              ? 'Restart Lab'
+                              : 'Ulangi Soal'
+                            : isEn
+                              ? 'Start Lab'
+                              : 'Mulai Soal'}
+                        </span>
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: Interactive Tutorials */}
         {tab === 'tutorials' && (

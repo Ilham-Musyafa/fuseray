@@ -71,6 +71,7 @@ const SettingsModal = lazy(() =>
   })),
 )
 import { BEGINNER_SCENARIOS } from './data/beginnerScenarios'
+import { THREE_PHASE_SCENARIOS } from './data/threePhaseScenarios'
 import { swapComponentWithCatalog } from './data/lightingCatalog'
 import { LIGHTING_LAYOUTS } from './data/lightingExercises'
 import {
@@ -689,7 +690,9 @@ export function App() {
 
   const activeScenarioContext = useMemo<ActiveScenarioContext | null>(() => {
     if (!activeScenarioId) return null
-    const scn = BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId)
+    const scn =
+      BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId) ??
+      THREE_PHASE_SCENARIOS.find((s) => s.id === activeScenarioId)
     if (!scn) return null
     const evalRes = scn.evaluate(activeComponents, wires, sim, mcbClosed)
     const remaining = evalRes.checks.filter((c) => !c.passed)
