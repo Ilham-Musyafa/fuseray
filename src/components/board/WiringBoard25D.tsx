@@ -2664,6 +2664,53 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
       <LiveFocusPill sim={sim} onOpenMentor={onOpenMentor} />
+      <div
+        className="din-rail-floating-pill"
+        role="group"
+        aria-label={locale === 'en' ? 'DIN rail count' : 'Jumlah rel DIN'}
+      >
+        <button
+          id="btn-rail-remove"
+          type="button"
+          className="zoom-rail-btn din-rail-step-btn"
+          disabled={extraRails <= 0}
+          onClick={() => updateExtraRails(-1)}
+          title={
+            locale === 'en'
+              ? 'Remove bottom DIN rail (min 3)'
+              : 'Kurangi rel DIN bawah (min 3)'
+          }
+          aria-label={locale === 'en' ? 'Remove DIN rail' : 'Kurangi rel DIN'}
+        >
+          −
+        </button>
+        <span
+          id="din-rail-count-label"
+          className="din-rail-count-label"
+          title={
+            locale === 'en'
+              ? `${3 + extraRails} DIN rails active (scroll down for extra rails)`
+              : `${3 + extraRails} rel DIN aktif (scroll ke bawah untuk rel tambahan)`
+          }
+        >
+          {3 + extraRails} {locale === 'en' ? 'Rails' : 'Rel'}
+        </span>
+        <button
+          id="btn-rail-add"
+          type="button"
+          className="zoom-rail-btn din-rail-step-btn"
+          disabled={extraRails >= 4}
+          onClick={() => updateExtraRails(1)}
+          title={
+            locale === 'en'
+              ? 'Add extra DIN rail below with scrollbar (max 7)'
+              : 'Tambah rel DIN ke bawah dengan scrollbar (maks 7)'
+          }
+          aria-label={locale === 'en' ? 'Add DIN rail' : 'Tambah rel DIN'}
+        >
+          +
+        </button>
+      </div>
       {/* Slim Floating Left Vertical Tool Rail (Desktop CAD Ergonomics — comfortable sizing) */}
       <aside
         className="board-left-tool-rail desktop-only-control"
@@ -5508,56 +5555,6 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           <RotateCw size={13} />
           <span>{locale === 'en' ? 'Rotate' : 'Putar'}</span>
         </button>
-
-        <div className="zoom-rail-divider" />
-
-        <div
-          className="din-rail-stepper"
-          role="group"
-          aria-label={locale === 'en' ? 'DIN rail count' : 'Jumlah rel DIN'}
-        >
-          <button
-            id="btn-rail-remove"
-            type="button"
-            className="zoom-rail-btn din-rail-step-btn"
-            disabled={extraRails <= 0}
-            onClick={() => updateExtraRails(-1)}
-            title={
-              locale === 'en'
-                ? 'Remove bottom DIN rail (min 3)'
-                : 'Kurangi rel DIN bawah (min 3)'
-            }
-            aria-label={locale === 'en' ? 'Remove DIN rail' : 'Kurangi rel DIN'}
-          >
-            −
-          </button>
-          <span
-            id="din-rail-count-label"
-            className="din-rail-count-label"
-            title={
-              locale === 'en'
-                ? `${3 + extraRails} DIN rails active (scroll down for extra rails)`
-                : `${3 + extraRails} rel DIN aktif (scroll ke bawah untuk rel tambahan)`
-            }
-          >
-            {3 + extraRails} {locale === 'en' ? 'Rails' : 'Rel'}
-          </span>
-          <button
-            id="btn-rail-add"
-            type="button"
-            className="zoom-rail-btn din-rail-step-btn"
-            disabled={extraRails >= 4}
-            onClick={() => updateExtraRails(1)}
-            title={
-              locale === 'en'
-                ? 'Add extra DIN rail below with scrollbar (max 7)'
-                : 'Tambah rel DIN ke bawah dengan scrollbar (maks 7)'
-            }
-            aria-label={locale === 'en' ? 'Add DIN rail' : 'Tambah rel DIN'}
-          >
-            +
-          </button>
-        </div>
       </aside>
       <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>

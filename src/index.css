@@ -12352,10 +12352,20 @@
     background-clip: content-box;
   }
 
-  .din-rail-stepper {
+  .din-rail-floating-pill {
+    position: absolute;
+    inset-block-start: 10px;
+    inset-inline-end: 16px;
+    z-index: 25;
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    padding: 3px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg-surface-solid, #ffffff) 90%, transparent);
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(10px);
   }
 
   .din-rail-step-btn {
@@ -12382,25 +12392,6 @@
     padding: 0 4px;
     white-space: nowrap;
     user-select: none;
-  }
-
-  /* Compact Zoom Bar so the DIN rail stepper leaves clean space beside LiveFocusPill */
-  @media (min-width: 1024px) {
-    #canvas-zoom-rail {
-      inset-inline-end: 12px;
-      gap: 4px;
-      padding-inline: 8px;
-    }
-
-    #canvas-zoom-rail .zoom-rail-slider-wrap {
-      inline-size: 74px;
-      min-inline-size: 74px;
-    }
-
-    #canvas-zoom-rail .zoom-rail-pill {
-      padding-inline: 7px;
-      font-size: 11.5px;
-    }
   }
 
   /* Optimize heavy stacked backdrop-filter blur layers on mobile GPUs */
