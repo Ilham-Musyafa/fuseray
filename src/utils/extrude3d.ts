@@ -54,6 +54,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'mcb-3p':
       return 38
     case 'mcb':
+    case 'fuse-box':
     case 'impulse-relay':
     case 'spd-1p':
     case 'supply-3p':
@@ -71,6 +72,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'ceiling-fan':
     case 'bell':
     case 'junction-box':
+    case 'ballast':
     case 'ldr':
     case 'switch-timer':
     case 'switch-pir':
@@ -79,6 +81,7 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'n-bus':
     case 'switch-smart':
     case 'switch-remote':
+    case 'socket-ip66':
       return 24
     case 'lamp-downlight':
       return 14
@@ -88,6 +91,8 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'lamp-sconce':
     case 'lamp-strip':
     case 'lamp-emergency':
+    case 'lamp-exit':
+    case 'starter-tl':
       return 22
     case 'switch-single':
     case 'switch-series':
@@ -102,6 +107,8 @@ export function getComponentHeightZ(kind: ComponentKind): number {
     case 'switch-touch':
     case 'switch-keycard':
     case 'socket':
+    case 'socket-double':
+    case 'socket-usb':
     case 'pb-start':
     case 'pb-stop':
     default:

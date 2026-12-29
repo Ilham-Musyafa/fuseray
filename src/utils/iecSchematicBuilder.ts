@@ -86,6 +86,7 @@ const SUPPLY_PROTECTION_KINDS = new Set<ComponentKind>([
   'kwh-meter',
   'spd-1p',
   'mcb',
+  'fuse-box',
   'mcb-3p',
   'elcb',
   'rcbo',
@@ -108,10 +109,14 @@ const LOAD_KINDS = new Set<ComponentKind>([
   'lamp-bollard',
   'lamp-pju',
   'lamp-emergency',
+  'lamp-exit',
   'bell',
   'exhaust-fan',
   'ceiling-fan',
   'socket',
+  'socket-double',
+  'socket-usb',
+  'socket-ip66',
   'motor3p',
 ])
 
@@ -127,10 +132,17 @@ export function getIecReferenceTag(comp: BoardComponentDef, index: number): stri
   if (comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'elcb' || comp.kind === 'rcbo') {
     return `Q${index + 1}`
   }
-  if (comp.kind === 'tor') return `F${index + 1}`
+  if (comp.kind === 'tor' || comp.kind === 'fuse-box') return `F${index + 1}`
   if (comp.kind === 'contactor') return `KM${index + 1}`
   if (comp.kind === 'motor3p') return `M${index + 1}`
-  if (comp.kind === 'socket') return `X${index + 1}`
+  if (
+    comp.kind === 'socket' ||
+    comp.kind === 'socket-double' ||
+    comp.kind === 'socket-usb' ||
+    comp.kind === 'socket-ip66'
+  ) {
+    return `X${index + 1}`
+  }
   if (comp.kind === 'ldr' || comp.kind === 'switch-pir') return `B${index + 1}`
   if (LOAD_KINDS.has(comp.kind)) return `H${index + 1}`
   return `S${index + 1}`

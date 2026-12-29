@@ -25,10 +25,20 @@ const LIGHTING_LOAD_KINDS = new Set([
   'lamp-bollard',
   'lamp-pju',
   'lamp-emergency',
+  'lamp-exit',
   'bell',
   'exhaust-fan',
   'ceiling-fan',
 ])
+
+function isSocketKind(kind: string): boolean {
+  return (
+    kind === 'socket' ||
+    kind === 'socket-double' ||
+    kind === 'socket-usb' ||
+    kind === 'socket-ip66'
+  )
+}
 
 const METAL_OUTDOOR_LAMPS = new Set([
   'lamp-floodlight',
@@ -171,6 +181,15 @@ function buildConductiveGraph(
       // 1-Phase utility kWh meter passes L and N straight through metering shunts
       addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
       addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (comp.kind === 'fuse-box') {
+      // Legacy ceramic/glass fuse carrier passes phase through intact fuse link
+      addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
+    } else if (comp.kind === 'ballast') {
+      // Magnetic fluorescent ballast choke coil conducts line through inductive winding
+      addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'OUT'))
+    } else if (comp.kind === 'starter-tl') {
+      // Fluorescent glow starter passes ignition path between S1 and S2
+      addEdge(adj, pinKey(comp.id, 'S1'), pinKey(comp.id, 'S2'))
     } else if (comp.kind === 'impulse-relay' && impulseStates?.[comp.id]) {
       // Mechanical latching impulse relay closes main contact 1–2 when latched ON
       addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
@@ -746,7 +765,7 @@ export function solveCircuit(
             pPin = n1
             nPin = l1
           }
-        } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+        } else if (isSocketKind(comp.kind) || comp.kind === 'switch-combo') {
           const l1 = pinKey(comp.id, comp.kind === 'switch-combo' ? 'COM' : 'L')
           const n1 = pinKey(comp.id, 'N')
           if (phaseNodes.has(l1) && neutralNodes.has(n1)) {
@@ -909,7 +928,7 @@ export function solveCircuit(
             const factor = preBrightnessMap[comp.id] ?? 1
             branchWatts += baseW * factor
           }
-        } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+        } else if (isSocketKind(comp.kind) || comp.kind === 'switch-combo') {
           const lPin = comp.kind === 'switch-combo' ? 'SL' : 'L'
           const lKey = pinKey(comp.id, lPin)
           const nKey = pinKey(comp.id, 'N')
@@ -1351,7 +1370,7 @@ export function solveCircuit(
             }
           }
         }
-      } else if (comp.kind === 'socket' || comp.kind === 'switch-combo') {
+      } else if (isSocketKind(comp.kind) || comp.kind === 'switch-combo') {
         const lPin = comp.kind === 'switch-combo' ? 'COM' : 'L'
         const lLive = phaseNodes.has(pinKey(comp.id, lPin))
         const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
@@ -1836,7 +1855,7 @@ export function solveCircuit(
 
       for (const comp of components) {
         const isLamp = LIGHTING_LOAD_KINDS.has(comp.kind)
-        const isSocket = comp.kind === 'socket'
+        const isSocket = isSocketKind(comp.kind)
         if (!isLamp && !isSocket) continue
 
         if (isLamp && energizedLampSet.has(comp.id)) continue
