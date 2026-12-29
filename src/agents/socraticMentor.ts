@@ -21,7 +21,7 @@ export interface SocraticChatMessage {
   focusPins?: string[]
   suggestedTool?: SocraticToolSuggestion
   referencedRule?: string
-  provider?: 'adaption-api' | 'gemini-live' | 'socratic-local'
+  provider?: 'adaption-api' | 'gemini-live' | 'socratic-local' | 'open-agentic-web'
   timestamp: string
 }
 
@@ -153,10 +153,10 @@ export function buildQuickPromptChips(
   } else {
     chips.push({
       id: 'chip-explain-switch',
-      labelEn: 'COM vs L1/OUT pins?',
-      labelId: 'Fungsi pin COM & OUT?',
-      questionEn: 'Explain the difference between COM and L1/OUT pins on a switch and why Phase must pass through the switch.',
-      questionId: 'Jelaskan perbedaan pin COM dan L1/OUT pada saklar serta kenapa kabel Fasa wajib lewat saklar.',
+      labelEn: 'IN vs OUT switch pins?',
+      labelId: 'Fungsi pin IN & OUT saklar?',
+      questionEn: 'Explain the difference between IN (COM) and OUT pins on a switch and why Phase must pass through the switch.',
+      questionId: 'Jelaskan perbedaan pin IN (masuk) dan OUT (keluar) pada saklar serta kenapa kabel Fasa wajib lewat saklar.',
     })
   }
 
@@ -165,16 +165,16 @@ export function buildQuickPromptChips(
       ? {
           id: 'chip-why-pe',
           labelEn: 'Check parallel & Socket PE',
-          labelId: 'Cek paralel & Ground PE',
+          labelId: 'Cek paralel & Arde PE',
           questionEn: 'Check if my wall socket is wired in parallel with live Phase/Neutral and why Ground (PE) is mandatory on sockets.',
-          questionId: 'Apakah stop kontak saya sudah paralel dengan Fasa/Netral dan kenapa Ground (PE) wajib dipasang pada stop kontak?',
+          questionId: 'Apakah stop kontak saya sudah paralel dengan Fasa/Netral dan kenapa kabel Arde (PE) wajib dipasang pada stop kontak?',
         }
       : {
           id: 'chip-why-pe',
           labelEn: 'Why is Ground (PE) needed?',
-          labelId: 'Bahaya tanpa Ground (PE)?',
+          labelId: 'Bahaya tanpa Arde (PE)?',
           questionEn: 'What happens in real life if I skip the Green-Yellow Ground (PE) wire on sockets or metal fixtures?',
-          questionId: 'Apa bahayanya di dunia nyata jika saya tidak memasang kabel Ground (PE) pada stop kontak atau bodi logam?',
+          questionId: 'Apa bahayanya di dunia nyata jika saya tidak memasang kabel Arde (PE) pada stop kontak atau bodi logam?',
         },
   )
 
@@ -202,6 +202,25 @@ function findFirstPin(
     return `${comp.id}:${pinId}`
   }
   return comp.pins[0] ? `${comp.id}:${comp.pins[0].id}` : null
+}
+
+function formatReadablePinRole(role: string, isEn: boolean): string {
+  switch (role) {
+    case 'phase':
+      return isEn ? 'Live Phase' : 'Fasa'
+    case 'neutral':
+      return isEn ? 'Neutral' : 'Netral'
+    case 'earth':
+      return isEn ? 'Ground PE' : 'Arde PE'
+    case 'switched':
+      return isEn ? 'Switched Output' : 'Keluaran Saklar'
+    case 'common':
+      return isEn ? 'Common Input' : 'Masukan Utama'
+    case 'traveler':
+      return isEn ? 'Traveler' : 'Penghubung 2-Arah'
+    default:
+      return role
+  }
 }
 
 /**
@@ -259,7 +278,9 @@ export function buildLocalSocraticReply(
           : 'Coba uji setiap saklar di papan atau ukur tegangan L–N pakai AVO Meter sebelum lanjut ke soal penerangan berikutnya!',
         focusPins: [],
         suggestedTool: 'avo',
-        referencedRule: `Soal #${activeScenario.number} · LULUS`,
+        referencedRule: isEn
+          ? `Exercise #${activeScenario.number} · PASSED`
+          : `Soal #${activeScenario.number} · LULUS`,
       }
     }
 
@@ -272,10 +293,12 @@ export function buildLocalSocraticReply(
         : `Untuk Soal #${activeScenario.number} (${activeScenario.titleId}), progres Anda baru ${activeScenario.passedCount}/${activeScenario.totalCount} syarat. Fokus selanjutnya: "${nextCheckId}". Petunjuk praktikum: ${activeScenario.hintId}`,
       socraticQuestion: isEn
         ? `Which Red Phase (L1), Blue Neutral (N), or Green-Yellow PE terminal needs to be completed first to satisfy "${nextCheckEn}"?`
-        : `Terminal kabel Fasa (Merah), Netral (Biru), atau Ground (Hijau-Kuning) mana yang perlu dilengkapi dulu agar syarat "${nextCheckId}" terpenuhi?`,
+        : `Terminal kabel Fasa (Merah), Netral (Biru), atau Arde (Hijau-Kuning) mana yang perlu dilengkapi dulu agar syarat "${nextCheckId}" terpenuhi?`,
       focusPins: fallbackPins,
       suggestedTool: mcbClosed ? 'testpen' : 'mcb',
-      referencedRule: `Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount})`,
+      referencedRule: isEn
+        ? `Exercise #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount})`
+        : `Soal #${activeScenario.number} (${activeScenario.passedCount}/${activeScenario.totalCount})`,
     }
   }
 
@@ -328,7 +351,7 @@ export function buildLocalSocraticReply(
         ? getDiagnosticFocusPins(socketUngroundedDiag, components)
         : ([
             findFirstPin(components, ['supply'], 'PE'),
-            findFirstPin(components, ['socket', 'ceiling-fan', 'spd-1p', 'kwh-meter', 'mcb'], 'PE'),
+            findFirstPin(components, ['socket', 'socket-double', 'socket-usb', 'socket-ip66', 'ceiling-fan', 'spd-1p', 'kwh-meter', 'mcb'], 'PE'),
           ].filter(Boolean) as string[])
 
     return {
@@ -338,15 +361,15 @@ export function buildLocalSocraticReply(
           ? `Think of the Green-Yellow Ground (PE) wire as an emergency safety slide for stray ${supplyVoltage}V electricity. If an internal wire ever touches a metal appliance shell, PE dumps that fault current safely into the earth so the MCB/ELCB trips instantly instead of shocking your hand.`
           : `Under IEC 60364-4-41 / PUIL 2011 §3.18, Protective Earth (PE) creates a low-impedance fault loop from exposed conductive parts (wall sockets, metal outdoor lamps, SPD, ceiling fans) back to earth so overcurrent (MCB) or 30mA residual devices (ELCB/RCBO) disconnect automatically.`
         : skillTier === 'beginner'
-          ? `Bayangkan kabel Ground (PE) Hijau-Kuning seperti jalur darurat khusus untuk membuang listrik ${supplyVoltage}V yang bocor. Jika kabel di dalam kulkas atau stop kontak menyentuh bodi logam, arus bocor langsung dibuang ke tanah sehingga MCB/ELCB cepat trip dan tubuh kita tidak tersengat.`
+          ? `Bayangkan kabel Arde / Ground (PE) Hijau-Kuning seperti jalur darurat khusus untuk membuang listrik ${supplyVoltage}V yang bocor. Jika kabel di dalam kulkas atau stop kontak menyentuh bodi logam, arus bocor langsung dibuang ke tanah sehingga MCB/ELCB cepat trip dan tubuh kita tidak tersengat.`
           : `Sesuai PUIL 2011 §3.18 / IEC 60364-4-41, kabel Pembumian (PE) membentuk jalur impedansi rendah dari bagian logam terbuka (stop kontak, lampu outdoor/kipas plafon, SPD, kWh meter) ke tanah agar MCB atau ELCB/RCBO 30mA memutus suplai seketika saat terjadi hubung bodi.`,
       socraticQuestion:
         missingPeViolation || socketUngroundedDiag
           ? isEn
-            ? `Look at the highlighted PE pin on your board—which terminal on PLN Supply should it connect to, and which wire color is mandatory?`
+            ? `Look at the highlighted PE pin on your board—which terminal on Mains Supply should it connect to, and which wire color is mandatory?`
             : `Perhatikan pin PE yang saya sorot di papan—ke terminal mana di sumber PLN ia harus tersambung, dan warna kabel apa yang wajib dipakai?`
           : isEn
-            ? `Check your socket or panel PE terminal—is it cleanly bonded back to PLN PE with a Green-Yellow conductor?`
+            ? `Check your socket or panel PE terminal—is it cleanly bonded back to Mains PE with a Green-Yellow conductor?`
             : `Coba periksa terminal PE stop kontak/panel Anda—apakah sudah tersambung utuh ke PLN PE dengan kabel Hijau-Kuning?`,
       focusPins: pePins,
       referencedRule: 'PUIL 2011 §3.18 · IEC 60364-4-41',
@@ -375,7 +398,9 @@ export function buildLocalSocraticReply(
       components.find((c) => c.kind.startsWith('switch-'))
 
     if (targetComp) {
-      const pinList = targetComp.pins.map((p) => `${p.label} (${p.role})`).join(', ')
+      const pinList = targetComp.pins
+        .map((p) => `${p.label} (${formatReadablePinRole(p.role, isEn)})`)
+        .join(', ')
       const coachDesc = isEn ? targetComp.coachEn : targetComp.coachId
       return {
         provider: 'socratic-local',

@@ -242,15 +242,20 @@ const DEFAULT_SCHEMATIC_COLORS: Record<WireType, string> = {
   PE: '#16A34A',
 }
 
+const SOCKET_SLD_KINDS = new Set<ComponentKind>([
+  'socket',
+  'socket-double',
+  'socket-usb',
+  'socket-ip66',
+  'switch-combo',
+])
+
 export function buildIecMultiLineLayout(
   components: BoardComponentDef[],
   wires: WireConnection[],
   sim: SimulationResult,
   wireColorOverrides?: Partial<Record<WireType, string>>,
 ): IecMultiLineLayout {
-  const width = 1120
-  const height = 620
-
   const buckets: Record<SchematicTier, BoardComponentDef[]> = {
     supply: [],
     control: [],
@@ -262,6 +267,15 @@ export function buildIecMultiLineLayout(
   for (const comp of sorted) {
     buckets[getComponentTier(comp.kind)].push(comp)
   }
+
+  const maxPerTier = Math.max(
+    buckets.supply.length,
+    buckets.control.length,
+    buckets.load.length,
+    1,
+  )
+  const width = Math.max(1120, maxPerTier * 195 + 180)
+  const height = 620
 
   const tierY: Record<SchematicTier, number> = {
     supply: 112,
@@ -275,7 +289,7 @@ export function buildIecMultiLineLayout(
   for (const tier of ['supply', 'control', 'load'] as SchematicTier[]) {
     const list = buckets[tier]
     if (list.length === 0) continue
-    const padX = 165
+    const padX = 140
     const usableW = width - padX * 2
     list.forEach((comp, idx) => {
       const cx =
@@ -379,7 +393,11 @@ export function buildIecSingleLineLayout(
 ): IecSingleLineLayout {
   const isThreePhase = components.some((c) => c.kind === 'supply-3p')
   const hasPe = components.some(
-    (c) => c.kind === 'socket' || c.kind === 'pe-bus' || c.kind === 'supply' || c.kind === 'supply-3p',
+    (c) =>
+      SOCKET_SLD_KINDS.has(c.kind) ||
+      c.kind === 'pe-bus' ||
+      c.kind === 'supply' ||
+      c.kind === 'supply-3p',
   )
 
   const feederConductorCount = isThreePhase ? 5 : hasPe ? 3 : 2
@@ -401,7 +419,8 @@ export function buildIecSingleLineLayout(
       c.kind === 'mcb' ||
       c.kind === 'mcb-3p' ||
       c.kind === 'elcb' ||
-      c.kind === 'rcbo',
+      c.kind === 'rcbo' ||
+      c.kind === 'fuse-box',
   )
   const controlComps = components.filter(
     (c) => getComponentTier(c.kind) === 'control',
@@ -416,9 +435,13 @@ export function buildIecSingleLineLayout(
   const assignedLoadIds = new Set<string>()
   const branches: SldBranch[] = []
 
-  // Prefer MCB/RCBO feeders as branch heads (if multiple MCBs exist, e.g. 6A Lighting + 10A Socket)
+  // Prefer MCB/RCBO/Fuse feeders as branch heads (if multiple MCBs exist, e.g. 6A Lighting + 10A Socket)
   const mcbHeads = protectionComps.filter(
-    (c) => c.kind === 'mcb' || c.kind === 'mcb-3p' || c.kind === 'rcbo',
+    (c) =>
+      c.kind === 'mcb' ||
+      c.kind === 'mcb-3p' ||
+      c.kind === 'rcbo' ||
+      c.kind === 'fuse-box',
   )
   const heads = mcbHeads.length > 0 ? mcbHeads : protectionComps
 
@@ -452,13 +475,19 @@ export function buildIecSingleLineLayout(
 
     const mappedLoads = branchLoads.map((l) => {
       const isMotor = l.kind === 'motor3p'
-      const isSocket = l.kind === 'socket'
+      const isSocket = SOCKET_SLD_KINDS.has(l.kind)
       const energized = isMotor
         ? sim.motorRunning
         : isSocket
           ? energizedSockets.has(l.id)
           : energizedLamps.has(l.id)
-      const watts = isMotor ? 1500 : isSocket ? 0 : (l.watts ?? 18)
+      const watts = isMotor
+        ? 1500
+        : isSocket
+          ? l.kind === 'socket-usb'
+            ? 5
+            : 0
+          : (l.watts ?? 18)
       return {
         id: l.id,
         tag: l.tag,
@@ -470,7 +499,9 @@ export function buildIecSingleLineLayout(
       }
     })
 
-    const hasGroundLoad = mappedLoads.some((l) => l.kind === 'socket' || l.kind === 'motor3p')
+    const hasGroundLoad = mappedLoads.some(
+      (l) => SOCKET_SLD_KINDS.has(l.kind) || l.kind === 'motor3p',
+    )
     const wireCount = head.kind === 'mcb-3p' ? 5 : hasGroundLoad ? 3 : 2
     const branchWatts = mappedLoads.reduce(
       (sum, l) => sum + (l.energized ? l.watts : 0),
@@ -523,20 +554,30 @@ export function buildIecSingleLineLayout(
               .map((c) => (locale === 'en' ? c.labelEn : c.labelId))
               .join(' · ')
           : null,
-      loads: unassignedLoads.map((l) => ({
-        id: l.id,
-        tag: l.tag,
-        label: locale === 'en' ? l.labelEn : l.labelId,
-        kind: l.kind,
-        watts: l.kind === 'motor3p' ? 1500 : l.kind === 'socket' ? 0 : (l.watts ?? 18),
-        energized:
-          l.kind === 'motor3p'
-            ? sim.motorRunning
-            : l.kind === 'socket'
-              ? energizedSockets.has(l.id)
-              : energizedLamps.has(l.id),
-        grounded: l.kind === 'socket' ? groundedSockets.has(l.id) : false,
-      })),
+      loads: unassignedLoads.map((l) => {
+        const isSocket = SOCKET_SLD_KINDS.has(l.kind)
+        return {
+          id: l.id,
+          tag: l.tag,
+          label: locale === 'en' ? l.labelEn : l.labelId,
+          kind: l.kind,
+          watts:
+            l.kind === 'motor3p'
+              ? 1500
+              : isSocket
+                ? l.kind === 'socket-usb'
+                  ? 5
+                  : 0
+                : (l.watts ?? 18),
+          energized:
+            l.kind === 'motor3p'
+              ? sim.motorRunning
+              : isSocket
+                ? energizedSockets.has(l.id)
+                : energizedLamps.has(l.id),
+          grounded: isSocket ? groundedSockets.has(l.id) : false,
+        }
+      }),
       wireCount: 2,
       cableSpec: locale === 'en' ? 'Pending wiring' : 'Menunggu kabel',
       branchWatts: 0,
@@ -548,10 +589,10 @@ export function buildIecSingleLineLayout(
     isThreePhase,
     feederLabel: isThreePhase
       ? locale === 'en'
-        ? 'PLN 3-Phase Feeder (400V / 230V · 50Hz)'
+        ? '3-Phase Mains Feeder (400V / 230V · 50Hz)'
         : 'Sumber PLN 3-Phase (400V / 230V · 50Hz)'
       : locale === 'en'
-        ? `PLN 1-Phase Feeder (${supplyVoltage}V~ · 50Hz)`
+        ? `1-Phase Mains Feeder (${supplyVoltage}V~ · 50Hz)`
         : `Sumber PLN 1-Phase (${supplyVoltage}V~ · 50Hz)`,
     feederCableSpec,
     feederConductorCount,

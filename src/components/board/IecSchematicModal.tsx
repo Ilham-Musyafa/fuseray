@@ -84,14 +84,14 @@ function renderIecSymbolBody(
 
   // 1. Supply Feeder (1-Phase or 3-Phase)
   if (comp.kind === 'supply' || comp.kind === 'supply-3p') {
-    const w = comp.kind === 'supply-3p' ? 146 : 112
+    const w = comp.kind === 'supply-3p' ? 152 : 120
     return (
       <g>
         <rect
           x={cx - w / 2}
-          y={cy - 26}
+          y={cy - 34}
           width={w}
-          height={52}
+          height={44}
           rx={6}
           fill="#0F172A"
           stroke="#334155"
@@ -99,21 +99,21 @@ function renderIecSymbolBody(
         />
         <text
           x={cx}
-          y={cy - 6}
+          y={cy - 15}
           textAnchor="middle"
           fill="#38BDF8"
-          fontSize={10.5}
+          fontSize={10}
           fontWeight={800}
           fontFamily="JetBrains Mono, monospace"
         >
-          {comp.kind === 'supply-3p' ? 'PLN 3Φ 400V~' : `PLN 1Φ ${supplyVoltage}V~`}
+          {comp.kind === 'supply-3p' ? '3Φ 400V~ MAINS' : `1Φ ${supplyVoltage}V~ MAINS`}
         </text>
         <text
           x={cx}
-          y={cy + 12}
+          y={cy + 1}
           textAnchor="middle"
           fill="#94A3B8"
-          fontSize={9}
+          fontSize={8.5}
           fontFamily="JetBrains Mono, monospace"
         >
           {comp.kind === 'supply-3p' ? 'L1 · L2 · L3 · N · PE' : '50Hz · L1 · N · PE'}
@@ -313,9 +313,22 @@ function renderIecSymbolBody(
     )
   }
 
-  // 5. Wall Socket Outlet (IEC 60617 Semi-Circle + Protective Earth ⏚)
-  if (comp.kind === 'socket') {
+  // 5. Wall Socket Outlets (IEC 60617 Semi-Circle + Protective Earth ⏚ — supports Single, Double, USB, IP66)
+  if (
+    comp.kind === 'socket' ||
+    comp.kind === 'socket-double' ||
+    comp.kind === 'socket-usb' ||
+    comp.kind === 'socket-ip66'
+  ) {
     const strokeCol = isSocketEnergized ? '#16A34A' : '#1E293B'
+    const variantBadge =
+      comp.kind === 'socket-double'
+        ? '2×'
+        : comp.kind === 'socket-usb'
+          ? 'USB'
+          : comp.kind === 'socket-ip66'
+            ? 'IP66'
+            : ''
     return (
       <g>
         <rect
@@ -353,6 +366,19 @@ function renderIecSymbolBody(
           stroke={isSocketGrounded ? '#16A34A' : '#94A3B8'}
           strokeWidth={1.6}
         />
+        {variantBadge && (
+          <text
+            x={cx + 22}
+            y={cy - 12}
+            textAnchor="middle"
+            fontSize={7.5}
+            fontWeight={800}
+            fill="#2563EB"
+            fontFamily="JetBrains Mono, monospace"
+          >
+            {variantBadge}
+          </text>
+        )}
         <text
           x={cx}
           y={cy + 38}
@@ -363,6 +389,91 @@ function renderIecSymbolBody(
           fontFamily="JetBrains Mono, monospace"
         >
           {isSocketEnergized ? `${supplyVoltage}V` : '0V'} · {isSocketGrounded ? 'PE ✓' : 'NO PE'}
+        </text>
+      </g>
+    )
+  }
+
+  // 5b. Ceramic Fuse Box (IEC 60617 rectangle with continuous through-line fuse link)
+  if (comp.kind === 'fuse-box') {
+    const strokeCol = isTripped ? '#DC2626' : '#1E293B'
+    return (
+      <g>
+        <line x1={cx} y1={cy - 34} x2={cx} y2={cy + 34} stroke={strokeCol} strokeWidth={2} strokeDasharray={isTripped ? '4 4' : undefined} />
+        <rect
+          x={cx - 11}
+          y={cy - 20}
+          width={22}
+          height={40}
+          rx={2}
+          fill={isTripped ? '#FEF2F2' : '#FFFFFF'}
+          stroke={strokeCol}
+          strokeWidth={2}
+        />
+        <line x1={cx} y1={cy - 20} x2={cx} y2={cy + 20} stroke={isTripped ? '#DC2626' : '#D97706'} strokeWidth={1.8} strokeDasharray={isTripped ? '3 3' : undefined} />
+        <text
+          x={cx + 26}
+          y={cy + 3}
+          textAnchor="middle"
+          fontSize={8}
+          fontWeight={800}
+          fill={strokeCol}
+          fontFamily="JetBrains Mono, monospace"
+        >
+          {isTripped ? 'BLOWN' : '10A'}
+        </text>
+      </g>
+    )
+  }
+
+  // 5c. Magnetic Ballast Choke (IEC 60617 3-arc inductor + laminated core bar)
+  if (comp.kind === 'ballast') {
+    return (
+      <g>
+        <rect x={cx - 38} y={cy - 22} width={76} height={44} rx={6} fill="#FFFFFF" stroke="#334155" strokeWidth={1.6} />
+        <path
+          d={`M ${cx - 24} ${cy + 4} A 8 8 0 0 1 ${cx - 8} ${cy + 4} A 8 8 0 0 1 ${cx + 8} ${cy + 4} A 8 8 0 0 1 ${cx + 24} ${cy + 4}`}
+          fill="none"
+          stroke="#B45309"
+          strokeWidth={2.2}
+        />
+        <line x1={cx - 24} y1={cy - 9} x2={cx + 24} y2={cy - 9} stroke="#334155" strokeWidth={1.8} />
+        <text x={cx} y={cy + 17} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#475569" fontFamily="JetBrains Mono, monospace">
+          L · 36W
+        </text>
+      </g>
+    )
+  }
+
+  // 5d. Fluorescent Starter S10 (IEC 60617 glow-discharge bimetal bulb)
+  if (comp.kind === 'starter-tl') {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={20} fill="#FFF7ED" stroke="#EA580C" strokeWidth={1.8} />
+        <line x1={cx - 8} y1={cy - 7} x2={cx - 8} y2={cy + 8} stroke="#334155" strokeWidth={2} />
+        <path d={`M ${cx + 8} ${cy + 8} L ${cx + 8} ${cy - 4} L ${cx + 2} ${cy - 7}`} fill="none" stroke="#EA580C" strokeWidth={2} />
+        <text x={cx} y={cy + 31} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#C2410C" fontFamily="JetBrains Mono, monospace">
+          S10
+        </text>
+      </g>
+    )
+  }
+
+  // 5e. Omron H3CR-A8 Time Delay Relay (IEC 60617 ON-delay coil with left cross box)
+  if (comp.kind === 'timer-h3cr') {
+    const strokeCol = isSwOn ? '#EA580C' : '#334155'
+    return (
+      <g style={{ cursor: 'pointer' }} onClick={() => onToggleSwitch(comp.id)}>
+        <rect x={cx - 38} y={cy - 24} width={76} height={48} rx={5} fill={isSwOn ? '#FFF7ED' : '#FFFFFF'} stroke={strokeCol} strokeWidth={1.8} />
+        {/* IEC 60617 ON-delay cross hatch on left side of coil */}
+        <line x1={cx - 18} y1={cy - 24} x2={cx - 18} y2={cy + 24} stroke={strokeCol} strokeWidth={1.5} />
+        <line x1={cx - 38} y1={cy - 24} x2={cx - 18} y2={cy + 24} stroke={strokeCol} strokeWidth={1.4} />
+        <line x1={cx - 18} y1={cy - 24} x2={cx - 38} y2={cy + 24} stroke={strokeCol} strokeWidth={1.4} />
+        <text x={cx + 10} y={cy - 2} textAnchor="middle" fontSize={9.5} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          KT
+        </text>
+        <text x={cx + 10} y={cy + 12} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#64748B" fontFamily="JetBrains Mono, monospace">
+          {isSwOn ? 'OUT ON' : '3s DELAY'}
         </text>
       </g>
     )

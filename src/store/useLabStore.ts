@@ -152,6 +152,7 @@ interface LabState {
   wattageOverrides: Record<string, number>
   labelOverrides: Record<string, string>
   socketAppliances: Record<string, PlugApplianceId>
+  extraRails: number
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
   completedExercises: ExerciseId[]
@@ -235,10 +236,21 @@ interface LabState {
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
   setSocketAppliance: (componentId: string, applianceId: PlugApplianceId) => void
+  setExtraRails: (next: number) => void
 }
 
 export const DEFAULT_WIRE_COLORS: Record<WireType, string> = {
   ...REGIONAL_STANDARDS['iec-puil'].wireColors,
+}
+
+function loadInitialExtraRails(): number {
+  if (typeof window === 'undefined') return 0
+  try {
+    const saved = Number.parseInt(window.localStorage.getItem('fuseray-extra-rails') ?? '0', 10)
+    return Number.isFinite(saved) ? Math.max(0, Math.min(4, saved)) : 0
+  } catch {
+    return 0
+  }
 }
 
 function makeWireKey(aComp: string, aPin: string, bComp: string, bPin: string) {
@@ -292,6 +304,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   wattageOverrides: {},
   labelOverrides: {},
   socketAppliances: {},
+  extraRails: loadInitialExtraRails(),
   historyPast: [],
   historyFuture: [],
   completedExercises: loadCompletedExercises(),
@@ -624,7 +637,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       )
       const snappedY = Math.max(
         46,
-        Math.min(1280, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
+        Math.min(1360, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
       )
       return {
         positionOverrides: {
@@ -647,10 +660,84 @@ export const useLabStore = create<LabState>((set, get) => ({
 
   addCatalogComponent: (catalogId, watts, overridePos) =>
     set((state) => {
+      const probe = instantiateCatalogComponent(
+        catalogId,
+        customCompCounter,
+        overridePos,
+        watts,
+      )
+      if (!probe) return state
+
+      let resolvedPos = overridePos
+      if (!resolvedPos) {
+        const baseComps = LIGHTING_LAYOUTS[state.activeExercise]?.components ?? []
+        const occupied = [
+          ...baseComps.map((c) => {
+            const ov = state.positionOverrides[c.id]
+            return {
+              x: ov?.x ?? c.x,
+              y: ov?.y ?? c.y,
+              w: c.width,
+              h: c.height,
+            }
+          }),
+          ...state.customComponents.map((c) => {
+            const ov = state.positionOverrides[c.id]
+            return {
+              x: ov?.x ?? c.x,
+              y: ov?.y ?? c.y,
+              w: c.width,
+              h: c.height,
+            }
+          }),
+        ]
+        const pad = 18
+        const overlapsAny = (cx: number, cy: number) =>
+          occupied.some(
+            (o) =>
+              cx < o.x + o.w + pad &&
+              cx + probe.width + pad > o.x &&
+              cy < o.y + o.h + pad &&
+              cy + probe.height + pad > o.y,
+          )
+
+        // Try default position first, then scan Rails 1..3 + active extra rails for an open slot
+        if (!overlapsAny(probe.x, probe.y)) {
+          resolvedPos = { x: probe.x, y: probe.y }
+        } else {
+          const railYs = [
+            92,
+            316,
+            516,
+            ...Array.from({ length: state.extraRails }, (_, i) => 700 + i * 180),
+          ]
+          // Order candidate rails starting near the component's preferred default Y
+          const sortedRails = [...railYs].sort(
+            (a, b) => Math.abs(a - probe.y) - Math.abs(b - probe.y),
+          )
+          const maxX = Math.max(80, 1140 - probe.width)
+          outer: for (const ry of sortedRails) {
+            for (let rx = 70; rx <= maxX; rx += 50) {
+              if (!overlapsAny(rx, ry)) {
+                resolvedPos = { x: rx, y: ry }
+                break outer
+              }
+            }
+          }
+          if (!resolvedPos) {
+            const idx = state.customComponents.length
+            resolvedPos = {
+              x: Math.min(maxX, 80 + ((idx * 150) % 900)),
+              y: Math.min(540 + state.extraRails * 180, 516),
+            }
+          }
+        }
+      }
+
       const comp = instantiateCatalogComponent(
         catalogId,
         customCompCounter++,
-        overridePos,
+        resolvedPos,
         watts,
       )
       if (!comp) return state
@@ -1210,6 +1297,15 @@ export const useLabStore = create<LabState>((set, get) => ({
       mcbClosed: project.mcbClosed,
       mcbStates: project.mcbStates ? { ...project.mcbStates } : {},
       dimmerLevels: project.dimmerLevels ? { ...project.dimmerLevels } : {},
+      impulseStates: project.impulseStates ? { ...project.impulseStates } : {},
+      socketAppliances: project.socketAppliances
+        ? { ...project.socketAppliances }
+        : {},
+      ...(typeof project.extraRails === 'number'
+        ? {
+            extraRails: Math.max(0, Math.min(4, Math.round(project.extraRails))),
+          }
+        : {}),
       latchedContactorIds: [],
       ...(project.switchStates
         ? { switchStates: { ...state.switchStates, ...project.switchStates } }
@@ -1227,6 +1323,28 @@ export const useLabStore = create<LabState>((set, get) => ({
       highlightedPins: [],
       selectedComponentId: null,
     }))
+    if (typeof project.extraRails === 'number' && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(
+          'fuseray-extra-rails',
+          String(Math.max(0, Math.min(4, Math.round(project.extraRails)))),
+        )
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  },
+
+  setExtraRails: (next) => {
+    const clamped = Math.max(0, Math.min(4, Math.round(next)))
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('fuseray-extra-rails', String(clamped))
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    set({ extraRails: clamped })
   },
 
   selectComponent: (selectedComponentId) =>

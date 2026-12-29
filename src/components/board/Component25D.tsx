@@ -39,6 +39,8 @@ interface Component25DProps {
   pendingPin: PinRef | null
   isSelected: boolean
   isEnergized?: boolean
+  isPhaseLive?: boolean
+  isCoilLive?: boolean
   brightnessFactor?: number
   dimmerLevel?: number
   hasWires?: boolean
@@ -98,6 +100,8 @@ export const Component25D = memo(function Component25D({
   pendingPin,
   isSelected,
   isEnergized = false,
+  isPhaseLive = false,
+  isCoilLive = false,
   brightnessFactor = 1,
   dimmerLevel,
   hasWires = true,
@@ -583,7 +587,7 @@ export const Component25D = memo(function Component25D({
               fontSize={12.5}
               fontWeight={700}
             >
-              PLN 400V · 3Φ
+              {standardSpec.id === 'iec-puil' ? 'PLN 400V · 3Φ' : '3Φ 400V MAINS'}
             </text>
             <text
               x={width / 2}
@@ -1792,10 +1796,62 @@ export const Component25D = memo(function Component25D({
             </text>
 
             {/* Inserted Schuko / Europlug + Animated Plugged-in Household Appliance */}
-            {pluggedAppliance !== 'none' && (() => {
+          </>
+        )}
+
+        <ExtraHardware25D
+          component={component}
+          switchStates={switchStates}
+          isSelected={isSelected}
+          isEnergized={isEnergized}
+          isPhaseLive={isPhaseLive}
+          isCoilLive={isCoilLive}
+          isSocketLive={isSocketLive}
+          isSocketGrounded={isSocketGrounded}
+          socketType={standardSpec.socketType}
+          locale={locale}
+          mcbClosed={mcbClosed}
+          mcbTripped={mcbTripped}
+          elcbTripped={elcbTripped}
+          loadWatts={loadWatts}
+          loadAmps={loadAmps}
+          kwhTamperAlert={kwhTamperAlert}
+          impulseLatched={impulseLatched}
+          impulseCoilLive={impulseCoilLive}
+          hasWires={hasWires}
+          dimmerLevel={dimmerLevel}
+          brightnessFactor={brightnessFactor}
+          onToggleSwitch={onToggleSwitch}
+          onMomentarySwitch={onMomentarySwitch}
+          onCycleDimmer={onCycleDimmer}
+          onToggleMcb={onToggleMcb}
+          onToggleElcbTrip={onToggleElcbTrip}
+          onToggleImpulse={onToggleImpulse}
+        />
+
+        {(kind === 'socket' ||
+          kind === 'socket-double' ||
+          kind === 'socket-usb' ||
+          kind === 'socket-ip66' ||
+          kind === 'switch-combo') &&
+          pluggedAppliance !== 'none' && (() => {
               const app = getPlugApplianceSpec(pluggedAppliance)
-              const plugCx = width / 2
-              const plugCy = 73
+              const plugCx =
+                kind === 'socket-double'
+                  ? width * 0.71
+                  : kind === 'socket-usb'
+                    ? 48
+                    : kind === 'switch-combo'
+                      ? 124
+                      : width / 2
+              const plugCy =
+                kind === 'socket-double' || kind === 'socket-usb'
+                  ? 69
+                  : kind === 'socket-ip66'
+                    ? 71
+                    : kind === 'switch-combo'
+                      ? 80
+                      : 73
               const cardX = width + 22
               const cardY = 8
               const cardW = 114
@@ -1804,7 +1860,11 @@ export const Component25D = memo(function Component25D({
               const cordStartX =
                 standardSpec.socketType === 'type-g'
                   ? plugCx + 24
-                  : plugCx + 21
+                  : standardSpec.socketType === 'type-a'
+                    ? plugCx + 18
+                    : plugCx + 21
+              const gripX1 = standardSpec.socketType === 'type-g' ? plugCx + 23.5 : plugCx + 19.5
+              const gripX2 = standardSpec.socketType === 'type-g' ? plugCx + 25.8 : plugCx + 21.8
               const plugStroke = shockRisk ? '#DC2626' : isSocketLive ? '#22C55E' : '#64748B'
               return (
                 <g className="plugged-appliance-group">
@@ -1828,7 +1888,7 @@ export const Component25D = memo(function Component25D({
 
                   {/* Strain-relief boot exiting right from the plug body */}
                   <rect
-                    x={plugCx + (standardSpec.socketType === 'type-g' ? 18 : 14)}
+                    x={plugCx + (standardSpec.socketType === 'type-g' ? 18 : standardSpec.socketType === 'type-a' ? 12 : 14)}
                     y={plugCy - 4}
                     width={10.5}
                     height={8}
@@ -1837,10 +1897,10 @@ export const Component25D = memo(function Component25D({
                     stroke="#475569"
                     strokeWidth={0.9}
                   />
-                  <line x1={plugCx + 19.5} y1={plugCy - 2.6} x2={plugCx + 19.5} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
-                  <line x1={plugCx + 21.8} y1={plugCy - 2.6} x2={plugCx + 21.8} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
+                  <line x1={gripX1} y1={plugCy - 2.6} x2={gripX1} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
+                  <line x1={gripX2} y1={plugCy - 2.6} x2={gripX2} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
 
-                  {/* Standard-accurate snug plug head centered at (plugCx, plugCy = 73) */}
+                  {/* Standard-accurate snug plug head centered at (plugCx, plugCy) */}
                   {standardSpec.socketType === 'type-f' && app.plugPins === 3 && (
                     <g>
                       {/* Full-fit Type-F Schuko molded plug matching the r=20 recessed well */}
@@ -1954,26 +2014,26 @@ export const Component25D = memo(function Component25D({
                   {standardSpec.socketType === 'type-a' && (
                     <g>
                       <rect
-                        x={plugCx - 18}
-                        y={plugCy - 14}
-                        width={36}
-                        height={28}
-                        rx={7.5}
+                        x={plugCx - 15}
+                        y={plugCy - 11}
+                        width={30}
+                        height={22}
+                        rx={6.5}
                         fill="#1E293B"
                         stroke={plugStroke}
-                        strokeWidth={1.7}
+                        strokeWidth={1.6}
                       />
                       <rect
-                        x={plugCx - 11}
-                        y={plugCy - 8}
-                        width={22}
-                        height={16}
-                        rx={4.5}
+                        x={plugCx - 9}
+                        y={plugCy - 6}
+                        width={18}
+                        height={12}
+                        rx={3.5}
                         fill="#0F172A"
                         stroke="#334155"
                         strokeWidth={0.9}
                       />
-                      <circle cx={plugCx} cy={plugCy} r={3.5} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
+                      <circle cx={plugCx} cy={plugCy} r={3} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
                     </g>
                   )}
 
@@ -2468,8 +2528,6 @@ export const Component25D = memo(function Component25D({
                 </g>
               )
             })()}
-          </>
-        )}
 
         {kind === 'tor' && (
           <>
@@ -3378,31 +3436,6 @@ export const Component25D = memo(function Component25D({
             </g>
           </>
         )}
-        <ExtraHardware25D
-          component={component}
-          switchStates={switchStates}
-          isSelected={isSelected}
-          isEnergized={isEnergized}
-          isSocketLive={isSocketLive}
-          isSocketGrounded={isSocketGrounded}
-          mcbClosed={mcbClosed}
-          mcbTripped={mcbTripped}
-          elcbTripped={elcbTripped}
-          loadWatts={loadWatts}
-          loadAmps={loadAmps}
-          kwhTamperAlert={kwhTamperAlert}
-          impulseLatched={impulseLatched}
-          impulseCoilLive={impulseCoilLive}
-          hasWires={hasWires}
-          dimmerLevel={dimmerLevel}
-          brightnessFactor={brightnessFactor}
-          onToggleSwitch={onToggleSwitch}
-          onMomentarySwitch={onMomentarySwitch}
-          onCycleDimmer={onCycleDimmer}
-          onToggleMcb={onToggleMcb}
-          onToggleElcbTrip={onToggleElcbTrip}
-          onToggleImpulse={onToggleImpulse}
-        />
       </g>
 
       {/* Interactive 2.5D Brass Terminal Pins — labels placed inward away from wire exits */}

@@ -14,6 +14,7 @@ import type { SimulationResult } from '../../types/circuit'
 
 interface LiveFocusPillProps {
   sim: SimulationResult
+  is3Phase?: boolean
   onOpenMentor?: () => void
 }
 
@@ -45,7 +46,11 @@ function readSavedPos(): PillPos | null {
   return null
 }
 
-export function LiveFocusPill({ sim, onOpenMentor }: LiveFocusPillProps) {
+export function LiveFocusPill({
+  sim,
+  is3Phase = false,
+  onOpenMentor,
+}: LiveFocusPillProps) {
   const {
     locale,
     regionalStandard,
@@ -363,10 +368,11 @@ export function LiveFocusPill({ sim, onOpenMentor }: LiveFocusPillProps) {
     }
   }, [sim, wires.length, mcbClosed, isEn])
 
+  const displayVoltage = is3Phase ? 400 : std.voltage
   const telemetry =
     sim.loadWatts > 0 || mcbClosed
-      ? `${std.voltage}V · ${sim.loadAmps.toFixed(2)}A`
-      : `${std.voltage}V · ${wires.length} ${isEn ? 'wires' : 'kabel'}`
+      ? `${displayVoltage}V · ${sim.loadAmps.toFixed(2)}A`
+      : `${displayVoltage}V · ${wires.length} ${isEn ? 'wires' : 'kabel'}`
 
   const isBoardFocused =
     primaryPins.length > 0 &&
@@ -420,7 +426,7 @@ export function LiveFocusPill({ sim, onOpenMentor }: LiveFocusPillProps) {
           id="live-focus-popover"
           className={`live-focus-popover ${openDown ? 'open-down' : 'open-up'} ${alignRight ? 'align-right' : 'align-left'}`}
           role="dialog"
-          aria-label="Live Focus Status"
+          aria-label={isEn ? 'Live Focus Status' : 'Status Fokus Langsung'}
         >
           <div
             className="live-focus-pop-head"
@@ -432,7 +438,7 @@ export function LiveFocusPill({ sim, onOpenMentor }: LiveFocusPillProps) {
           >
             <span className={`live-focus-dot dot-${tone}`} aria-hidden="true" />
             <div className="live-focus-pop-titles">
-              <strong>Live Focus</strong>
+              <strong>{isEn ? 'Live Focus' : 'Fokus Langsung'}</strong>
               <span>
                 {mcbClosed
                   ? isEn

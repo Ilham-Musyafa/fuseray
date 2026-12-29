@@ -8427,11 +8427,6 @@
 
   /* 10. Mobile (<= 640px) touch ergonomics, bottom tab clearance & no clipped swatches */
   @media (max-width: 640px) {
-    .floating-mentor[data-mobile-view='mentor'] .mentor-content,
-    .floating-mentor[data-mobile-view='tools'] .mentor-content {
-      padding-block-end: 5.5rem;
-    }
-
     .floating-dock .wire-pill,
     .floating-dock .mcb-dock-btn,
     .floating-dock .clear-dock-btn,
@@ -12785,8 +12780,259 @@
   @media (max-width: 768px) {
     .ex-picker-trigger {
       inline-size: min(210px, 52vw);
-      block-size: 34px;
+      block-size: 40px;
       font-size: 12px;
+    }
+  }
+
+  /* =========================================================================
+     PR #69 AUDIT POLISH — OAW Key Strip, Examples Anchor, 1280x720 & Mobile 390
+     ========================================================================= */
+
+  /* 1. Restore CSS Anchor for Examples / Contoh popover dropdown */
+  #btn-mobile-presets,
+  .unified-presets-trigger {
+    anchor-name: --mobile-presets-trigger;
+  }
+
+  /* 2. Compact inline Open Agentic Web BYOK / Otari key strip inside Mentor composer */
+  .oaw-key-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    margin-block-end: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    background-color: var(--bg-canvas, #f8fafc);
+  }
+
+  .oaw-key-input {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    block-size: 26px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background-color: var(--bg-surface-solid, #ffffff);
+    color: var(--text-primary, #0f172a);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    outline: none;
+  }
+
+  .oaw-key-input:focus {
+    border-color: #2563eb;
+  }
+
+  .oaw-key-save-btn,
+  .oaw-otari-launch-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    block-size: 26px;
+    padding: 0 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--border-subtle, #cbd5e1);
+    background-color: var(--bg-surface-solid, #ffffff);
+    color: var(--text-primary, #1e293b);
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .oaw-key-save-btn:hover,
+  .oaw-otari-launch-btn:hover {
+    border-color: #2563eb;
+    color: #2563eb;
+  }
+
+  .oaw-key-save-btn.is-saved {
+    background-color: #ecfdf5;
+    border-color: #16a34a;
+    color: #15803d;
+  }
+
+  [data-theme='dark'] .oaw-key-strip {
+    background-color: rgba(15, 23, 42, 0.72);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+
+  [data-theme='dark'] .oaw-key-input,
+  [data-theme='dark'] .oaw-key-save-btn,
+  [data-theme='dark'] .oaw-otari-launch-btn {
+    background-color: #1e293b;
+    color: #e2e8f0;
+    border-color: rgba(148, 163, 184, 0.28);
+  }
+
+  /* 3. Keep DIN Rail − | N Rails | + pill visible above top overlays & selected bar */
+  .din-rail-floating-pill {
+    z-index: 34;
+  }
+
+  @media (min-width: 961px) {
+    .board-top-overlays {
+      inset-inline-end: 146px;
+    }
+
+    .board-floating-bar {
+      max-inline-size: calc(100% - 166px);
+    }
+
+    /* 4. Prevent Tidy / Rapikan from ever clipping behind Mentor AI at 1280x720 & 3-Phase DOL */
+    .board-hud {
+      overflow: hidden;
+      gap: 6px;
+    }
+
+    .board-hud-status-group {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .board-hud-status-group::-webkit-scrollbar {
+      display: none;
+    }
+
+    .board-hud-right {
+      flex: 0 0 auto;
+      flex-shrink: 0;
+      gap: 4px;
+    }
+
+    #btn-auto-tidy-wires {
+      flex-shrink: 0;
+    }
+  }
+
+  @media (max-width: 1380px) and (min-width: 961px) {
+    .board-hud .board-hint {
+      display: none;
+    }
+
+    .board-hud-right .board-tool-btn {
+      padding-inline: 7px;
+      font-size: 11.5px;
+    }
+  }
+
+  /* 5. Zero overlap between LiveFocusPill, ZoomBar, and Toasts/Tooltips/MoveBar */
+  .pin-hover-tooltip,
+  .board-micro-toast,
+  .board-mode-indicator {
+    inset-block-end: 60px;
+    inset-inline-start: 92px;
+    max-inline-size: calc(100% - 220px);
+    z-index: 28;
+  }
+
+  @media (max-width: 1420px) and (min-width: 769px) {
+    .live-focus-anchor:not(.is-custom-pos) {
+      inset-block-end: 58px;
+      inset-inline-start: 92px;
+      max-inline-size: calc(100% - 108px);
+    }
+
+    .pin-hover-tooltip,
+    .board-micro-toast,
+    .board-mode-indicator {
+      inset-block-end: 104px;
+      inset-inline-start: 92px;
+    }
+  }
+
+  /* 6. Mobile (<= 768px) Full Ergonomics: LiveFocusPill above ZoomBar, >=40px Touch Targets, Full-Height Mentor, No Clipped Catalog Tip */
+  @media (max-width: 768px) {
+    .live-focus-anchor:not(.is-custom-pos) {
+      inset-block-end: 58px;
+      inset-inline-start: 8px;
+      max-inline-size: calc(100% - 16px);
+    }
+
+    .pin-hover-tooltip,
+    .board-micro-toast,
+    .board-mode-indicator {
+      inset-block-end: 102px;
+      inset-inline-start: 8px;
+      max-inline-size: calc(100% - 16px);
+    }
+
+    .din-rail-floating-pill {
+      inset-block-start: 8px;
+      inset-inline-end: 8px;
+      padding: 2px 4px;
+    }
+
+    .din-rail-step-btn,
+    .zoom-rail-btn,
+    .zoom-rail-pill,
+    .board-hud-right .board-tool-btn,
+    .board-hud-right .hud-more-btn,
+    .unified-presets-trigger,
+    .settings-topbar-btn,
+    .toolbar-catalog-primary,
+    .hw-close-btn,
+    .mobile-settings-trigger,
+    .locale-btn {
+      min-block-size: 40px;
+      min-inline-size: 40px;
+    }
+
+    .din-rail-step-btn {
+      width: 40px;
+      height: 40px;
+      font-size: 16px;
+    }
+
+    /* Full-height AI Mentor tab on Mobile — sits flush above bottom nav (0px gap, 0px overlap) */
+    .floating-mentor.mentor-editorial[data-mobile-view='mentor'],
+    .floating-mentor.mentor-editorial[data-mobile-view='mentor'][data-sheet-snap='half'],
+    .floating-mentor.mentor-editorial[data-mobile-view='mentor'][data-sheet-snap='full'] {
+      flex: 1 1 auto;
+      min-block-size: calc(100dvh - 176px);
+      max-block-size: calc(100dvh - 172px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .floating-mentor.mentor-editorial[data-mobile-view='mentor'] .mentor-core-wrap {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .floating-mentor.mentor-editorial[data-mobile-view='mentor'] .agent-stack {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-block-end: 12px;
+    }
+
+    /* Prevent Catalog mobile bottom inspector from clipping Wiring Tip */
+    .hw-inspector-side {
+      max-block-size: 232px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hw-inspector-side-body {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 14px;
+      gap: 6px;
     }
   }
 }

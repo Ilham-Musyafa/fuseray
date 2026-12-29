@@ -436,29 +436,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   const [brokenStudioCompId, setBrokenStudioCompId] = useState<string | null>(null)
   const [boardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(() =>
-    typeof window !== 'undefined' && window.innerWidth <= 640 ? 1.08 : 1,
+    typeof window !== 'undefined' && window.innerWidth <= 640 ? 1.32 : 1,
   )
   const [zoomLocked, setZoomLocked] = useState(false)
-  const [extraRails, setExtraRails] = useState<number>(() => {
-    if (typeof window === 'undefined') return 0
-    try {
-      const saved = Number.parseInt(window.localStorage.getItem('fuseray-extra-rails') ?? '0', 10)
-      return Number.isFinite(saved) ? Math.max(0, Math.min(4, saved)) : 0
-    } catch {
-      return 0
-    }
-  })
-  const updateExtraRails = (delta: number) => {
-    setExtraRails((prev) => {
-      const next = Math.max(0, Math.min(4, prev + delta))
-      try {
-        window.localStorage.setItem('fuseray-extra-rails', String(next))
-      } catch {
-        // ignore storage quota errors
-      }
-      return next
-    })
-  }
   const zoomRailRef = useRef<HTMLElement | null>(null)
   const lastZoomLockToastRef = useRef(0)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -516,6 +496,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     componentSwaps,
     wattageOverrides,
     socketAppliances,
+    extraRails,
+    setExtraRails,
     historyPast,
     historyFuture,
     completedExercises,
@@ -576,6 +558,10 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     clearWires,
   } = useLabStore()
 
+  const updateExtraRails = (delta: number) => {
+    setExtraRails(extraRails + delta)
+  }
+
   const [renamingCompId, setRenamingCompId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [academyOpen, setAcademyOpen] = useState(false)
@@ -601,7 +587,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     setFaultHintOpen(false)
     pushToast(
       locale === 'en'
-        ? '🔍 Fault Finder started! Probe with Tespen/AVO and fix the hidden issue.'
+        ? '🔍 Fault Finder started! Probe with Testpen/AVO and fix the hidden issue.'
         : '🔍 Mode Cari Kerusakan aktif! Cek pakai Tespen/AVO lalu perbaiki masalahnya.',
       'info',
     )
@@ -1173,7 +1159,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         if (catalogMatch) {
           addCatalogComponent(catalogMatch.id, selectedComp.watts, {
             x: Math.min(1020, selectedComp.x + 42),
-            y: Math.min(540, selectedComp.y + 24),
+            y: Math.min(540 + extraRails * 180, selectedComp.y + 24),
           })
           pushToast(
             locale === 'en'
@@ -1232,7 +1218,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         if (catalogMatch) {
           addCatalogComponent(catalogMatch.id, selectedComp.watts, {
             x: Math.min(1020, selectedComp.x + 42),
-            y: Math.min(540, selectedComp.y + 24),
+            y: Math.min(540 + extraRails * 180, selectedComp.y + 24),
           })
           pushToast(
             locale === 'en'
@@ -1335,6 +1321,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     effectiveComponents,
     moveComponent,
     locale,
+    extraRails,
   ])
 
   const BOARD_W = 1200
@@ -1503,13 +1490,58 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
       })
     }
 
+    const scrollerEl =
+      svgEl?.parentElement instanceof HTMLElement ? svgEl.parentElement : null
     railEl?.addEventListener('wheel', onRailWheel, { passive: false })
-    svgEl?.addEventListener('wheel', onSvgWheel, { passive: false })
+    if (scrollerEl) {
+      scrollerEl.addEventListener('wheel', onSvgWheel, { passive: false })
+    } else {
+      svgEl?.addEventListener('wheel', onSvgWheel, { passive: false })
+    }
     return () => {
       railEl?.removeEventListener('wheel', onRailWheel)
-      svgEl?.removeEventListener('wheel', onSvgWheel)
+      if (scrollerEl) {
+        scrollerEl.removeEventListener('wheel', onSvgWheel)
+      } else {
+        svgEl?.removeEventListener('wheel', onSvgWheel)
+      }
     }
   }, [zoomLocked, locale, extraRails])
+
+  // Real-time 3-second ON-delay countdown for Omron H3CR-A8 timers when coil (2·L + 7·N) is live
+  const h3crCoilSig = effectiveComponents
+    .filter((c) => c.kind === 'timer-h3cr')
+    .map((c) => {
+      const coilLive =
+        anyLiveBreaker &&
+        !sim.mcbTripped &&
+        sim.livePhaseNodes.includes(`${c.id}:2`) &&
+        sim.liveNeutralNodes.includes(`${c.id}:7`)
+      return `${c.id}:${coilLive ? '1' : '0'}:${switchStates[c.id] ? '1' : '0'}`
+    })
+    .join('|')
+
+  useEffect(() => {
+    if (!h3crCoilSig) return
+    const timers: number[] = []
+    for (const entry of h3crCoilSig.split('|')) {
+      const [id, coilFlag, outFlag] = entry.split(':')
+      if (!id) continue
+      const coilLive = coilFlag === '1'
+      const outOn = outFlag === '1'
+      if (coilLive && !outOn) {
+        const t = window.setTimeout(() => {
+          setMomentarySwitch(id, true)
+        }, 3000)
+        timers.push(t)
+      } else if (!coilLive && outOn) {
+        setMomentarySwitch(id, false)
+      }
+    }
+    return () => {
+      for (const t of timers) window.clearTimeout(t)
+    }
+  }, [h3crCoilSig, setMomentarySwitch])
 
   // Ensure Move Mode dragging cleanly ends even if pointer is released outside the SVG bounds
   useEffect(() => {
@@ -1774,6 +1806,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     if (!multimeterMode || !activeRedProbe || !activeBlackProbe) return null
     const k1 = `${activeRedProbe.componentId}:${activeRedProbe.pinId}`
     const k2 = `${activeBlackProbe.componentId}:${activeBlackProbe.pinId}`
+    const fmtProbe = (compId: string, pinId: string) => {
+      const comp = effectiveComponents.find((c) => c.id === compId)
+      const pin = comp?.pins.find((p) => p.id === pinId)
+      const compName = comp ? (locale === 'en' ? comp.labelEn : comp.labelId) : compId
+      return `${compName} (${pin?.label ?? pinId})`
+    }
+    const readablePins = `${fmtProbe(activeRedProbe.componentId, activeRedProbe.pinId)} ↔ ${fmtProbe(activeBlackProbe.componentId, activeBlackProbe.pinId)}`
     if (anyLiveBreaker) {
       const measuredV = measureVoltageBetween(k1, k2)
       const volts = measuredV > 0 ? `${measuredV}.0 V AC` : '0.0 V AC'
@@ -1781,7 +1820,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         mode: measuredV >= 350 ? '3Φ L–L VOLT' : 'AC VOLT',
         value: volts,
         alert: measuredV > 0,
-        pins: `${k1} ↔ ${k2}`,
+        pins: readablePins,
       }
     }
     const isContinuous = checkBoardContinuity(
@@ -1805,7 +1844,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
       mode: 'OHM / BEEP',
       value: isContinuous ? '0.2 Ω · BEEP' : 'OL (OPEN)',
       alert: isContinuous,
-      pins: `${k1} ↔ ${k2}`,
+      pins: readablePins,
     }
   })()
 
@@ -2677,7 +2716,11 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
-      <LiveFocusPill sim={sim} onOpenMentor={onOpenMentor} />
+      <LiveFocusPill
+        sim={sim}
+        is3Phase={effectiveComponents.some((c) => c.kind === 'supply-3p')}
+        onOpenMentor={onOpenMentor}
+      />
       <div
         className="din-rail-floating-pill"
         role="group"
@@ -2992,7 +3035,17 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               type="button"
               className="exam-action-btn"
               onClick={() => {
-                if (sim.violations.length === 0 && !sim.shortCircuit && !sim.mcbTripped) {
+                const hasActiveLoad =
+                  sim.energizedLampIds.length > 0 ||
+                  sim.motorRunning ||
+                  sim.energizedSocketIds.length > 0
+                if (
+                  sim.isSafePass &&
+                  hasActiveLoad &&
+                  sim.diagnostics.length === 0 &&
+                  !sim.shortCircuit &&
+                  !sim.mcbTripped
+                ) {
                   setFaultMission(null)
                   pushToast(
                     locale === 'en'
@@ -3003,8 +3056,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 } else {
                   pushToast(
                     locale === 'en'
-                      ? '⚠ Still has a wiring issue — check with Tespen / Mentor AI.'
-                      : '⚠ Masih ada masalah kabel — cek pakai Tespen / Mentor AI.',
+                      ? '⚠ Still has a wiring issue or dead load — check with Testpen / Mentor AI.'
+                      : '⚠ Masih ada masalah kabel atau beban belum menyala — cek pakai Tespen / Mentor AI.',
                     'info',
                   )
                 }
@@ -3844,6 +3897,21 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               pendingPin={pendingPin}
               isSelected={selectedComponentId === comp.id}
               isEnergized={sim.energizedLampIds.includes(comp.id)}
+              isPhaseLive={
+                anyLiveBreaker &&
+                !sim.mcbTripped &&
+                comp.pins.some((p) =>
+                  sim.livePhaseNodes.includes(`${comp.id}:${p.id}`),
+                )
+              }
+              isCoilLive={
+                comp.kind === 'timer-h3cr'
+                  ? anyLiveBreaker &&
+                    !sim.mcbTripped &&
+                    sim.livePhaseNodes.includes(`${comp.id}:2`) &&
+                    sim.liveNeutralNodes.includes(`${comp.id}:7`)
+                  : false
+              }
               brightnessFactor={sim.dimmerBrightnessMap[comp.id] ?? 1}
               dimmerLevel={dimmerLevels[comp.id]}
               hasWires={connectedCompIds.has(comp.id)}
@@ -5168,7 +5236,16 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             <select
               id="select-lamp-watts"
               className="board-watt-select"
-              aria-label={locale === 'en' ? 'Lamp Wattage' : 'Daya Watt Lampu'}
+              aria-label={
+                selectedComp.kind === 'ceiling-fan' ||
+                selectedComp.kind === 'exhaust-fan'
+                  ? locale === 'en'
+                    ? 'Fan Wattage'
+                    : 'Daya Kipas'
+                  : locale === 'en'
+                    ? 'Lamp Wattage'
+                    : 'Daya Watt Lampu'
+              }
               value={selectedComp.watts ?? getDefaultWattsForKind(selectedComp.kind)}
               onChange={(e) =>
                 setComponentWatts(selectedComp.id, Number(e.target.value))
@@ -5181,7 +5258,11 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               ))}
             </select>
           )}
-          {(selectedComp.kind === 'socket' || selectedComp.kind === 'switch-combo') && (
+          {(selectedComp.kind === 'socket' ||
+            selectedComp.kind === 'socket-double' ||
+            selectedComp.kind === 'socket-usb' ||
+            selectedComp.kind === 'socket-ip66' ||
+            selectedComp.kind === 'switch-combo') && (
             <select
               id="select-socket-appliance"
               className="board-watt-select"
@@ -5236,7 +5317,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   selectedComp.watts,
                   {
                     x: Math.min(1020, selectedComp.x + 42),
-                    y: Math.min(540, selectedComp.y + 24),
+                    y: Math.min(540 + extraRails * 180, selectedComp.y + 24),
                   },
                 )
                 pushToast(
@@ -5644,6 +5725,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             onClose={() => setBomOpen(false)}
             components={effectiveComponents}
             wires={wires}
+            socketAppliances={socketAppliances}
             voltage={standardSpec.voltage}
             locale={locale}
           />

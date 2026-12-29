@@ -66,10 +66,11 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'catalog',
-    selector: '#btn-open-catalog',
+    selector: '#btn-toolbar-catalog',
+    fallbackSelector: '#btn-open-catalog',
     icon: 'catalog',
-    titleEn: '47 Real-World Components',
-    titleId: 'Katalog 47 Alat Listrik',
+    titleEn: '54 Real-World Components',
+    titleId: 'Katalog 54 Alat Listrik',
     descEn:
       'Add realistic switches, lamps (with Watt picker), sockets, sensors, timers, and breakers straight to your board.',
     descId:
@@ -79,8 +80,8 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     id: 'tools',
-    selector: '#btn-hud-testpen',
-    fallbackSelector: '.board-hud-right',
+    selector: '#btn-rail-testpen',
+    fallbackSelector: '#btn-hud-testpen',
     icon: 'tools',
     titleEn: 'Testpen, Multimeter & 3D View',
     titleId: 'Tespen, Multimeter & Tampilan 3D',

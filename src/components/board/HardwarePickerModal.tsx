@@ -701,30 +701,52 @@ export function HardwarePickerModal({
     if (!raw) return baseList
 
     const tokens = raw.split(/\s+/).filter(Boolean)
-    return baseList.filter((item) => {
-      const haystack = [
-        item.nameEn,
-        item.nameId,
-        item.shortDescEn,
-        item.shortDescId,
-        item.useCaseEn,
-        item.useCaseId,
-        item.coachEn,
-        item.coachId,
-        item.standardBadge,
-        item.kind,
-        item.category,
-        ...item.pins.map((p) => p.label),
-      ]
-        .join(' ')
-        .toLowerCase()
+    const escapeRx = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-      return tokens.every((tok) => {
-        if (haystack.includes(tok)) return true
-        const expanded = SEARCH_SYNONYMS[tok]
-        return expanded ? expanded.some((syn) => haystack.includes(syn)) : false
-      })
-    })
+    const scored: { item: HardwareCatalogItem; score: number }[] = []
+    for (const item of baseList) {
+      const titleText = `${item.nameEn} ${item.nameId} ${item.standardBadge} ${item.standardBadgeEn ?? ''} ${item.kind}`.toLowerCase()
+      const descText = `${item.shortDescEn} ${item.shortDescId} ${item.useCaseEn} ${item.useCaseId} ${item.category} ${item.pins.map((p) => p.label).join(' ')}`.toLowerCase()
+      const coachText = `${item.coachEn} ${item.coachId}`.toLowerCase()
+      const fullHaystack = `${titleText} ${descText} ${coachText}`
+
+      let totalScore = 0
+      let allMatched = true
+      for (const tok of tokens) {
+        const wordRx = new RegExp(`(^|[^a-z0-9])${escapeRx(tok)}($|[^a-z0-9])`, 'i')
+        const prefixRx = new RegExp(`(^|[^a-z0-9])${escapeRx(tok)}`, 'i')
+        let tokScore = 0
+
+        if (wordRx.test(titleText)) tokScore = 100
+        else if (prefixRx.test(titleText)) tokScore = 70
+        else if (wordRx.test(descText)) tokScore = 45
+        else if (prefixRx.test(descText)) tokScore = 30
+        else if (wordRx.test(coachText)) tokScore = 18
+        else if (tok.length >= 4 && titleText.includes(tok)) tokScore = 22
+        else if (tok.length >= 4 && fullHaystack.includes(tok)) tokScore = 8
+        else {
+          const expanded = SEARCH_SYNONYMS[tok]
+          if (expanded && expanded.some((syn) => wordRx.test(titleText) || titleText.includes(syn))) {
+            tokScore = 50
+          } else if (expanded && expanded.some((syn) => fullHaystack.includes(syn))) {
+            tokScore = 20
+          }
+        }
+
+        if (tokScore === 0) {
+          allMatched = false
+          break
+        }
+        totalScore += tokScore
+      }
+
+      if (allMatched) {
+        scored.push({ item, score: totalScore })
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score)
+    return scored.map((s) => s.item)
   }, [activeCategory, query])
 
   const inspectedItem: HardwareCatalogItem | undefined = useMemo(() => {
@@ -1024,7 +1046,11 @@ export function HardwarePickerModal({
                         </span>
                         <div className="hw-card-foot-row">
                           <span className="hw-card-badge">
-                            {activeW ? `${activeW}W` : item.standardBadge}
+                            {activeW
+                              ? `${activeW}W`
+                              : locale === 'en'
+                                ? (item.standardBadgeEn ?? item.standardBadge)
+                                : item.standardBadge}
                           </span>
                           <span className="hw-card-pin-count">
                             {item.pins.length} {locale === 'en' ? 'pins' : 'pin'}
@@ -1065,8 +1091,10 @@ export function HardwarePickerModal({
                   </strong>
                   <span className="hw-inspector-spec-pill">
                     {inspectedWatts
-                      ? `${inspectedWatts}W · ${inspectedItem.standardBadge}`
-                      : inspectedItem.standardBadge}
+                      ? `${inspectedWatts}W · ${locale === 'en' ? (inspectedItem.standardBadgeEn ?? inspectedItem.standardBadge) : inspectedItem.standardBadge}`
+                      : locale === 'en'
+                        ? (inspectedItem.standardBadgeEn ?? inspectedItem.standardBadge)
+                        : inspectedItem.standardBadge}
                   </span>
                 </div>
 

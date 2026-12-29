@@ -58,8 +58,8 @@ const EXERCISE_META: Record<
   },
   'lighting-sandbox': {
     icon: Box,
-    subEn: 'Freeform custom panel build',
-    subId: 'Rakit bebas dari katalog 47 alat',
+    subEn: 'Freeform custom panel build (54 parts)',
+    subId: 'Rakit bebas dari katalog 54 alat',
   },
   'lighting-elcb': {
     icon: ShieldCheck,

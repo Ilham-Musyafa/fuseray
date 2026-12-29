@@ -1,3 +1,4 @@
+import type { PlugApplianceId } from '../data/plugAppliances'
 import type {
   BoardComponentDef,
   ExerciseId,
@@ -19,6 +20,9 @@ export interface SavedProject {
   mcbClosed: boolean
   mcbStates?: Record<string, boolean>
   dimmerLevels?: Record<string, number>
+  impulseStates?: Record<string, boolean>
+  socketAppliances?: Record<string, PlugApplianceId>
+  extraRails?: number
   switchStates?: Record<string, boolean>
   torTripped?: boolean
   elcbTripped?: boolean
