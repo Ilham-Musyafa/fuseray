@@ -29,6 +29,8 @@ const LIGHTING_LOAD_KINDS = new Set([
   'bell',
   'exhaust-fan',
   'ceiling-fan',
+  'pilot-lamp',
+  'buzzer-panel',
 ])
 
 function isSocketKind(kind: string): boolean {
@@ -158,17 +160,39 @@ function buildConductiveGraph(
     ) {
       addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
     } else if (
-      comp.kind === 'mcb-3p' &&
+      (comp.kind === 'mcb-3p' || comp.kind === 'mccb-3p') &&
       isMcbBreakerClosed(comp.id, mcbClosed, mcbStates, excludedMcbIds)
     ) {
       // 3-Pole Ganged 400V Breaker switches L1↔T1, L2↔T2, and L3↔T3 simultaneously
-      addEdge(adj, pinKey(comp.id, 'L1'), pinKey(comp.id, 'T1'))
-      addEdge(adj, pinKey(comp.id, 'L2'), pinKey(comp.id, 'T2'))
-      addEdge(adj, pinKey(comp.id, 'L3'), pinKey(comp.id, 'T3'))
+      const hasAltPins = comp.pins.some((p) => p.id === 'L1_IN')
+      if (hasAltPins) {
+        addEdge(adj, pinKey(comp.id, 'L1_IN'), pinKey(comp.id, 'L1_OUT'))
+        addEdge(adj, pinKey(comp.id, 'L2_IN'), pinKey(comp.id, 'L2_OUT'))
+        addEdge(adj, pinKey(comp.id, 'L3_IN'), pinKey(comp.id, 'L3_OUT'))
+      } else {
+        addEdge(adj, pinKey(comp.id, 'L1'), pinKey(comp.id, 'T1'))
+        addEdge(adj, pinKey(comp.id, 'L2'), pinKey(comp.id, 'T2'))
+        addEdge(adj, pinKey(comp.id, 'L3'), pinKey(comp.id, 'T3'))
+      }
     } else if (comp.kind === 'elcb' && !elcbTripped) {
       // 2-pole ELCB/RCCB 30mA switches both Phase and Neutral simultaneously
       addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
       addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
+    } else if (
+      comp.kind === 'elcb-4p' &&
+      !elcbTripped &&
+      isMcbBreakerClosed(comp.id, mcbClosed, mcbStates, excludedMcbIds)
+    ) {
+      // 4-pole ELCB/RCCB 30mA switches R, S, T, and N simultaneously
+      addEdge(adj, pinKey(comp.id, 'L1_IN'), pinKey(comp.id, 'L1_OUT'))
+      addEdge(adj, pinKey(comp.id, 'L2_IN'), pinKey(comp.id, 'L2_OUT'))
+      addEdge(adj, pinKey(comp.id, 'L3_IN'), pinKey(comp.id, 'L3_OUT'))
+      addEdge(adj, pinKey(comp.id, 'N_IN'), pinKey(comp.id, 'N_OUT'))
+    } else if (comp.kind === 'busbar-3p') {
+      // 3-Phase Copper Busbar bridges R, S, T independently
+      addEdge(adj, pinKey(comp.id, 'R1'), pinKey(comp.id, 'R2'))
+      addEdge(adj, pinKey(comp.id, 'S1'), pinKey(comp.id, 'S2'))
+      addEdge(adj, pinKey(comp.id, 'T1'), pinKey(comp.id, 'T2'))
     } else if (
       comp.kind === 'rcbo' &&
       !elcbTripped &&
@@ -300,9 +324,31 @@ function buildConductiveGraph(
         addEdge(adj, pinKey(comp.id, 'A1'), pinKey(comp.id, 'B1'))
         addEdge(adj, pinKey(comp.id, 'A2'), pinKey(comp.id, 'B2'))
       }
-    } else if (comp.kind === 'tor' && !torTripped) {
-      // TOR 95-96 is Normally Closed (opens when overload trips)
-      addEdge(adj, pinKey(comp.id, '95'), pinKey(comp.id, '96'))
+    } else if (comp.kind === 'tor') {
+      // TOR 95-96 is Normally Closed (opens on overload trip)
+      // TOR 97-98 is Normally Open (closes on overload trip to power Trip Pilot Lamp / Buzzer)
+      if (!torTripped) {
+        addEdge(adj, pinKey(comp.id, '95'), pinKey(comp.id, '96'))
+      } else if (comp.pins.some((p) => p.id === '97')) {
+        addEdge(adj, pinKey(comp.id, '97'), pinKey(comp.id, '98'))
+      }
+    } else if (comp.kind === 'estop' && !switchStates[comp.id]) {
+      // Latching Emergency Stop Mushroom (1-2 NC; stays open once pressed until reset)
+      addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
+    } else if (comp.kind === 'selector-moa') {
+      // 3-Position Rotary Selector: MAN (COM<->MAN), 0 (OPEN), AUTO (COM<->AUTO)
+      if (switchStates[`${comp.id}:MAN`]) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'MAN'))
+      } else if (switchStates[`${comp.id}:AUTO`]) {
+        addEdge(adj, pinKey(comp.id, 'COM'), pinKey(comp.id, 'AUTO'))
+      }
+    } else if (comp.kind === 'limit-switch') {
+      // Industrial Limit Switch: 11-12 NC when idle, 13-14 NO when actuated
+      if (switchStates[comp.id]) {
+        addEdge(adj, pinKey(comp.id, '13'), pinKey(comp.id, '14'))
+      } else {
+        addEdge(adj, pinKey(comp.id, '11'), pinKey(comp.id, '12'))
+      }
     } else if (comp.kind === 'pb-stop' && !switchStates[comp.id]) {
       // PB Stop 1-2 is Normally Closed (opens when STOP is pressed)
       addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
@@ -1459,10 +1505,13 @@ export function solveCircuit(
   if (anyMcbStillClosed && !shortCircuit) {
     for (const comp of components) {
       if (LIGHTING_LOAD_KINDS.has(comp.kind)) {
-        const lLive = phaseNodes.has(pinKey(comp.id, 'L'))
-        const nRet = neutralNodes.has(pinKey(comp.id, 'N'))
-        const lRev = phaseNodes.has(pinKey(comp.id, 'N'))
-        const nRev = neutralNodes.has(pinKey(comp.id, 'L'))
+        const isPilotTerm = comp.kind === 'pilot-lamp' || comp.kind === 'buzzer-panel'
+        const pinA = isPilotTerm ? 'X1' : 'L'
+        const pinB = isPilotTerm ? 'X2' : 'N'
+        const lLive = phaseNodes.has(pinKey(comp.id, pinA))
+        const nRet = neutralNodes.has(pinKey(comp.id, pinB))
+        const lRev = phaseNodes.has(pinKey(comp.id, pinB))
+        const nRev = neutralNodes.has(pinKey(comp.id, pinA))
         if ((lLive && nRet) || (lRev && nRev)) {
           energizedLampIds.push(comp.id)
           const factor = dimmerBrightnessMap[comp.id] ?? 1
@@ -1471,8 +1520,8 @@ export function solveCircuit(
           lightingWatts += watts
           const feedPhase =
             (lLive
-              ? getPhaseAtNode(pinKey(comp.id, 'L'))
-              : getPhaseAtNode(pinKey(comp.id, 'N'))) ?? 'L1'
+              ? getPhaseAtNode(pinKey(comp.id, pinA))
+              : getPhaseAtNode(pinKey(comp.id, pinB))) ?? 'L1'
           phaseLoads[feedPhase] += Math.round(watts)
           if (METAL_OUTDOOR_LAMPS.has(comp.kind)) {
             const hasPe = earthNodes.has(pinKey(comp.id, 'PE'))

@@ -10,16 +10,18 @@ import { solveCircuit } from '../engine/circuitSolver'
 import type { ExerciseId, WireConnection } from '../types/circuit'
 
 describe('Master Lighting Hardware Catalog & New Switch Physics', () => {
-  it('contains all 18 residential switch/timer types, 20 loads/sockets, and 16 protection/control items (54 total)', () => {
+  it('contains all 18 residential switches, 20 loads/sockets, 12 protection/control, and 20 3-phase industrial items (70 total)', () => {
     const mech = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-mech')
     const smart = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'switches-smart')
     const prot = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'protection-junction')
     const loads = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'loads-sockets')
+    const motor3p = LIGHTING_HARDWARE_CATALOG.filter((i) => i.category === 'motor-3p-industrial')
     expect(mech.length).toBe(9)
     expect(smart.length).toBe(9)
-    expect(prot.length).toBe(16)
+    expect(prot.length).toBe(12)
     expect(loads.length).toBe(20)
-    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(54)
+    expect(motor3p.length).toBe(20)
+    expect(LIGHTING_HARDWARE_CATALOG.length).toBe(70)
   })
 
   it('swaps an existing single-pole switch in-place to a PIR Motion Sensor cleanly', () => {

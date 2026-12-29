@@ -608,6 +608,122 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <text x="48" y="56" textAnchor="middle" fontSize="6.8" fontWeight="700" fill="#64748B">NO 3-4</text>
         </>
       )}
+      {kind === 'mcb-3p' && (
+        <>
+          <rect x="14" y="6" width="68" height="56" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="36" y1="7" x2="36" y2="61" stroke="#CBD5E1" strokeWidth="1" />
+          <line x1="60" y1="7" x2="60" y2="61" stroke="#CBD5E1" strokeWidth="1" />
+          <rect x="20" y="24" width="56" height="12" rx="3" fill="#2563EB" />
+          <text x="48" y="54" textAnchor="middle" fontSize="7" fontWeight="700" fill="#1E293B">MCB 3P C16</text>
+        </>
+      )}
+      {kind === 'mccb-3p' && (
+        <>
+          <rect x="14" y="6" width="68" height="56" rx="5" fill="#1E293B" stroke="#475569" strokeWidth="1.6" />
+          <rect x="34" y="20" width="28" height="18" rx="3" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1" />
+          <text x="48" y="32" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#FFFFFF">100A</text>
+          <text x="48" y="54" textAnchor="middle" fontSize="7" fontWeight="700" fill="#CBD5E1">MCCB 3P</text>
+        </>
+      )}
+      {kind === 'elcb-4p' && (
+        <>
+          <rect x="10" y="6" width="76" height="56" rx="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="16" y="18" width="18" height="14" rx="3" fill="#2563EB" />
+          <text x="25" y="27.5" textAnchor="middle" fontSize="6" fontWeight="800" fill="#FFFFFF">T</text>
+          <rect x="40" y="22" width="40" height="12" rx="3" fill="#16A34A" />
+          <text x="48" y="54" textAnchor="middle" fontSize="6.8" fontWeight="700" fill="#1E293B">ELCB 4P 30mA</text>
+        </>
+      )}
+      {kind === 'pfr-3p' && (
+        <>
+          <rect x="20" y="6" width="56" height="56" rx="5" fill="#1E293B" stroke="#22C55E" strokeWidth="1.5" />
+          <circle cx="34" cy="24" r="5" fill="#EF4444" />
+          <circle cx="48" cy="24" r="5" fill="#FACC15" />
+          <circle cx="62" cy="24" r="5" fill="#38BDF8" />
+          <text x="48" y="49" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#86EFAC">PFR RST</text>
+        </>
+      )}
+      {kind === 'busbar-3p' && (
+        <>
+          <rect x="12" y="10" width="72" height="48" rx="6" fill="#0F172A" stroke="#64748B" strokeWidth="1.4" />
+          <rect x="20" y="16" width="14" height="36" rx="2.5" fill="#DC2626" />
+          <rect x="41" y="16" width="14" height="36" rx="2.5" fill="#EAB308" />
+          <rect x="62" y="16" width="14" height="36" rx="2.5" fill="#475569" />
+          <text x="27" y="37" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#FFFFFF">R</text>
+          <text x="48" y="37" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#0F172A">S</text>
+          <text x="69" y="37" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#FFFFFF">T</text>
+        </>
+      )}
+      {kind === 'estop' && (
+        <>
+          <rect x="22" y="6" width="52" height="56" rx="7" fill="#FACC15" stroke="#A16207" strokeWidth="1.6" />
+          <circle cx="48" cy="34" r="17" fill="#DC2626" stroke="#991B1B" strokeWidth="2" />
+          <text x="48" y="37" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#FFFFFF">E-STOP</text>
+        </>
+      )}
+      {kind === 'selector-moa' && (
+        <>
+          <rect x="20" y="6" width="56" height="56" rx="7" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.5" />
+          <circle cx="48" cy="38" r="15" fill="#0F172A" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="45" y="25" width="6" height="24" rx="2.5" fill="#334155" transform="rotate(-35 48 38)" />
+          <text x="48" y="17" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="#1E293B">M · 0 · A</text>
+        </>
+      )}
+      {kind === 'limit-switch' && (
+        <>
+          <rect x="22" y="16" width="52" height="44" rx="5" fill="#334155" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="48" y1="32" x2="64" y2="12" stroke="#CBD5E1" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="64" cy="12" r="5" fill="#0F172A" stroke="#F59E0B" strokeWidth="1.8" />
+          <text x="48" y="52" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#FDE047">LIMIT SW</text>
+        </>
+      )}
+      {kind === 'pilot-lamp' && (
+        <>
+          <rect x="24" y="6" width="48" height="56" rx="7" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+          <circle cx="48" cy="30" r="15" fill="#94A3B8" />
+          <circle cx="48" cy="30" r="11.5" fill="#22C55E" stroke="#86EFAC" strokeWidth="1.5" />
+          <text x="48" y="55" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#E2E8F0">PILOT 22</text>
+        </>
+      )}
+      {kind === 'pilot-rst' && (
+        <>
+          <rect x="12" y="12" width="72" height="44" rx="6" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+          <circle cx="28" cy="34" r="9" fill="#EF4444" stroke="#FCA5A5" strokeWidth="1.2" />
+          <circle cx="48" cy="34" r="9" fill="#FACC15" stroke="#FEF08A" strokeWidth="1.2" />
+          <circle cx="68" cy="34" r="9" fill="#22C55E" stroke="#86EFAC" strokeWidth="1.2" />
+        </>
+      )}
+      {kind === 'buzzer-panel' && (
+        <>
+          <rect x="24" y="6" width="48" height="56" rx="7" fill="#1E293B" stroke="#EF4444" strokeWidth="1.5" />
+          <circle cx="48" cy="30" r="14" fill="#DC2626" stroke="#FCA5A5" strokeWidth="1.5" />
+          <circle cx="48" cy="30" r="6" fill="#0F172A" />
+          <text x="48" y="55" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#FCA5A5">BUZZER</text>
+        </>
+      )}
+      {kind === 'motor3p' && (
+        <>
+          <rect x="14" y="10" width="68" height="48" rx="8" fill="#1E3A5F" stroke="#38BDF8" strokeWidth="1.5" />
+          <circle cx="38" cy="34" r="14" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+          <text x="65" y="37" textAnchor="middle" fontSize="8" fontWeight="800" fill="#F8FAFC">3Φ</text>
+        </>
+      )}
+      {kind === 'motor3p-yd' && (
+        <>
+          <rect x="10" y="8" width="76" height="52" rx="8" fill="#1E3A5F" stroke="#22C55E" strokeWidth="1.6" />
+          <circle cx="34" cy="34" r="14" fill="#0F172A" stroke="#4ADE80" strokeWidth="1.6" />
+          <text x="64" y="31" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#86EFAC">Y-Δ</text>
+          <text x="64" y="43" textAnchor="middle" fontSize="6.2" fontWeight="700" fill="#CBD5E1">6-TERM</text>
+        </>
+      )}
+      {kind === 'panel-meter-3p' && (
+        <>
+          <rect x="14" y="8" width="68" height="52" rx="6" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.5" />
+          <rect x="20" y="14" width="56" height="32" rx="3" fill="#020617" />
+          <text x="48" y="29" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#38BDF8">400V</text>
+          <text x="48" y="41" textAnchor="middle" fontSize="6.4" fontWeight="700" fill="#4ADE80">R · S · T OK</text>
+        </>
+      )}
     </svg>
   )
 }
@@ -644,12 +760,17 @@ const SEARCH_SYNONYMS: Record<string, string[]> = {
   arde: ['pe-bus', 'ground', 'pe', 'earth'],
   ground: ['pe-bus', 'arde', 'pe', 'elcb', 'rcbo'],
   tangga: ['hotel', 'tukar', '2-way', 'cross', 'silang'],
-  pengaman: ['mcb', 'elcb', 'rcbo', 'spd', 'tor'],
+  pengaman: ['mcb', 'mccb', 'elcb', 'rcbo', 'spd', 'tor', 'pfr'],
   kipas: ['fan', 'exhaust', 'ceiling-fan'],
   taman: ['bollard', 'floodlight', 'pju', 'ldr', 'sorot'],
-  otomatis: ['pir', 'ldr', 'timer', 'smart', 'sensor'],
-  bel: ['bell', 'chime', 'lonceng'],
+  otomatis: ['pir', 'ldr', 'timer', 'smart', 'sensor', 'selector', 'limit'],
+  bel: ['bell', 'chime', 'lonceng', 'buzzer'],
   redup: ['dimmer'],
+  motor: ['motor3p', 'motor3p-yd', 'star', 'delta', 'kontaktor', 'tor', '3-fasa'],
+  star: ['motor3p-yd', 'delta', 'y-d', '6-terminal'],
+  delta: ['motor3p-yd', 'star', 'y-d', '6-terminal'],
+  darurat: ['estop', 'emergency', 'jamur'],
+  indikator: ['pilot', 'rst', 'buzzer', 'meter'],
 }
 
 const QUICK_SEARCH_CHIPS = [

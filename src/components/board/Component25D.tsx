@@ -13,6 +13,7 @@ import {
   type View3DState,
 } from '../../utils/extrude3d'
 import { ExtraHardware25D } from './ExtraHardware25D'
+import { ThreePhaseHardware25D } from './ThreePhaseHardware25D'
 import { SpliceNodeBoardSvg } from './SpliceVisualSvg'
 
 interface Component25DProps {
@@ -142,8 +143,12 @@ export const Component25D = memo(function Component25D({
     isSupplyKind ||
     kind === 'mcb' ||
     kind === 'mcb-3p' ||
+    kind === 'mccb-3p' ||
     kind === 'elcb' ||
+    kind === 'elcb-4p' ||
     kind === 'rcbo' ||
+    kind === 'pfr-3p' ||
+    kind === 'busbar-3p' ||
     kind === 'kwh-meter' ||
     kind === 'impulse-relay' ||
     kind === 'spd-1p' ||
@@ -1927,6 +1932,34 @@ export const Component25D = memo(function Component25D({
           onToggleImpulse={onToggleImpulse}
         />
 
+        <ThreePhaseHardware25D
+          component={component}
+          locale={locale}
+          isSelected={isSelected}
+          isEnergized={isEnergized}
+          isMcbClosed={mcbClosed}
+          isMcbTripped={mcbTripped}
+          isSwitchOn={Boolean(switchStates[id])}
+          selectorPos={
+            switchStates[`${id}:MAN`]
+              ? 'MAN'
+              : switchStates[`${id}:AUTO`]
+                ? 'AUTO'
+                : '0'
+          }
+          motorRunning={motorRunning}
+          motorDirection={motorDirection}
+          phaseLive={{
+            L1: isPhaseLive || isEnergized,
+            L2: isPhaseLive || isEnergized,
+            L3: isPhaseLive || isEnergized,
+            N: isEnergized || isPhaseLive,
+          }}
+          onToggleMcb={onToggleMcb}
+          onToggleSwitch={onToggleSwitch}
+          onCycleSelector={(cid) => onToggleSwitch(`${cid}:cycle-moa`)}
+        />
+
         {(kind === 'socket' ||
           kind === 'socket-double' ||
           kind === 'socket-usb' ||
@@ -2752,9 +2785,18 @@ export const Component25D = memo(function Component25D({
               </text>
             </g>
 
-            {/* Recessed bottom terminal bay separating 95 NC & 96 NC */}
+            {/* Recessed bottom terminal bay separating 95–96 NC & 97–98 NO */}
             <rect x={8} y={height - 32} width={width - 16} height={26} rx={4} fill="#0F172A" opacity={0.85} />
-            <line x1={width / 2} y1={height - 32} x2={width / 2} y2={height - 6} stroke="#475569" strokeWidth={1.2} />
+            <line x1={width / 2} y1={height - 32} x2={width / 2} y2={height - 6} stroke="#475569" strokeWidth={1.3} />
+            {pins.length >= 4 && (
+              <>
+                <line x1={width * 0.27} y1={height - 32} x2={width * 0.27} y2={height - 6} stroke="#334155" strokeWidth={1} />
+                <line x1={width * 0.73} y1={height - 32} x2={width * 0.73} y2={height - 6} stroke="#334155" strokeWidth={1} />
+                <text x={width * 0.75} y={79.5} textAnchor="middle" fill={torTripped ? '#FDE047' : '#94A3B8'} fontFamily="JetBrains Mono, monospace" fontSize={5.8} fontWeight={700}>
+                  97–98 {torTripped ? 'CLOSED' : 'NO'}
+                </text>
+              </>
+            )}
           </>
         )}
 
@@ -2795,16 +2837,46 @@ export const Component25D = memo(function Component25D({
                 {/* Central Industrial Contactor Nameplate (y=44..120) */}
                 <rect x={8} y={44} width={width - 16} height={76} rx={6} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.1} />
                 <rect x={12} y={48} width={width - 24} height={15} rx={3.5} fill="#0F172A" />
+                {/* Live COIL ON / OFF LED Indicator */}
+                <circle
+                  cx={20}
+                  cy={55.5}
+                  r={3.2}
+                  fill={isThisLatched ? '#22C55E' : '#475569'}
+                  stroke={isThisLatched ? '#86EFAC' : '#334155'}
+                  strokeWidth={0.8}
+                />
                 <text
-                  x={width / 2}
+                  x={width / 2 - 12}
                   y={58.5}
                   textAnchor="middle"
                   fill="#F8FAFC"
                   fontFamily="JetBrains Mono, monospace"
-                  fontSize={7.8}
+                  fontSize={7.5}
                   fontWeight={700}
                 >
-                  {tag} · 400V 3Φ · AC-3 · {standardSpec.voltage}V
+                  {tag} · 400V 3Φ · AC-3
+                </text>
+                {/* Mechanical Armature Plunger Window (physically retracts IN when coil energized) */}
+                <rect x={width - 54} y={50.5} width={38} height={10} rx={2.5} fill="#1E293B" stroke="#475569" strokeWidth={0.8} />
+                <rect
+                  x={isThisLatched ? width - 35 : width - 52}
+                  y={52}
+                  width={17}
+                  height={7}
+                  rx={1.8}
+                  fill={isThisLatched ? latchColor : '#94A3B8'}
+                />
+                <text
+                  x={isThisLatched ? width - 44 : width - 25}
+                  y={57.6}
+                  textAnchor="middle"
+                  fill={isThisLatched ? '#86EFAC' : '#CBD5E1'}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize={5.4}
+                  fontWeight={800}
+                >
+                  {isThisLatched ? 'IN' : 'OUT'}
                 </text>
 
                 {/* Live 3-Pole Main Power Contacts (aligned under 1/L1, 3/L2, 5/L3) */}

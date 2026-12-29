@@ -1001,6 +1001,21 @@ export const useLabStore = create<LabState>((set, get) => ({
   toggleSwitch: (switchKey) =>
     set((state) => {
       playSwitchClick(state.soundEnabled)
+      if (switchKey.endsWith(':cycle-moa')) {
+        const baseId = switchKey.slice(0, -':cycle-moa'.length)
+        const isMan = Boolean(state.switchStates[`${baseId}:MAN`])
+        const isAuto = Boolean(state.switchStates[`${baseId}:AUTO`])
+        // Cycle: 0 -> MAN -> AUTO -> 0
+        const nextMan = !isMan && !isAuto
+        const nextAuto = isMan && !isAuto
+        return {
+          switchStates: {
+            ...state.switchStates,
+            [`${baseId}:MAN`]: nextMan,
+            [`${baseId}:AUTO`]: nextAuto,
+          },
+        }
+      }
       return {
         switchStates: {
           ...state.switchStates,
