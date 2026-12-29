@@ -32,6 +32,8 @@ interface Component25DProps {
   motorRunning?: boolean
   motorDirection?: 'off' | 'cw' | 'ccw'
   motorPhaseLoss?: boolean
+  motorStarDeltaMode?: 'off' | 'star' | 'delta' | 'fault'
+  phaseLive?: { L1: boolean; L2: boolean; L3: boolean; N: boolean }
   loadWatts?: number
   loadAmps?: number
   kwhTamperAlert?: boolean
@@ -93,6 +95,8 @@ export const Component25D = memo(function Component25D({
   motorRunning = false,
   motorDirection = 'off',
   motorPhaseLoss = false,
+  motorStarDeltaMode = 'off',
+  phaseLive,
   loadWatts = 0,
   loadAmps = 0,
   kwhTamperAlert = false,
@@ -1949,12 +1953,15 @@ export const Component25D = memo(function Component25D({
           }
           motorRunning={motorRunning}
           motorDirection={motorDirection}
-          phaseLive={{
-            L1: isPhaseLive || isEnergized,
-            L2: isPhaseLive || isEnergized,
-            L3: isPhaseLive || isEnergized,
-            N: isEnergized || isPhaseLive,
-          }}
+          motorStarDeltaMode={motorStarDeltaMode}
+          phaseLive={
+            phaseLive ?? {
+              L1: isPhaseLive || isEnergized,
+              L2: isPhaseLive || isEnergized,
+              L3: isPhaseLive || isEnergized,
+              N: isEnergized || isPhaseLive,
+            }
+          }
           onToggleMcb={onToggleMcb}
           onToggleSwitch={onToggleSwitch}
           onCycleSelector={(cid) => onToggleSwitch(`${cid}:cycle-moa`)}

@@ -490,6 +490,14 @@ function buildFallbackTroubleshooter(
   const singlePhaseViolation = sim.violations.find(
     (v) => v.code === 'SINGLE_PHASING_FAULT',
   )
+  const starDeltaViolation = sim.violations.find(
+    (v) => v.code === 'STAR_DELTA_WIRING_ERROR',
+  )
+  const pfrViolation = sim.violations.find((v) => v.code === 'PFR_PHASE_LOSS')
+  const estopDiag = sim.diagnostics.find((d) => d.code === 'ESTOP_LATCHED')
+  const starDeltaOpenDiag = sim.diagnostics.find(
+    (d) => d.code === 'STAR_DELTA_OPEN_WINDING',
+  )
   const hasTorTripped = sim.violations.some((v) => v.code === 'TOR_TRIPPED')
 
   if (overloadViolation) {
@@ -537,6 +545,54 @@ function buildFallbackTroubleshooter(
       actionId:
         'Periksa beban motor dari kelebihan arus/macet, lalu klik RESET pada Thermal Overload Relay F2 (95–96 NC) agar rangkaian kontrol menutup kembali.',
       focusPins: ['tor1:95', 'tor1:96'],
+    })
+  }
+
+  if (starDeltaViolation) {
+    steps.push({
+      id: 'fix-star-delta',
+      actionEn:
+        'Check Star-Delta (Y-Δ) terminals W2–U2–V2: ensure KM-Star & KM-Delta have NC 21–22 interlock, and in Delta mode pair U1–W2, V1–U2, W1–V2 across DIFFERENT phases.',
+      actionId:
+        'Periksa terminal Star-Delta (W2–U2–V2): pastikan KM-Star & KM-Delta memakai interlock NC 21–22, dan saat Delta pasang silang U1–W2, V1–U2, W1–V2 pada fasa BERBEDA.',
+      focusPins: starDeltaViolation.affectedPins,
+    })
+  }
+
+  if (pfrViolation) {
+    steps.push({
+      id: 'fix-pfr-phase-loss',
+      actionEn:
+        'Verify all 3 distinct incoming phases (R/L1, S/L2, T/L3) reach the Phase Failure Relay (PFR) so contact 15–18 NO closes and clears the phase-loss fault.',
+      actionId:
+        'Pastikan ketiga fasa berbeda (R/L1, S/L2, T/L3) masuk lengkap ke Phase Failure Relay (PFR) agar kontak 15–18 NO menutup kembali.',
+      focusPins: pfrViolation.affectedPins,
+    })
+  }
+
+  if (estopDiag) {
+    steps.push({
+      id: 'fix-estop-reset',
+      actionEn:
+        'Click the locked red mushroom Emergency Stop button to twist-release it (NC 1–2 closed) before pressing START.',
+      actionId:
+        'Klik tombol jamur merah Emergency Stop yang masih terkunci (LOCKED) untuk melepasnya agar kontak NC 1–2 menutup kembali.',
+      focusPins: [`${estopDiag.componentId}:1`, `${estopDiag.componentId}:2`],
+    })
+  }
+
+  if (starDeltaOpenDiag) {
+    steps.push({
+      id: 'fix-star-delta-open',
+      actionEn:
+        'Motor U1–V1–W1 are live, but W2–U2–V2 are open: bridge W2–U2–V2 together via KM-Star for Star (Y) start, or wire shifted phases via KM-Delta for Delta (Δ).',
+      actionId:
+        'Terminal U1–V1–W1 sudah bertegangan, tetapi W2–U2–V2 masih terbuka: hubung singkat W2–U2–V2 lewat KM-Star (mode Bintang Y) atau suplai fasa silang lewat KM-Delta (mode Segitiga Δ).',
+      focusPins: [
+        `${starDeltaOpenDiag.componentId}:W2`,
+        `${starDeltaOpenDiag.componentId}:U2`,
+        `${starDeltaOpenDiag.componentId}:V2`,
+      ],
     })
   }
 
