@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
   Check,
@@ -113,6 +113,17 @@ export function MentorPanel({
   const [devMenuOpen, setDevMenuOpen] = useState(false)
   const [showTechDetail, setShowTechDetail] = useState(false)
   const [isChatLoading, setIsChatLoading] = useState(false)
+  const [oawKeyInput, setOawKeyInput] = useState('')
+  const [oawKeyReady, setOawKeyReady] = useState(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      const k = window.sessionStorage.getItem('nsweb-byok-tab-key') || ''
+      return Boolean(k && k !== 'demo')
+    } catch {
+      return false
+    }
+  })
+  const [oawKeySaving, setOawKeySaving] = useState(false)
   const [wireStudioOverride, setWireStudioOverride] = useState<{
     tab: MentorTabId
     open: boolean
@@ -125,6 +136,64 @@ export function MentorPanel({
   }>({ exercise: activeExercise, peak: 0 })
   const [mobileSheetSnap, setMobileSheetSnap] = useState<'mini' | 'half' | 'full'>('half')
   const chatEndRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const onOawReady = (e: Event) => {
+      const detail = (e as CustomEvent<{ hasKey?: boolean }>).detail
+      if (detail?.hasKey) setOawKeyReady(true)
+    }
+    window.addEventListener('fuseray-oaw-ready', onOawReady)
+    return () => window.removeEventListener('fuseray-oaw-ready', onOawReady)
+  }, [])
+
+  const applyOawApiKey = async () => {
+    const key = oawKeyInput.trim()
+    if (!key) return
+    setOawKeySaving(true)
+    try {
+      let router = ''
+      if (key.startsWith('sk-or-')) router = 'https://openrouter.ai/api/v1'
+      else if (key.startsWith('otk_eu_')) router = 'https://eu.api.otari.ai/api/v1'
+      else if (key.startsWith('otk_')) router = 'https://api.otari.ai/api/v1'
+      else if (key.startsWith('sk-ant-')) router = 'https://api.anthropic.com/v1'
+      else if (key.startsWith('AIza')) router = 'https://generativelanguage.googleapis.com/v1beta/openai'
+      else if (key.startsWith('sk-')) router = 'https://api.openai.com/v1'
+
+      try {
+        window.sessionStorage.setItem('nsweb-byok-tab-key', key)
+        if (router) window.sessionStorage.setItem('nsweb-byok-router', router)
+      } catch {
+        // ignore sessionStorage restrictions
+      }
+
+      const nsKeyEl = document.getElementById('ns-key') as HTMLInputElement | null
+      if (nsKeyEl) {
+        nsKeyEl.value = key
+        nsKeyEl.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+
+      const win = window as Window & {
+        __nsweb?: {
+          engine?: {
+            byokKey?: string
+            routerOverride?: string
+            loadTop?: () => Promise<unknown>
+          }
+        }
+      }
+      if (win.__nsweb?.engine) {
+        win.__nsweb.engine.byokKey = key
+        if (router) win.__nsweb.engine.routerOverride = router
+        if (typeof win.__nsweb.engine.loadTop === 'function') {
+          await win.__nsweb.engine.loadTop()
+        }
+      }
+      setOawKeyReady(true)
+      setOawKeyInput('')
+    } finally {
+      setOawKeySaving(false)
+    }
+  }
 
   const t = TRANSLATIONS[locale]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
@@ -167,6 +236,59 @@ export function MentorPanel({
     setIsChatLoading(true)
 
     try {
+      const win = window as Window & {
+        __nsweb?: {
+          engine?: {
+            byokKey?: string
+            streamTurn?: (
+              text: string,
+            ) => AsyncIterable<{ type?: string; result?: { text?: string } }>
+          }
+        }
+      }
+      const oawEngine = win.__nsweb?.engine
+      const hasLiveOawKey = Boolean(
+        oawEngine?.byokKey &&
+          oawEngine.byokKey !== 'demo' &&
+          typeof oawEngine.streamTurn === 'function',
+      )
+
+      if (hasLiveOawKey && oawEngine?.streamTurn) {
+        let finalAnswer = ''
+        try {
+          for await (const ev of oawEngine.streamTurn(trimmed)) {
+            if (ev.type === 'turn.completed' && ev.result?.text) {
+              finalAnswer = ev.result.text
+            }
+          }
+        } catch (err) {
+          finalAnswer =
+            err instanceof Error
+              ? err.message
+              : locale === 'en'
+                ? 'Open Agentic Web model call failed. Check your API key or model.'
+                : 'Panggilan model Open Agentic Web gagal. Periksa kunci API atau model Anda.'
+        }
+
+        const aiMsg: SocraticChatMessage = {
+          id: `ai-${Date.now()}`,
+          role: 'assistant',
+          text:
+            finalAnswer ||
+            (locale === 'en'
+              ? '3-Agent network completed the turn.'
+              : 'Jaringan 3-Agent menyelesaikan permintaan.'),
+          focusPins: [],
+          provider: 'open-agentic-web',
+          timestamp: new Date().toISOString(),
+        }
+        setChatMessages((prev) => [...prev, aiMsg])
+        window.setTimeout(() => {
+          chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }, 40)
+        return
+      }
+
       const reply = await askSocraticMentor({
         question: trimmed,
         history: nextHistory.map((m) => ({ role: m.role, text: m.text })),
@@ -1112,6 +1234,72 @@ export function MentorPanel({
               </button>
             ))}
           </div>
+          <div className="oaw-key-strip">
+            <input
+              id="oaw-inline-api-key"
+              type="password"
+              autoComplete="off"
+              className="oaw-key-input"
+              data-agent-check="key"
+              value={oawKeyInput}
+              onChange={(e) => setOawKeyInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void applyOawApiKey()
+                }
+              }}
+              placeholder={
+                oawKeyReady
+                  ? locale === 'en'
+                    ? '3-Agent Web Key active · paste to change'
+                    : 'Kunci 3-Agent aktif · tempel untuk ganti'
+                  : locale === 'en'
+                    ? 'BYOK / Otari API key (3-Agent Web)…'
+                    : 'Kunci API Otari / BYOK (3-Agent)…'
+              }
+              aria-label={
+                locale === 'en'
+                  ? 'API key for Open Agentic Web 3-Agent network'
+                  : 'Kunci API jaringan 3-Agent Open Agentic Web'
+              }
+            />
+            <button
+              id="oaw-inline-api-save"
+              type="button"
+              className={
+                oawKeyReady
+                  ? 'oaw-key-save-btn oaw-key-save-ready'
+                  : 'oaw-key-save-btn'
+              }
+              data-agent-check="key-save"
+              disabled={oawKeySaving || !oawKeyInput.trim()}
+              onClick={() => void applyOawApiKey()}
+            >
+              {oawKeyReady
+                ? locale === 'en'
+                  ? 'Saved'
+                  : 'Aktif'
+                : locale === 'en'
+                  ? 'Save'
+                  : 'Simpan'}
+            </button>
+            {onOpenAgenticWeb && (
+              <button
+                type="button"
+                className="oaw-otari-launch-btn"
+                onClick={onOpenAgenticWeb}
+                title={
+                  locale === 'en'
+                    ? 'Open 3-Agent Network & Connect with Mozilla Otari'
+                    : 'Buka Jaringan 3-Agent & Hubungkan Mozilla Otari'
+                }
+              >
+                <Globe size={12} />
+                <span>Otari</span>
+              </button>
+            )}
+          </div>
           <form
             className="mentor-quick-ask-form"
             onSubmit={(e) => {
@@ -1125,6 +1313,7 @@ export function MentorPanel({
               id="mentor-quick-ask-input"
               type="text"
               className="mentor-quick-ask-input"
+              data-agent-check="input"
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder={
@@ -1142,6 +1331,7 @@ export function MentorPanel({
             <button
               type="submit"
               className="mentor-quick-ask-send"
+              data-agent-check="send"
               disabled={isChatLoading || chatInput.trim().length === 0}
               aria-label={locale === 'en' ? 'Send question' : 'Kirim pertanyaan'}
             >

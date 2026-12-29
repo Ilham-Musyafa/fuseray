@@ -181,15 +181,17 @@ function buildConductiveGraph(
       // 1-Phase utility kWh meter passes L and N straight through metering shunts
       addEdge(adj, pinKey(comp.id, 'LIN'), pinKey(comp.id, 'LOUT'))
       addEdge(adj, pinKey(comp.id, 'NIN'), pinKey(comp.id, 'NOUT'))
-    } else if (comp.kind === 'fuse-box') {
-      // Legacy ceramic/glass fuse carrier passes phase through intact fuse link
+    } else if (
+      comp.kind === 'fuse-box' &&
+      isMcbBreakerClosed(comp.id, mcbClosed, mcbStates, excludedMcbIds)
+    ) {
+      // Legacy ceramic/glass fuse carrier conducts until tripped/blown (>10A or short circuit)
       addEdge(adj, pinKey(comp.id, 'IN'), pinKey(comp.id, 'OUT'))
     } else if (comp.kind === 'ballast') {
       // Magnetic fluorescent ballast choke coil conducts line through inductive winding
       addEdge(adj, pinKey(comp.id, 'L'), pinKey(comp.id, 'OUT'))
     } else if (comp.kind === 'starter-tl') {
-      // Fluorescent glow starter passes ignition path between S1 and S2
-      addEdge(adj, pinKey(comp.id, 'S1'), pinKey(comp.id, 'S2'))
+      // Fluorescent glow starter opens after preheat strike — stays open-circuit in steady state so parallel TL wiring never shorts
     } else if (comp.kind === 'impulse-relay' && impulseStates?.[comp.id]) {
       // Mechanical latching impulse relay closes main contact 1–2 when latched ON
       addEdge(adj, pinKey(comp.id, '1'), pinKey(comp.id, '2'))
@@ -447,7 +449,11 @@ export function solveCircuit(
   }
 
   const mcbs = components.filter(
-    (c) => c.kind === 'mcb' || c.kind === 'mcb-3p' || c.kind === 'rcbo',
+    (c) =>
+      c.kind === 'mcb' ||
+      c.kind === 'mcb-3p' ||
+      c.kind === 'rcbo' ||
+      c.kind === 'fuse-box',
   )
   const contactors = components.filter((c) => c.kind === 'contactor')
   const elcbs = components.filter((c) => c.kind === 'elcb' || c.kind === 'rcbo')
@@ -929,7 +935,7 @@ export function solveCircuit(
             branchWatts += baseW * factor
           }
         } else if (isSocketKind(comp.kind) || comp.kind === 'switch-combo') {
-          const lPin = comp.kind === 'switch-combo' ? 'SL' : 'L'
+          const lPin = comp.kind === 'switch-combo' ? 'COM' : 'L'
           const lKey = pinKey(comp.id, lPin)
           const nKey = pinKey(comp.id, 'N')
           const energized =
@@ -939,7 +945,7 @@ export function solveCircuit(
           const hotKey = phaseNodes.has(lKey) ? lKey : nKey
           if (mcbs.length === 1 || !phaseWithoutM.has(hotKey)) {
             const appId = socketAppliances?.[comp.id] as PlugApplianceId | undefined
-            const appW = getPlugApplianceSpec(appId).watts
+            const appW = (comp.watts ?? 0) + getPlugApplianceSpec(appId).watts
             if (appW > 0) branchWatts += appW
           }
         } else if (comp.kind === 'motor3p') {
@@ -1104,6 +1110,7 @@ export function solveCircuit(
       comp.kind === 'mcb-3p' ||
       comp.kind === 'elcb' ||
       comp.kind === 'rcbo' ||
+      comp.kind === 'fuse-box' ||
       comp.kind === 'kwh-meter' ||
       comp.kind === 'spd-1p'
     ) {

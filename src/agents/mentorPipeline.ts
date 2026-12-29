@@ -184,7 +184,7 @@ export function getDiagnosticFocusPins(
     case 'SOCKET_UNGROUNDED': {
       addCompPin(comp, ['PE'])
       addPin(
-        findCompPin(components, ['pe-bus', 'supply', 'supply-3p'], ['PE1', 'PE']),
+        findCompPin(components, ['pe-bus', 'supply', 'supply-3p'], ['E1', 'PE1', 'PE']),
       )
       break
     }
@@ -374,6 +374,9 @@ function buildFallbackTroubleshooter(
         'lamp-panel',
         'lamp-sconce',
         'lamp-floodlight',
+        'lamp-exit',
+        'exhaust-fan',
+        'ceiling-fan',
       ],
       ['L'],
     ) ?? 'lamp1:L'
@@ -387,10 +390,18 @@ function buildFallbackTroubleshooter(
         'lamp-panel',
         'lamp-sconce',
         'lamp-floodlight',
+        'lamp-exit',
+        'exhaust-fan',
+        'ceiling-fan',
       ],
       ['N'],
     ) ?? 'lamp1:N'
-  const sockPe = findCompPin(components, ['socket'], ['PE']) ?? 'sock1:PE'
+  const sockPe =
+    findCompPin(
+      components,
+      ['socket', 'socket-double', 'socket-usb', 'socket-ip66', 'switch-combo'],
+      ['PE'],
+    ) ?? 'sock1:PE'
 
   if (wires.length === 0) {
     return {

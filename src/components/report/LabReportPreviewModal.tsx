@@ -46,7 +46,17 @@ export function LabReportPreviewModal({
   const exercise = EXERCISES.find((e) => e.id === exerciseId)
   const std = REGIONAL_STANDARDS[regionalStandard]
   const score = mentorReport?.inspector.complianceScore ?? (sim.isSafePass ? 100 : 0)
-  const risk = mentorReport?.inspector.riskLevel ?? (sim.violations.length > 0 ? 'CRITICAL' : 'SAFE')
+  const hasCriticalViolation =
+    sim.shortCircuit ||
+    sim.mcbTripped ||
+    sim.violations.some((v) => v.severity === 'error')
+  const risk =
+    mentorReport?.inspector.riskLevel ??
+    (hasCriticalViolation
+      ? 'CRITICAL'
+      : sim.violations.length > 0
+        ? 'WARNING'
+        : 'SAFE')
 
   const riskLabel =
     risk === 'CRITICAL'

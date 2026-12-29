@@ -91,17 +91,18 @@ export function computeAutoTidyWires(
       return { ...wire, waypoints: undefined }
     }
 
-    const bothTop = p1.y < 250 && p2.y < 250
-    const bothBottom = p1.y > 315 && p2.y > 315
-
-    if (bothTop && Math.abs(p1.y - p2.y) < 18) {
-      const key = wireGroupOrder(wire.wireType)
-      const count = topRowCount.get(key) ?? 0
-      topRowCount.set(key, count + 1)
-      const isUpperPins = p1.y < 140
-      const baseLaneY = isUpperPins ? Math.max(26, Math.min(p1.y, p2.y) - 24) : Math.max(p1.y, p2.y) + 22
+    // Same-rail horizontal jumpers (works for Rails 1..7)
+    if (Math.abs(p1.y - p2.y) < 22) {
+      const railIdx = Math.max(0, Math.round((p1.y - 95) / 180))
+      const rowMap = railIdx === 0 ? topRowCount : botRowCount
+      const key = wireGroupOrder(wire.wireType) + railIdx * 10
+      const count = rowMap.get(key) ?? 0
+      rowMap.set(key, count + 1)
+      const isTopOfRail = p1.y < 140 || ((p1.y - 95) % 180) < 70
       const laneY = Math.round(
-        isUpperPins ? baseLaneY - (count % 3) * 6 : baseLaneY + (count % 3) * 6,
+        isTopOfRail
+          ? Math.max(26, Math.min(p1.y, p2.y) - 22 - (count % 3) * 6)
+          : Math.max(p1.y, p2.y) + 22 + (count % 3) * 6,
       )
       return {
         ...wire,
@@ -112,27 +113,18 @@ export function computeAutoTidyWires(
       }
     }
 
-    if (bothBottom && Math.abs(p1.y - p2.y) < 18) {
-      const key = wireGroupOrder(wire.wireType)
-      const count = botRowCount.get(key) ?? 0
-      botRowCount.set(key, count + 1)
-      const isUpperBottomPins = p1.y < 395
-      const laneY = Math.round(
-        isUpperBottomPins
-          ? Math.min(p1.y, p2.y) - 22 - (count % 3) * 6
-          : Math.max(p1.y, p2.y) + 24 + (count % 3) * 6,
-      )
-      return {
-        ...wire,
-        waypoints: [
-          { x: Math.round(p1.x), y: laneY },
-          { x: Math.round(p2.x), y: laneY },
-        ],
-      }
+    // Dynamic inter-rail conduit channel for Rails 4..7 (keeps Rail 1-2 wires in classic y=258..306 conduit)
+    const minY = Math.min(p1.y, p2.y)
+    const maxY = Math.max(p1.y, p2.y)
+    let laneY = laneYMap.get(wire.id) ?? 282
+    if (minY > 340) {
+      // Pick midpoint conduit between the two lower rails, offset neatly by wire group
+      const baseOffset = (laneY - 282)
+      const midY = (minY + maxY) / 2
+      // Snap to nearest horizontal rail gap (~475, 655, 835, 1015, 1195)
+      const nearestGap = Math.round((midY - 295) / 180) * 180 + 295
+      laneY = Math.round(Math.max(minY + 18, Math.min(maxY - 18, nearestGap + baseOffset)))
     }
-
-    // Default: route cleanly through the central panel conduit channel
-    const laneY = laneYMap.get(wire.id) ?? 282
     return {
       ...wire,
       waypoints: [

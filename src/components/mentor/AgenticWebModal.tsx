@@ -35,7 +35,16 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
   const bootStartedRef = useRef(false)
 
   useEffect(() => {
-    if (!open || bootStartedRef.current) return
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
+  useEffect(() => {
+    if (bootStartedRef.current) return
     bootStartedRef.current = true
     let cancelled = false
 
@@ -83,6 +92,12 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
               : 'Terhubung langsung ke papan FuseRay.',
         )
 
+        window.dispatchEvent(
+          new CustomEvent('fuseray-oaw-ready', {
+            detail: { hasKey: !needsKey },
+          }),
+        )
+
         // Prevent the embedded runtime's settings drawer from squishing the intro & chat box on open
         window.setTimeout(() => {
           const mount = document.getElementById('agent-app')
@@ -108,7 +123,7 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
     return () => {
       cancelled = true
     }
-  }, [open, isEn])
+  }, [isEn])
 
   const sendQuickPromptToRuntime = (promptText: string) => {
     const mount = document.getElementById('agent-app')
@@ -139,7 +154,7 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
         'Bantu rangkai Level 1',
       ]
 
-  if (!open && !hasBooted) return null
+  void hasBooted
 
   return (
     <div
@@ -148,6 +163,7 @@ export function AgenticWebModal({ open, locale, onClose }: AgenticWebModalProps)
       role="dialog"
       aria-modal="true"
       aria-labelledby="agentic-web-title"
+      aria-hidden={!open}
       style={{ display: open ? 'flex' : 'none' }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()

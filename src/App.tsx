@@ -116,6 +116,7 @@ export function App() {
     componentSwaps,
     wattageOverrides,
     socketAppliances,
+    extraRails,
     switchStates,
     selectedComponentId,
     completedExercises,
@@ -318,6 +319,9 @@ export function App() {
       mcbClosed,
       mcbStates,
       dimmerLevels,
+      impulseStates,
+      socketAppliances,
+      extraRails,
       switchStates,
       torTripped,
       elcbTripped,
@@ -336,6 +340,9 @@ export function App() {
       mcbClosed,
       mcbStates,
       dimmerLevels,
+      impulseStates,
+      socketAppliances,
+      extraRails,
       switchStates,
       torTripped,
       elcbTripped,
@@ -740,7 +747,11 @@ export function App() {
     activeScenarioContext,
   ])
 
-  const [agenticWebOpen, setAgenticWebOpen] = useState(false)
+  const [agenticWebOpen, setAgenticWebOpen] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const p = new URLSearchParams(window.location.search)
+    return Boolean(p.has('code') && (p.has('state') || p.has('iss')))
+  })
   const [reportPreviewOpen, setReportPreviewOpen] = useState(false)
 
   // Live Open Agentic Web site-actions bridge for public/site-actions.js
@@ -757,6 +768,13 @@ export function App() {
       }
     }
 
+    const resolvePinLabel = (compId: string, pinId: string) => {
+      const comp = activeComponents.find((c) => c.id === compId)
+      const pin = comp?.pins.find((p) => p.id === pinId)
+      const compName = comp ? (locale === 'en' ? comp.labelEn : comp.labelId) : compId
+      return `${compName} (${pin?.label ?? pinId})`
+    }
+
     win.__FUSERAY_AGENT_BRIDGE__ = {
       getCircuitState: () => ({
         ok: true,
@@ -769,14 +787,18 @@ export function App() {
         wires: wires.map((w) => ({
           from: `${w.fromComponentId}:${w.fromPinId}`,
           to: `${w.toComponentId}:${w.toPinId}`,
+          fromLabel: resolvePinLabel(w.fromComponentId, w.fromPinId),
+          toLabel: resolvePinLabel(w.toComponentId, w.toPinId),
           type: w.wireType,
         })),
         components: activeComponents.map((c) => ({
           id: c.id,
           tag: c.tag,
+          label: locale === 'en' ? c.labelEn : c.labelId,
           kind: c.kind,
           watts: c.watts ?? null,
           amps: c.ratingAmps ?? null,
+          pins: c.pins.map((p) => ({ id: p.id, label: p.label, role: p.role })),
         })),
         simulation: {
           loadWatts: sim.loadWatts,
@@ -856,6 +878,7 @@ export function App() {
     loadPreset,
     toggleMcb,
     clearWires,
+    locale,
   ])
 
   const thirdPresetShort =
@@ -1314,10 +1337,22 @@ export function App() {
             <Play size={14} fill="currentColor" />
           )}
           <span className="dock-label-full">
-            {sim.mcbTripped ? 'Reset' : mcbClosed ? 'Stop' : 'Start'}
+            {sim.mcbTripped
+              ? 'Reset'
+              : mcbClosed
+                ? 'Stop'
+                : locale === 'en'
+                  ? 'Start'
+                  : 'Mulai'}
           </span>
           <span className="dock-label-short" aria-hidden="true">
-            {sim.mcbTripped ? 'Reset' : mcbClosed ? 'Stop' : 'Start'}
+            {sim.mcbTripped
+              ? 'Reset'
+              : mcbClosed
+                ? 'Stop'
+                : locale === 'en'
+                  ? 'Start'
+                  : 'Mulai'}
           </span>
         </button>
 
@@ -1685,6 +1720,7 @@ export function App() {
             onOpenSaveModal={() => setSaveModalOpen(true)}
             onExportJson={handleExportLoadout}
             onImportJson={() => fileInputRef.current?.click()}
+            savedProjectsCount={savedProjects.length}
           />
         )}
       </Suspense>

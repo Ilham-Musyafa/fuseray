@@ -1,87 +1,72 @@
-# ⚡ FuseRay — Interactive Electrical Wiring Lab & 3-Agent AI Mentor
+# ⚡ FuseRay — Open Agentic Electrical Wiring Lab & 3-Agent AI Mentor
 
 🔗 **Live Demo:** [https://fuseray.vercel.app](https://fuseray.vercel.app)  
-📦 **GitHub:** [https://github.com/Ilham-Musyafa/fuseray](https://github.com/Ilham-Musyafa/fuseray)
+📦 **GitHub:** [https://github.com/Ilham-Musyafa/fuseray](https://github.com/Ilham-Musyafa/fuseray)  
+🤖 **Open Agentic Web Manifest:** [`https://fuseray.vercel.app/agent-manifest.json`](https://fuseray.vercel.app/agent-manifest.json)
 
-**FuseRay** is an installable Progressive Web App (PWA) built for **ForgeHacks December 2026 (AI + Education Track)**. Designed for beginners, students, hobbyists, and practicing electricians alike, FuseRay turns any laptop or phone into a zero-risk, true-to-life **2.5D / Semi-3D electrical training workbench**—powered by a deterministic nodal circuit physics solver, real-time open-circuit diagnostics, global electrical standards, an offline blueprint importer, and a coordinated **3-Agent Socratic AI Mentor**.
+**FuseRay** is an installable Progressive Web App (PWA) and **Open Agentic Web** showcase combining a zero-risk, true-to-life **2.5D / Semi-3D electrical training workbench** with a deterministic nodal circuit physics solver, live IEC 60617 schematics & SLD, PUIL/IEC BOM & RAB cost estimator, and a browser-native **3-Agent Socratic AI Mentor** (powered by Cognizant Neuro SAN / Open Agentic Web runtime + **Mozilla Otari** OAuth + BYOK OpenRouter/OpenAI/Gemini).
 
 ---
 
 ## 🎯 The Problem
 
-Learning real-world residential lighting and 3-phase industrial wiring faces three steep barriers:
-1. **High hardware cost:** DIN-rail training boards with MCBs, ELCB/RCCBs, contactors, thermal overload relays (TOR), switches, dimmers, sensors, and 3-phase motors cost hundreds of dollars per workbench.
+Learning real-world residential lighting and 3-phase industrial motor control faces three steep barriers:
+1. **High hardware cost:** DIN-rail training boards with MCBs, ELCBs, RCBOs, contactors, thermal overload relays (TOR), Omron timers, kWh meters, switches, dimmers, and 3-phase motors cost hundreds of dollars per workbench.
 2. **Real safety hazards:** A single wiring mistake—bridging Phase to Neutral, switching Neutral instead of Phase, omitting Protective Earth (PE), or wiring an unbalanced ELCB neutral—causes short circuits, tripped breakers, equipment damage, or fatal shock risk.
-3. **Zero immediate explanation for beginners:** When a lamp fails to light up during practice, beginners rarely know *why* (open Neutral, switch still OFF, missing Phase feed, or 0V same-potential wiring).
+3. **Zero immediate explanation for beginners:** When a lamp fails to light up during practice, beginners rarely know *why* (open Neutral, switch still OFF, missing Phase feed, blown ceramic fuse, or 0V same-potential wiring).
 
 ---
 
 ## 💡 Key Features
 
 ### 1. Realistic 2.5D / Volumetric Semi-3D Wiring Workbench
-- **36 Pure-White Studio Hardware Assets & 46-Component Visual Catalog:** Browse mechanical switches (Single, Series, Triple, 2-Way Hotel, 4-Pin Cross, DPST, Pull-Cord, Bell Push, Combo), Smart & Sensor devices (Rotary Dimmer, LDR Photocell, PIR Motion, DIN Time Switch, Capacitive Touch, RF Remote, Wi-Fi Relay, Keycard), Protection & Distribution (MCB, ELCB 30mA, RCBO, SPD, kWh Meter, Impulse Relay, PE/N Busbars, Junction Box), and 16 Lamp/Load types with standard wattage pickers.
+- **54-Component Visual Catalog + 6 Interactive Plug-in Household Appliances:** Browse mechanical switches (Single, Series, Triple, 2-Way Hotel, 4-Pin Cross, DPST, Pull-Cord, Bell Push, Combo), Smart & Sensor devices (Rotary Dimmer, LDR Photocell, PIR Motion, DIN Time Switch, **Omron H3CR-A8 8-Pin Timer with live 3s countdown**, Capacitive Touch, RF Remote, Wi-Fi Relay, Keycard), Protection & Distribution (MCB 1P/3P, **Ceramic Fuse Box 10A**, ELCB 30mA, RCBO, SPD, kWh Meter, Impulse Relay, PE/N Busbars, Junction Box), Fluorescent Auxiliaries (**Magnetic Ballast 36W**, **Starter S10**), Regional Wall Sockets (**Single**, **Double**, **USB-A/Type-C PD 20W**, **IP66 Weatherproof**), and 18+ Lamp/Fan load types with standard wattage pickers.
+- **6 Plug-in Household Appliances (`Charger 20W`, `Standing Fan 55W`, `Smart TV 120W`, `Rice Cooker 400W`, `Electric Iron 1200W`, `Electric Kettle 2200W`):** Plug realistic regional plugs (`Type-F`, `Type-B`, `Type-G`, `Type-A`) into any wall socket to test real Watt loads, spinning fans, PE ground-shock warnings, and MCB thermal overload trips.
+- **Dynamic 3–7 DIN Rails + Vertical Scrollbar:** Expand the panel from 3 up to 7 DIN rails (`− | N Rails | +`) with zero-zoom-shift vertical scrolling and automatic multi-rail conduit routing (`Tidy`).
 - **Volumetric 3D Desk Mode & Night Room Lux Preview:** Tilt and rotate the workbench in semi-3D, toggle **Night Room View** to preview real Watt/Lux light pools, and snap components cleanly with **Canva-style Smart Alignment Guides**.
-- **Horizontal 90° Board Rotation + Orientation Lock:** Rotate the panel 90° horizontally for generous portrait-phone wiring, and lock orientation (`🔒`) to prevent accidental rotation or 3D tilt shifts while routing wires.
-- **90° Industrial Panel Duct Routing & Wire Color Studio:** Click brass pins to couple/branch wires cleanly with click-to-bend waypoints, magnetic snap, and standards-compliant conductor colors.
 
 ### 2. Real-Time Deterministic Physics & Open-Circuit Diagnostics
-- **Deterministic Nodal Solver (`src/engine/circuitSolver.ts`):** Models real MCB thermal/magnetic trips, ELCB 30mA current-balance physics (`ΣI ≠ 0`), 400V line-to-line short circuits, contactor self-holding (`13–14 NO`) & interlock (`21–22 NC`), TOR `95–96` trips, per-phase load balancing (`R / S / T`), and PE earth bonding.
-- **"Why Isn't My Lamp Lighting Up?" Live Diagnostics:** When simulation runs and a load stays dark, FuseRay automatically explains the exact real-world electrical cause: *Open Neutral (N)*, *Controlling Switch Still OFF*, *Sensor in Daylight/Standby*, *Open Phase (L)*, *Same-Potential 0V (L–L or N–N)*, *Branch MCB OFF*, *Unwired Load*, or *Ungrounded Live Socket*.
-- **Diagnostic Instruments & Web Audio SFX:** Live **Testpen** (custom transparent cursor + `⚡ LIVE` / `✓ 0V SAFE`), **2-Probe Digital AVO Meter** (`230V~` / `400V~` AC & `0.2 Ω · BEEP` continuity), arc-flash sparks, and procedural Web Audio SFX.
-- **4 Global Electrical Standards:** Instant switching between **IEC / PUIL (230V · Type F)**, **NEC / US (120V · Type B)**, **BS 7671 / UK (230V · Type G)**, and **JIS / Japan (100V · Type A)**.
+- **Deterministic Nodal Solver (`src/engine/circuitSolver.ts`):** Models real MCB thermal/magnetic trips, blown 10A ceramic fuses, ELCB 30mA current-balance physics (`ΣI ≠ 0`), 400V line-to-line short circuits, contactor self-holding (`13–14 NO`) & interlock (`21–22 NC`), TOR `95–96` trips, per-phase load balancing (`R / S / T`), and PE earth bonding.
+- **"Why Isn't My Lamp Lighting Up?" Live Diagnostics:** Explains exact electrical root causes in plain English & Bahasa Indonesia: *Open Neutral (N)*, *Controlling Switch Still OFF*, *Sensor in Daylight/Standby*, *Open Phase (L)*, *Same-Potential 0V*, *Branch MCB OFF*, *Unwired Load*, or *Ungrounded Live Socket*.
+- **Diagnostic Instruments & Web Audio SFX:** Live **Testpen** (realistic translucent neon screwdriver cursor + `⚡ LIVE` / `✓ 0V SAFE`), **2-Probe Digital AVO Meter** (`230V~` / `400V~` AC & `0.2 Ω · BEEP` continuity with human-readable terminal labels), arc-flash sparks, and procedural Web Audio SFX.
+- **4 Global Electrical Standards:** Instant switching between **IEC / PUIL (230V · Type F)**, **NEC / US (120V · Type B)**, **BS 7671 / UK (230V · Type G)**, and **JIS / Japan (100V · Type A)**—updating wire color codes, voltage, and every wall socket faceplate & plug automatically.
 
-### 3. Complete Learning Curriculum (11 Modules + 10 Beginner Exercises + Guidebook)
-- **Guidebook, Searchable Glossary & 10 Beginner Logic Exercises:**
-  - *6-Stage Learn-From-Zero Roadmap* (Conductors → Closed Loops → MCB vs ELCB → Panel SOP → Testpen & AVO → Hands-On Practice).
-  - *22-Term Searchable Electrical Glossary* with symbols and real-world PUIL/IEC notes.
-  - *10 Pre-Arranged Beginner Practical Scenarios* (from Single Bedroom to **2-Bedroom Home with Switch + Grounded Socket per Room**, Dual-MCB 6A/10A Panel, Hotel Staircase, ELCB Bathroom, LDR Garden, Dimmer Lounge, and Dual-Group Mini Home + Doorbell) with live real-time pass checklists.
-- **Module 1 — Residential Lighting & Protection (8 Levels):** Single Switch + Socket, Dual-Gang Series, 2-Way Hotel, 3-Way Cross, Dual-Group 6A/10A Panel, Custom Sandbox, ELCB 30mA Protection, and LDR Automatic Garden Lamp.
-- **Module 2 — 3-Phase Starter Academy & 400V Control (3 Levels):**
-  - *Level 1 Bridge:* **3-Phase PHB Distribution to 1-Phase Groups (`R / S / T`)** with live phase imbalance gauge.
-  - *Level 2:* **3-Phase DOL Motor Starter** (`MCB 3P → TOR 95–96 → Stop NC → Start NO → KM1 13–14 → 1.5 kW Motor`).
-  - *Level 3:* **3-Phase Motor Forward–Reverse** (`KM1 CW ↻` & `KM2 CCW ↺` with `21–22 NC` electrical interlock).
-- **100% Offline Blueprint & Diagram Importer (Zero API Cost):** Build runnable panels directly from **Indonesian/English Text BOM**, **SVG / DXF / JSON** schematic files, or a **side-by-side Reference Image Checklist** — with automatic DIN-rail layout and PUIL-compliant auto-wiring (or practice mode with components only).
-- **Fault-Finding Challenge Mode, Local Project Saves & Printable PDF Lab Report:** Timed troubleshooting drills, browser-persisted project slots, JSON export/import, and printable PDF reports.
-- **Mobile-First Experience (`EN | ID` Bilingual):** Compact 2-row mobile topbar, 5-button HUD with native `popover="auto"` submenus, native 3-tab bottom bar (`Board | AI Mentor | Tools`), Light/Dark themes, and zero horizontal overflow at `390×844`.
+### 3. Live IEC 60617 Schematics, Single-Line Diagram (SLD) & BOM / RAB Estimator
+- **Live IEC 60617 Multi-Line & SLD Sync (`IecSchematicModal`):** Real-time interactive IEC 60617 Multi-Line diagrams and PUIL Single-Line Diagrams (SLD) with clickable MCB/Switch/LDR synchronization, conductor count tick marks, and authentic symbols for fuses, ballasts, starters, timers, and regional sockets.
+- **PUIL BOM & RAB Cost Estimator (`BomEstimatorModal`):** Automatically calculates total Watt load (including plugged-in appliances), 1-Phase or 3-Phase current ($I = P / (\sqrt{3} \cdot V \cdot \cos\varphi)$), recommended MCB rating, PUIL wire cross-section (`1.5 / 2.5 / 4.0 mm²`), cable lengths (+15% slack), and estimated IDR budget (RAB) with 1-click clipboard copy.
+
+### 4. Complete Learning Curriculum (11 Modules + 10 Beginner Exercises + Fault Finder)
+- **Guidebook, 22-Term Searchable Glossary & 10 Beginner Practical Scenarios** with live real-time pass checklists.
+- **Module 1 — Residential Lighting & Protection (8 Levels):** Single Switch + Socket, Dual-Gang Series, 2-Way Hotel, 3-Way Cross, Dual-Group 6A/10A Panel, Custom Sandbox (54 parts), ELCB 30mA Protection, and LDR Automatic Garden Lamp.
+- **Module 2 — 3-Phase Starter Academy & 400V Control (3 Levels):** 3-Phase PHB Distribution (`R/S/T` load balancing), 3-Phase DOL Motor Starter, and 3-Phase Forward–Reverse with `21–22 NC` electrical interlock.
+- **Interactive Fault Finder Mini-Game:** Diagnose and repair real hidden faults (*Open Neutral*, *Missing Earth Protection*, *Unsafe Switched Neutral*) verified by safety + active-load inspection.
+- **100% Offline Blueprint & Diagram Importer:** Build runnable panels from Text BOM, SVG/DXF/JSON files, or a Reference Image Checklist.
 
 ---
 
-## 🤖 3-Agent Socratic AI Architecture
+## 🌐 Open Agentic Web & Browser-Native 3-Agent Architecture
 
-Instead of passing raw chat text to a generic chatbot, FuseRay runs its **deterministic circuit solver** first and feeds the exact **JSON netlist + telemetry** through a coordinated **3-Agent Pipeline** (`src/agents/mentorPipeline.ts` & `src/agents/socraticMentor.ts`):
+FuseRay implements the full **Open Agentic Web** specification (`agent-manifest.json`, `.well-known/neuro-san.json`, `fuseray_mentor.network.json`, `fuseray_mentor.hocon`, `agent-mcp.json`, `bridge/action-bridge.html`, and `site-actions.js`) so visitors can run the published **3-Agent Electrical Mentor Network** directly in their browser using **Mozilla Otari** OAuth (`US/EU`) or their own BYOK key (OpenRouter / OpenAI / Gemini) — plus a zero-latency deterministic offline fallback:
 
 ```text
 [2.5D / 3D Wiring Board] ──▶ [Deterministic BFS Nodal Solver]
                                        │
-                     JSON Netlist + Violations + Diagnostics
+           window.__FUSERAY_AGENT_BRIDGE__ (human-readable pins + telemetry)
                                        ▼
-          ┌──────────────────────────────────────────────────┐
-          │           Coordinated 3-Agent Pipeline           │
-          │                                                  │
-          │  1. Safety & Netlist Inspector Agent             │
-          │     Scores IEC 60364/PUIL compliance (0–100)     │
-          │     & reports live open-circuit diagnostics      │
-          │                       ▼                          │
-          │  2. Fault Troubleshooter Agent (Adaption Proxy)  │
-          │     Calls /api/adaption-troubleshoot for         │
-          │     pin-by-pin root cause & clickable fixes      │
-          │                       ▼                          │
-          │  3. Socratic Lab Coach Agent                     │
-          │     Interactive Q&A grounded in live board state │
-          └──────────────────────────────────────────────────┘
-                                       │
-                                       ▼
-                [Live Multi-Agent Execution Trace Panel]
+          ┌──────────────────────────────────────────────────────────┐
+          │   Open Agentic Web 3-Agent Network (Browser Runtime)     │
+          │                                                          │
+          │  1. fuseray_mentor (Frontman & Socratic Lab Coach)       │
+          │     Reads live board state via website_get_circuit_state │
+          │     & coaches students step-by-step without spoilers     │
+          │                       ▼                                  │
+          │  2. safety_inspector (PUIL / IEC 60364 Auditor)          │
+          │     Scores compliance (0–100) & verifies PE / MCB rules  │
+          │                       ▼                                  │
+          │  3. fault_troubleshooter (Pin-Level Repair Planner)      │
+          │     Highlights faulty pins directly on the 2.5D canvas   │
+          └──────────────────────────────────────────────────────────┘
 ```
-
----
-
-## 🏆 ForgeHacks Sponsor & Tooling Integrations
-
-- **Adaption AI:** Powers the live AI troubleshooting & Socratic mentor proxy ([`api/adaption-troubleshoot.ts`](api/adaption-troubleshoot.ts)) with graceful deterministic offline fallback in PWA mode.
-- **Prelint:** Automated PR-level static & code quality review integrated across FuseRay's incremental Pull Request workflow.
-- **Vixentio:** Multi-agent development workflow used to author and land 3-phase safety verification tests (`PR #33`).
-- **Fulminare Lumen:** Independent end-to-end Playwright QA audit verifying zero console/page/network errors across live deployments.
 
 ---
 
@@ -90,15 +75,15 @@ Instead of passing raw chat text to a generic chatbot, FuseRay runs its **determ
 ```bash
 npm install
 npm run dev       # Local dev server (http://localhost:5173)
-npm test          # Run 92 Vitest unit & regression tests (13 test files)
+npm test          # Run 125+ Vitest unit & regression tests
 npm run lint      # Zero-warning Oxlint check
 npm run build     # Code-split TypeScript + Vite PWA production bundle
 ```
 
 ### Deploy to Vercel
 1. Import `Ilham-Musyafa/fuseray` in [Vercel](https://vercel.com/new).
-2. Add optional environment variable `ADAPTION_API_KEY` (or `GEMINI_API_KEY` / `OPENROUTER_API_KEY`, see `.env.example`) for live cloud AI responses on `/api/adaption-troubleshoot`.
-3. Click **Deploy** — `vercel.json` configures SPA routing, PWA `no-cache` headers for `sw.js`, and the serverless API proxy automatically.
+2. Optional: Add `ADAPTION_API_KEY`, `GEMINI_API_KEY`, or `OPENROUTER_API_KEY` (see `.env.example`) for hosted fallback on `/api/adaption-troubleshoot` (visitors can also connect directly in-browser via **Mozilla Otari** or BYOK with zero server keys).
+3. Click **Deploy** — `vercel.json` configures SPA routing, CORS headers for Open Agentic Web endpoints, and PWA `no-cache` headers for `sw.js` automatically.
 
 ---
 
@@ -106,39 +91,28 @@ npm run build     # Code-split TypeScript + Vite PWA production bundle
 
 ```text
 ├── api/
-│   └── adaption-troubleshoot.ts       # Multi-provider Vercel serverless AI proxy
+│   ├── adaption-troubleshoot.ts       # Multi-provider Vercel serverless AI proxy
+│   └── mentor-chat.ts                 # Socratic mentor serverless fallback
 ├── public/
-│   ├── fuseray-lighting-bank.json     # Downloadable lighting circuits JSON bank
-│   └── pwa-*.png                      # Installable PWA & Apple Touch icons
+│   ├── agent-manifest.json            # Open Agentic Web discovery manifest
+│   ├── fuseray_mentor.network.json    # Published 3-Agent Neuro SAN network
+│   ├── fuseray_mentor.hocon           # Canonical HOCON network definition
+│   ├── agent-mcp.json                 # MCP tool manifest
+│   ├── site-actions.js                # Same-origin & bridge page actions
+│   ├── bridge/                        # Cross-origin iframe action bridge
+│   └── runtime/                       # Browser-native Open Agentic Web & Otari runtime
 ├── src/
 │   ├── agents/
 │   │   ├── mentorPipeline.ts          # 3-Agent AI coordinator & trace builder
 │   │   └── socraticMentor.ts          # Context-aware Socratic Q&A engine
-│   ├── assets/hardware/               # 36 pure-white studio hardware .webp assets
 │   ├── components/
-│   │   ├── board/
-│   │   │   ├── Component25D.tsx       # Volumetric 2.5D/3D SVG hardware components
-│   │   │   ├── WiringBoard25D.tsx     # Interactive board, 90° Duct, Rotation+Lock, Testpen, AVO
-│   │   │   ├── HardwarePickerModal.tsx# 46-component visual catalog & wattage picker
-│   │   │   ├── LightingGuidebookModal.tsx # 6-step roadmap, 22-term glossary & 10 exercises
-│   │   │   ├── ThreePhaseGuideModal.tsx   # 3-Phase Starter Academy & tutorials
-│   │   │   └── BlueprintImportModal.tsx   # 100% Offline Text/SVG/DXF/JSON/Image importer
-│   │   ├── mentor/MentorPanel.tsx     # Score gauge, diagnostics, Socratic Q&A & Color Studio
-│   │   └── report/LabReportPrint.tsx  # Printable PDF lab report
-│   ├── data/
-│   │   ├── lightingCatalog.ts         # 46-component lighting & protection database
-│   │   ├── lightingExercises.ts       # 11 standard lighting + 3-phase modules & presets
-│   │   ├── lightingGuidebook.ts       # 6-stage beginner roadmap & 22-term glossary
-│   │   ├── beginnerScenarios.ts       # 10 hands-on beginner residential exercises
-│   │   └── regionalStandards.ts       # IEC/PUIL, NEC US, BS 7671 UK, JIS JP standards
-│   ├── engine/
-│   │   ├── circuitSolver.ts           # Deterministic nodal physics & live diagnostic solver
-│   │   └── allExercises.test.ts       # Exhaustive 11-module preset safety regression suite
-│   ├── store/useLabStore.ts           # Zustand state (wiring, orientation lock, scenarios, undo)
-│   └── utils/
-│       ├── circuitBlueprintBuilder.ts # Offline BOM/SVG/DXF parser & auto-wirer
-│       ├── smartSnap.ts               # Canva-style alignment guides
-│       ├── projectStorage.ts          # LocalStorage save slots
-│       └── soundFx.ts                 # Procedural Web Audio API SFX
+│   │   ├── board/                     # 2.5D/3D board, 54-part Catalog, IEC SLD, BOM/RAB
+│   │   ├── mentor/                    # Editorial AI Mentor + OAW/Otari modal
+│   │   ├── settings/                  # 7-tab Antigravity-inspired Settings sheet
+│   │   └── report/                    # Printable PDF Lab Report
+│   ├── data/                          # 54-part catalog, 6 plug-in appliances, 11 modules
+│   ├── engine/                        # Deterministic BFS circuit solver & test suites
+│   ├── store/useLabStore.ts           # Zustand state (wiring, rails, appliances, undo/redo)
+│   └── utils/                         # Fault Finder, BOM/RAB, IEC SLD, Auto-Tidy, Save/Load
 └── vercel.json
 ```

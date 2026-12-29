@@ -40,6 +40,7 @@ interface SettingsModalProps {
   onOpenSaveModal: () => void
   onExportJson: () => void
   onImportJson: () => void
+  savedProjectsCount?: number
   initialTab?: SettingsTabId
 }
 
@@ -50,6 +51,7 @@ export function SettingsModal({
   onOpenSaveModal,
   onExportJson,
   onImportJson,
+  savedProjectsCount = 0,
   initialTab,
 }: SettingsModalProps) {
   const {
@@ -422,7 +424,7 @@ export function SettingsModal({
                   <span className="agy-row-label">
                     {isEn ? 'Saved projects' : 'Proyek tersimpan'}
                   </span>
-                  <span className="agy-row-value">{completedExercises.length}/11</span>
+                  <span className="agy-row-value">{savedProjectsCount}</span>
                   <ChevronRight size={17} className="agy-chevron" aria-hidden="true" />
                 </button>
               </div>

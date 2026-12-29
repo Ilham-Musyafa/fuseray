@@ -1,12 +1,16 @@
-import type { BoardComponentDef } from '../../types/circuit'
+import type { BoardComponentDef, Locale } from '../../types/circuit'
 
 interface ExtraHardware25DProps {
   component: BoardComponentDef
   switchStates: Record<string, boolean>
   isSelected: boolean
   isEnergized: boolean
+  isPhaseLive?: boolean
+  isCoilLive?: boolean
   isSocketLive: boolean
   isSocketGrounded: boolean
+  socketType?: 'type-f' | 'type-b' | 'type-g' | 'type-a'
+  locale?: Locale
   mcbClosed: boolean
   mcbTripped?: boolean
   elcbTripped?: boolean
@@ -31,8 +35,12 @@ export function ExtraHardware25D({
   switchStates,
   isSelected,
   isEnergized,
+  isPhaseLive = false,
+  isCoilLive = false,
   isSocketLive,
   isSocketGrounded,
+  socketType = 'type-f',
+  locale = 'en',
   mcbClosed,
   mcbTripped = false,
   elcbTripped = false,
@@ -250,6 +258,48 @@ export function ExtraHardware25D({
     )
   }
 
+  const renderRegionalWell = (
+    wx: number,
+    wy: number,
+    scale = 0.9,
+  ) => (
+    <g transform={`translate(${wx}, ${wy}) scale(${scale})`}>
+      {socketType === 'type-f' && (
+        <>
+          <circle cx={0} cy={0} r={25} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.5} />
+          <circle cx={0} cy={0} r={19.5} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.85} />
+          <rect x={-3.4} y={-23.5} width={6.8} height={7.5} rx={1.5} fill="#CA8A04" stroke="#78350F" strokeWidth={0.65} />
+          <rect x={-3.4} y={16} width={6.8} height={7.5} rx={1.5} fill="#CA8A04" stroke="#78350F" strokeWidth={0.65} />
+          <circle cx={-10} cy={0} r={4.1} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.85} />
+          <circle cx={10} cy={0} r={4.1} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.85} />
+        </>
+      )}
+      {socketType === 'type-b' && (
+        <>
+          <rect x={-23} y={-23} width={46} height={46} rx={12} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
+          <rect x={-11.5} y={-14} width={3.8} height={15} rx={0.9} fill="#0F172A" />
+          <rect x={7.7} y={-12} width={3.8} height={12.5} rx={0.9} fill="#0F172A" />
+          <path d="M -3.8 8 A 3.8 3.8 0 0 1 3.8 8 L 3.8 14.5 L -3.8 14.5 Z" fill="#0F172A" />
+        </>
+      )}
+      {socketType === 'type-g' && (
+        <>
+          <rect x={-25} y={-22} width={50} height={44} rx={7} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
+          <rect x={-3} y={-16} width={6} height={11} rx={0.9} fill="#0F172A" />
+          <rect x={-17.5} y={4.5} width={11} height={5.2} rx={0.9} fill="#0F172A" />
+          <rect x={6.5} y={4.5} width={11} height={5.2} rx={0.9} fill="#0F172A" />
+        </>
+      )}
+      {socketType === 'type-a' && (
+        <>
+          <rect x={-22} y={-19} width={44} height={38} rx={9} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.6} />
+          <rect x={-10} y={-9} width={3.8} height={18} rx={0.9} fill="#0F172A" />
+          <rect x={6.2} y={-7.5} width={3.8} height={15} rx={0.9} fill="#0F172A" />
+        </>
+      )}
+    </g>
+  )
+
   if (kind === 'switch-combo') {
     return (
       <>
@@ -258,8 +308,8 @@ export function ExtraHardware25D({
           height={height}
           rx={12}
           fill="url(#switchFrame)"
-          stroke={isSelected ? '#FACC15' : '#64748B'}
-          strokeWidth={isSelected ? 2.2 : 1.3}
+          stroke={isSocketLive ? '#22C55E' : isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isSocketLive || isSelected ? 2.2 : 1.3}
         />
         {/* Left: Rocker Switch */}
         <g
@@ -275,14 +325,10 @@ export function ExtraHardware25D({
             {active ? 'SW ON' : 'SW OFF'}
           </text>
         </g>
-        {/* Right: Grounded Socket */}
-        <circle cx={124} cy={80} r={26} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.5} />
-        <circle cx={114} cy={80} r={4.5} fill="#0F172A" />
-        <circle cx={134} cy={80} r={4.5} fill="#0F172A" />
-        <rect x={122} y={55} width={4} height={6} rx={1} fill="#D97706" />
-        <rect x={122} y={99} width={4} height={6} rx={1} fill="#D97706" />
-        <circle cx={154} cy={56} r={4} fill={isSocketLive ? '#22C55E' : '#94A3B8'} />
-        <text x={width / 2} y={128} textAnchor="middle" fill="#334155" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
+        {/* Right: Grounded Regional Socket */}
+        {renderRegionalWell(124, 80, 0.95)}
+        <circle cx={154} cy={54} r={4} fill={isSocketLive ? '#22C55E' : '#94A3B8'} filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined} />
+        <text x={width / 2} y={128} textAnchor="middle" fill={isSocketLive ? '#15803D' : '#334155'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
           {tag} · COMBO {isSocketGrounded ? 'PE✓' : ''}
         </text>
       </>
@@ -460,8 +506,9 @@ export function ExtraHardware25D({
 
   if (kind === 'timer-h3cr') {
     // Authentic Omron H3CR-A8 Analog Time Delay Relay mounted on PF083A 8-Pin Octal Socket
-    const cx = width / 2 + 12
-    const cy = 83
+    const cx = width / 2 + 16
+    const cy = 69
+    const timerOutLive = active && isCoilLive
     return (
       <>
         {/* Black PF083A 8-Pin DIN Socket Base with yellow DIN release clip */}
@@ -470,14 +517,14 @@ export function ExtraHardware25D({
           height={height}
           rx={10}
           fill="#1E293B"
-          stroke={active ? '#F59E0B' : isSelected ? '#FACC15' : '#475569'}
-          strokeWidth={active || isSelected ? 2 : 1.5}
+          stroke={timerOutLive ? '#F59E0B' : isCoilLive ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={timerOutLive || isCoilLive || isSelected ? 2 : 1.5}
         />
         {/* PF083A screw terminal channel dividers (top & bottom) */}
         {[54, 98, 142].map((dx) => (
           <g key={dx}>
-            <line x1={dx} y1={4} x2={dx} y2={30} stroke="#334155" strokeWidth={1.6} />
-            <line x1={dx} y1={height - 30} x2={dx} y2={height - 4} stroke="#334155" strokeWidth={1.6} />
+            <line x1={dx} y1={4} x2={dx} y2={28} stroke="#334155" strokeWidth={1.6} />
+            <line x1={dx} y1={height - 28} x2={dx} y2={height - 4} stroke="#334155" strokeWidth={1.6} />
           </g>
         ))}
         {/* Amber DIN rail lock tab */}
@@ -495,53 +542,64 @@ export function ExtraHardware25D({
           strokeWidth={1.5}
         />
         {/* Left status panel: POWER & OUT LEDs + model label */}
-        <text x={24} y={49} fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={800} fill="#334155">
+        <text x={22} y={48} fontFamily="JetBrains Mono, monospace" fontSize={7.2} fontWeight={800} fill="#334155">
           POWER
         </text>
-        <rect x={24} y={53} width={16} height={5} rx={2.5} fill="#22C55E" stroke="#15803D" strokeWidth={0.8} />
-        <text x={24} y={70} fontFamily="JetBrains Mono, monospace" fontSize={7.5} fontWeight={800} fill="#334155">
-          OUT
-        </text>
         <rect
-          x={24}
-          y={74}
+          x={22}
+          y={52}
           width={16}
           height={5}
           rx={2.5}
-          fill={active ? '#F97316' : '#94A3B8'}
-          stroke={active ? '#C2410C' : '#64748B'}
+          fill={isCoilLive ? '#22C55E' : '#94A3B8'}
+          stroke={isCoilLive ? '#15803D' : '#64748B'}
           strokeWidth={0.8}
+          filter={isCoilLive ? 'url(#ledGlowGreen)' : undefined}
         />
-        <text x={24} y={96} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={800} fill="#475569">
+        <text x={22} y={68} fontFamily="JetBrains Mono, monospace" fontSize={7.2} fontWeight={800} fill="#334155">
+          OUT
+        </text>
+        <rect
+          x={22}
+          y={72}
+          width={16}
+          height={5}
+          rx={2.5}
+          fill={timerOutLive ? '#F97316' : '#94A3B8'}
+          stroke={timerOutLive ? '#C2410C' : '#64748B'}
+          strokeWidth={0.8}
+          filter={timerOutLive ? 'url(#ledGlowAmber)' : undefined}
+        />
+        <text x={22} y={90} fontFamily="JetBrains Mono, monospace" fontSize={8} fontWeight={800} fill="#475569">
           H3CR
         </text>
 
         {/* Rotary Time Dial (Black scale ring + white center knob + red pointer needle) */}
-        <circle cx={cx} cy={cy} r={34} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.4} />
-        <circle cx={cx} cy={cy} r={29} fill="#1E293B" stroke="#475569" strokeWidth={1.2} />
+        <circle cx={cx} cy={cy} r={26} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.3} />
+        <circle cx={cx} cy={cy} r={22} fill="#1E293B" stroke="#475569" strokeWidth={1.1} />
         {/* Scale tick marks */}
         {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
           const rad = (deg * Math.PI) / 180
-          const x1 = cx + Math.cos(rad) * 23
-          const y1 = cy + Math.sin(rad) * 23
-          const x2 = cx + Math.cos(rad) * 28
-          const y2 = cy + Math.sin(rad) * 28
-          return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#E2E8F0" strokeWidth={1.3} />
+          const x1 = cx + Math.cos(rad) * 17
+          const y1 = cy + Math.sin(rad) * 17
+          const x2 = cx + Math.cos(rad) * 21
+          const y2 = cy + Math.sin(rad) * 21
+          return <line key={deg} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#E2E8F0" strokeWidth={1.2} />
         })}
         {/* Red pointer needle (rotates when OUT is active) */}
         <line
           x1={cx}
           y1={cy}
-          x2={active ? cx + 18 : cx - 10}
-          y2={active ? cy - 15 : cy - 21}
+          x2={timerOutLive ? cx + 14 : cx - 8}
+          y2={timerOutLive ? cy - 11 : cy - 16}
           stroke="#EF4444"
-          strokeWidth={2.6}
+          strokeWidth={2.4}
           strokeLinecap="round"
         />
-        <circle cx={cx} cy={cy} r={11} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={1.4} />
-        <circle cx={cx} cy={cy} r={4.5} fill="#E2E8F0" />
+        <circle cx={cx} cy={cy} r={8.5} fill="#F8FAFC" stroke="#94A3B8" strokeWidth={1.2} />
+        <circle cx={cx} cy={cy} r={3.5} fill="#E2E8F0" />
 
-        {/* Interactive Clickable Trigger Pill */}
+        {/* Interactive Clickable Trigger Pill — clear above bottom pin badges (y=126..142) */}
         <g
           onClick={(e) => {
             e.stopPropagation()
@@ -551,24 +609,28 @@ export function ExtraHardware25D({
         >
           <rect
             x={22}
-            y={108}
+            y={98}
             width={width - 44}
-            height={21}
-            rx={5}
-            fill={active ? '#EA580C' : '#334155'}
-            stroke={active ? '#FDBA74' : '#64748B'}
+            height={18}
+            rx={4.5}
+            fill={timerOutLive ? '#EA580C' : isCoilLive ? '#0284C7' : '#334155'}
+            stroke={timerOutLive ? '#FDBA74' : isCoilLive ? '#7DD3FC' : '#64748B'}
             strokeWidth={1}
           />
           <text
             x={width / 2}
-            y={121.5}
+            y={110}
             textAnchor="middle"
             fill="#FFFFFF"
             fontFamily="JetBrains Mono, monospace"
-            fontSize={8}
+            fontSize={7.6}
             fontWeight={700}
           >
-            {active ? 'OUT ON · 1-3 / 8-6' : 'DELAY · 1-4 / 8-5 NC'}
+            {timerOutLive
+              ? 'OUT ON · 1-3 / 8-6'
+              : isCoilLive
+                ? 'TIMING 3s · 1-4 / 8-5'
+                : 'DELAY · 1-4 / 8-5 NC'}
           </text>
         </g>
       </>
@@ -900,43 +962,57 @@ export function ExtraHardware25D({
             <line x1={sx - 1.5} y1={sy - 0.9} x2={sx + 1.5} y2={sy + 0.9} stroke="#475569" strokeWidth={0.75} strokeLinecap="round" />
           </g>
         ))}
+        {/* Top status header plate — clear of bottom terminal screws */}
+        <rect
+          x={18}
+          y={5}
+          width={width - 42}
+          height={14}
+          rx={4}
+          fill="#0F172A"
+          stroke={isEnergized ? '#0284C7' : '#334155'}
+          strokeWidth={0.85}
+        />
+        <text x={18 + (width - 42) / 2} y={14.5} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={7.8} fontWeight={800}>
+          {tag} · {isEnergized ? '● ON' : 'OFF'}
+        </text>
         {/* Live power LED indicator (top-right inside bezel) */}
         <circle
-          cx={width - 18}
-          cy={14}
-          r={3.8}
+          cx={width - 17}
+          cy={12}
+          r={3.5}
           fill={isEnergized ? '#22C55E' : '#94A3B8'}
           stroke={isEnergized ? '#BBF7D0' : '#CBD5E1'}
           strokeWidth={0.9}
           filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
         />
         {/* Recessed fan duct cavity with horizontal louver shadows */}
-        <circle cx={width / 2} cy={51} r={31} fill="#0F172A" stroke="#334155" strokeWidth={2} />
+        <circle cx={width / 2} cy={53} r={28} fill="#0F172A" stroke="#334155" strokeWidth={2} />
         <g opacity={0.35} pointerEvents="none">
-          {[32, 40, 48, 56, 64, 72].map((ly) => (
-            <line key={ly} x1={width / 2 - 22} y1={ly} x2={width / 2 + 22} y2={ly} stroke="#64748B" strokeWidth={1.2} />
+          {[35, 42, 49, 56, 63, 70].map((ly) => (
+            <line key={ly} x1={width / 2 - 20} y1={ly} x2={width / 2 + 20} y2={ly} stroke="#64748B" strokeWidth={1.1} />
           ))}
         </g>
         {isEnergized && (
           <circle
             cx={width / 2}
-            cy={51}
-            r={25.5}
+            cy={53}
+            r={23}
             fill="none"
             stroke="#38BDF8"
             strokeOpacity={0.48}
-            strokeWidth={3}
-            strokeDasharray="11 9"
+            strokeWidth={2.8}
+            strokeDasharray="10 8"
             className="fan-spin-fast"
           />
         )}
         {/* 5 Swept Aerodynamic Exhaust Blades */}
-        <g transform={`translate(${width / 2}, 51)`}>
+        <g transform={`translate(${width / 2}, 53)`}>
           <g className={isEnergized ? 'motor-rotor-spin' : undefined}>
             {[0, 72, 144, 216, 288].map((deg) => (
               <g key={deg} transform={`rotate(${deg})`}>
                 <path
-                  d="M -2 -5 C -7.5 -9, -10 -18, -3 -24 C 3 -25.5, 8.5 -19, 6 -10.5 C 4.8 -7.2, 2.5 -5.4, 2 -5 Z"
+                  d="M -1.8 -4.5 C -6.8 -8.2, -9 -16.5, -2.6 -21.8 C 2.6 -23, 7.6 -17.2, 5.4 -9.5 C 4.3 -6.5, 2.2 -4.8, 1.8 -4.5 Z"
                   fill={isEnergized ? '#38BDF8' : '#64748B'}
                   stroke={isEnergized ? '#BAE6FD' : '#475569'}
                   strokeWidth={0.7}
@@ -944,16 +1020,13 @@ export function ExtraHardware25D({
                 />
               </g>
             ))}
-            <circle r={7.2} fill="#E2E8F0" stroke="#334155" strokeWidth={1.2} />
-            <circle r={2.8} fill={isEnergized ? '#0284C7' : '#475569'} />
+            <circle r={6.5} fill="#E2E8F0" stroke="#334155" strokeWidth={1.1} />
+            <circle r={2.5} fill={isEnergized ? '#0284C7' : '#475569'} />
           </g>
           {/* Thin concentric protective grille rings */}
-          <circle r={17} fill="none" stroke="#94A3B8" strokeOpacity={0.4} strokeWidth={0.7} pointerEvents="none" />
-          <circle r={25} fill="none" stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={0.7} pointerEvents="none" />
+          <circle r={15.5} fill="none" stroke="#94A3B8" strokeOpacity={0.4} strokeWidth={0.7} pointerEvents="none" />
+          <circle r={22.5} fill="none" stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={0.7} pointerEvents="none" />
         </g>
-        <text x={width / 2} y={94} textAnchor="middle" fill={isEnergized ? '#0369A1' : '#334155'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={800}>
-          {tag} · {isEnergized ? '● ON' : 'OFF'}
-        </text>
       </>
     )
   }
@@ -1224,7 +1297,7 @@ export function ExtraHardware25D({
           fontSize={8}
           fontWeight={700}
         >
-          {tag} · PLN 1Φ
+          {tag} · {locale === 'en' ? 'MAINS 1Φ' : 'PLN 1Φ'}
         </text>
         {/* Backlit Digital Prepaid LCD Screen */}
         <rect
@@ -1246,7 +1319,11 @@ export function ExtraHardware25D({
           fontSize={12.5}
           fontWeight={800}
         >
-          {kwhTamperAlert ? '⚠ PERIKSA!' : `${loadWatts} W`}
+          {kwhTamperAlert
+            ? locale === 'en'
+              ? '⚠ TAMPER!'
+              : '⚠ PERIKSA!'
+            : `${loadWatts} W`}
         </text>
         <text
           x={width / 2}
@@ -1278,12 +1355,12 @@ export function ExtraHardware25D({
           r={4}
           fill={kwhTamperAlert ? '#F59E0B' : mcbClosed ? '#22C55E' : '#64748B'}
         />
-        {/* Prepaid Token Keypad Grid (3x3 compact) */}
+        {/* Prepaid Token Keypad Grid (4x3 compact, centered) */}
         {[0, 1, 2].map((row) =>
           [0, 1, 2, 3].map((col) => (
             <rect
               key={`${row}-${col}`}
-              x={22 + col * 27}
+              x={Math.round((width - 102) / 2) + col * 27}
               y={94 + row * 11}
               width={21}
               height={8}
@@ -1602,7 +1679,7 @@ export function ExtraHardware25D({
   if (kind === 'ceiling-fan') {
     const w = component.watts ?? 60
     const cx = width / 2
-    const cy = 48
+    const cy = 57
     const spinClass = !isEnergized
       ? undefined
       : brightnessFactor >= 0.85
@@ -1639,37 +1716,43 @@ export function ExtraHardware25D({
           fill="#94A3B8"
           fillOpacity={0.32}
         />
-        {/* Inner recessed panel border */}
+        {/* Top status plate — clear of bottom L/PE/N terminal screws */}
         <rect
-          x={5}
-          y={5}
-          width={width - 10}
-          height={height - 24}
-          rx={8}
-          fill="#0B1220"
-          fillOpacity={0.45}
-          stroke="#1E293B"
-          strokeWidth={1}
+          x={18}
+          y={6}
+          width={width - 42}
+          height={14}
+          rx={4}
+          fill="#0F172A"
+          stroke={isEnergized ? '#0284C7' : '#334155'}
+          strokeWidth={0.9}
         />
-        {/* 4 corner mounting screws */}
+        <text
+          x={18 + (width - 42) / 2}
+          y={15.6}
+          textAnchor="middle"
+          fill={isEnergized ? '#7DD3FC' : '#CBD5E1'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={7.6}
+          fontWeight={700}
+        >
+          {tag} · {w}W · {isEnergized ? `● ${speedLabel}` : 'OFF'}
+        </text>
+        {/* Top corner mounting screws */}
         {[
-          [11, 11],
-          [width - 11, 11],
-          [11, height - 26],
-          [width - 11, height - 26],
+          [10, 13],
+          [width - 10, 13],
         ].map(([sx, sy], i) => (
           <g key={i} transform={`translate(${sx}, ${sy})`}>
-            <circle r={3.2} fill="#334155" stroke="#0F172A" strokeWidth={0.8} />
-            <circle r={2.3} fill="url(#brassScrew)" />
-            <line x1={-1.4} y1={0} x2={1.4} y2={0} stroke="#451A03" strokeWidth={0.65} />
-            <line x1={0} y1={-1.4} x2={0} y2={1.4} stroke="#451A03" strokeWidth={0.65} />
+            <circle r={3} fill="#334155" stroke="#0F172A" strokeWidth={0.8} />
+            <circle r={2.1} fill="url(#brassScrew)" />
           </g>
         ))}
         {/* Live power LED indicator (top-right, clear of screw) */}
         <circle
-          cx={width - 21}
-          cy={12}
-          r={3.8}
+          cx={width - 18}
+          cy={13}
+          r={3.5}
           fill={isEnergized ? '#22C55E' : '#334155'}
           stroke={isEnergized ? '#BBF7D0' : '#64748B'}
           strokeWidth={0.9}
@@ -1679,7 +1762,7 @@ export function ExtraHardware25D({
         <circle
           cx={cx}
           cy={cy}
-          r={39}
+          r={33}
           fill="#090D16"
           stroke={isEnergized ? '#0EA5E9' : '#334155'}
           strokeWidth={1.8}
@@ -1687,7 +1770,7 @@ export function ExtraHardware25D({
         <circle
           cx={cx}
           cy={cy}
-          r={35.5}
+          r={30}
           fill="none"
           stroke="#1E293B"
           strokeWidth={1}
@@ -1697,17 +1780,17 @@ export function ExtraHardware25D({
           <circle
             cx={cx}
             cy={cy}
-            r={33}
+            r={27.5}
             fill="none"
             stroke="#38BDF8"
             strokeOpacity={0.38}
-            strokeWidth={3}
-            strokeDasharray="11 9"
+            strokeWidth={2.8}
+            strokeDasharray="10 8"
             className={spinClass}
           />
         )}
         {/* Rotating blade assembly */}
-        <g transform={`translate(${cx}, ${cy})`}>
+        <g transform={`translate(${cx}, ${cy}) scale(0.84)`}>
           <g className={spinClass}>
             {[0, 120, 240].map((deg) => (
               <g key={deg} transform={`rotate(${deg})`}>
@@ -1774,33 +1857,13 @@ export function ExtraHardware25D({
             />
           </g>
         </g>
-        {/* Bottom status plate */}
-        <rect
-          x={8}
-          y={height - 19}
-          width={width - 16}
-          height={14}
-          rx={4}
-          fill="#0F172A"
-          stroke={isEnergized ? '#0284C7' : '#334155'}
-          strokeWidth={0.9}
-        />
-        <text
-          x={cx}
-          y={height - 9.2}
-          textAnchor="middle"
-          fill={isEnergized ? '#7DD3FC' : '#CBD5E1'}
-          fontFamily="JetBrains Mono, monospace"
-          fontSize={8}
-          fontWeight={700}
-        >
-          {tag} · {w}W · {isEnergized ? `● ${speedLabel}` : 'OFF'}
-        </text>
       </>
     )
   }
 
   if (kind === 'fuse-box') {
+    const fuseBlown = mcbTripped
+    const fuseLive = isPhaseLive && !fuseBlown
     return (
       <>
         {/* Porcelain / bakelite fuse carrier base */}
@@ -1809,8 +1872,8 @@ export function ExtraHardware25D({
           height={height}
           rx={10}
           fill="url(#breakerBody)"
-          stroke={isSelected ? '#FACC15' : '#94A3B8'}
-          strokeWidth={isSelected ? 2.4 : 1.35}
+          stroke={fuseBlown ? '#EF4444' : fuseLive ? '#F59E0B' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={fuseBlown || fuseLive || isSelected ? 2.2 : 1.35}
         />
         <rect
           x={2}
@@ -1823,65 +1886,79 @@ export function ExtraHardware25D({
           strokeOpacity={0.85}
           strokeWidth={1.1}
         />
-        {/* Inner recessed ceramic channel */}
+        {/* Inner recessed ceramic channel — clear of top 1·IN (y=31..46) and bottom 2·OUT (y=110..125) badges */}
         <rect
-          x={12}
-          y={28}
-          width={width - 24}
-          height={height - 56}
-          rx={6}
+          x={14}
+          y={48}
+          width={width - 28}
+          height={44}
+          rx={5}
           fill="#E2E8F0"
           stroke="#64748B"
           strokeWidth={1.1}
         />
         {/* Top & bottom brass lug plates */}
-        <rect x={28} y={32} width={width - 56} height={11} rx={2.5} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.8} />
-        <rect x={28} y={height - 43} width={width - 56} height={11} rx={2.5} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.8} />
+        <rect x={28} y={50} width={width - 56} height={7} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
+        <rect x={28} y={83} width={width - 56} height={7} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
         {/* Cylindrical glass/ceramic patron fuse body */}
         <rect
-          x={30}
-          y={45}
-          width={width - 60}
-          height={height - 90}
-          rx={4}
+          x={31}
+          y={57}
+          width={width - 62}
+          height={26}
+          rx={3.5}
           fill="#F8FAFC"
           stroke="#64748B"
-          strokeWidth={1.2}
+          strokeWidth={1.1}
         />
-        {/* Brass fuse endcaps */}
-        <rect x={30} y={45} width={width - 60} height={8} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
-        <rect x={30} y={height - 53} width={width - 60} height={8} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
         {/* Internal melt-link wire visible through glass window */}
-        <rect x={38} y={55} width={width - 76} height={height - 110} rx={2} fill="#0F172A" opacity={0.85} />
-        <line
-          x1={width / 2}
-          y1={56}
-          x2={width / 2}
-          y2={height - 56}
-          stroke={isEnergized ? '#F59E0B' : '#CBD5E1'}
-          strokeWidth={2}
-          filter={isEnergized ? 'url(#ledGlowAmber)' : undefined}
-        />
+        <rect x={37} y={60} width={width - 74} height={20} rx={2} fill="#0F172A" opacity={0.88} />
+        {fuseBlown ? (
+          <>
+            <line x1={width / 2} y1={61} x2={width / 2 - 2} y2={68} stroke="#EF4444" strokeWidth={2} />
+            <line x1={width / 2 + 2} y1={72} x2={width / 2} y2={79} stroke="#EF4444" strokeWidth={2} />
+            <circle cx={width / 2} cy={70} r={3} fill="#EF4444" opacity={0.75} />
+          </>
+        ) : (
+          <line
+            x1={width / 2}
+            y1={61}
+            x2={width / 2}
+            y2={79}
+            stroke={fuseLive ? '#F59E0B' : '#CBD5E1'}
+            strokeWidth={2.2}
+            filter={fuseLive ? 'url(#ledGlowAmber)' : undefined}
+          />
+        )}
         {/* Specular glass reflection */}
-        <line x1={40.5} y1={56} x2={40.5} y2={height - 56} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.2} />
-        {/* Rating badge */}
-        <rect x={16} y={height - 30} width={width - 32} height={14} rx={3.5} fill="#0F172A" />
+        <line x1={39.5} y1={61} x2={39.5} y2={79} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.1} />
+        {/* Live / Blown status LED */}
+        <circle
+          cx={width - 14}
+          cy={55}
+          r={3}
+          fill={fuseBlown ? '#EF4444' : fuseLive ? '#22C55E' : '#94A3B8'}
+          filter={fuseLive ? 'url(#ledGlowGreen)' : undefined}
+        />
+        {/* Rating badge cleanly above bottom 2·OUT pin badge (y=110..125) */}
+        <rect x={14} y={94} width={width - 28} height={13} rx={3.5} fill={fuseBlown ? '#7F1D1D' : '#0F172A'} />
         <text
           x={width / 2}
-          y={height - 20.5}
+          y={103}
           textAnchor="middle"
-          fill="#F8FAFC"
+          fill={fuseBlown ? '#FCA5A5' : fuseLive ? '#FDE68A' : '#F8FAFC'}
           fontFamily="JetBrains Mono, monospace"
-          fontSize={8}
+          fontSize={7.4}
           fontWeight={800}
         >
-          {tag} · 10A FUSE
+          {fuseBlown ? `${tag} · BLOWN` : `${tag} · 10A FUSE`}
         </text>
       </>
     )
   }
 
   if (kind === 'ballast') {
+    const ballastLive = isPhaseLive
     return (
       <>
         {/* Laminated steel ballast enclosure */}
@@ -1890,8 +1967,8 @@ export function ExtraHardware25D({
           height={height}
           rx={8}
           fill="url(#switchFrame)"
-          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#64748B'}
-          strokeWidth={isEnergized || isSelected ? 2 : 1.35}
+          stroke={ballastLive ? '#38BDF8' : isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={ballastLive || isSelected ? 2 : 1.35}
         />
         <rect
           x={2}
@@ -1908,25 +1985,25 @@ export function ExtraHardware25D({
         {[8, width - 8].map((sx) => (
           <circle key={sx} cx={sx} cy={14} r={3.2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
         ))}
-        {/* Laminated iron core & copper winding window */}
-        <rect x={42} y={14} width={width - 84} height={46} rx={4} fill="#334155" stroke="#0F172A" strokeWidth={1.2} />
+        {/* Laminated iron core & copper winding window — narrowed to x=50..width-50 clear of L·IN/L·OUT */}
+        <rect x={50} y={14} width={width - 100} height={44} rx={4} fill="#334155" stroke="#0F172A" strokeWidth={1.2} />
         {[0, 1, 2, 3, 4].map((i) => (
-          <line key={i} x1={44} y1={20 + i * 8} x2={width - 44} y2={20 + i * 8} stroke="#475569" strokeWidth={1} />
+          <line key={i} x1={52} y1={19 + i * 8} x2={width - 52} y2={19 + i * 8} stroke="#475569" strokeWidth={1} />
         ))}
         {/* Exposed copper choke coil band */}
-        <rect x={56} y={18} width={width - 112} height={38} rx={3} fill="#B45309" stroke="#78350F" strokeWidth={0.9} />
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <line key={i} x1={60 + i * 5} y1={19} x2={60 + i * 5} y2={55} stroke="#F59E0B" strokeOpacity={0.55} strokeWidth={1.4} />
+        <rect x={62} y={18} width={width - 124} height={36} rx={3} fill="#B45309" stroke="#78350F" strokeWidth={0.9} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <line key={i} x1={66 + i * 5} y1={19} x2={66 + i * 5} y2={53} stroke="#F59E0B" strokeOpacity={ballastLive ? 0.85 : 0.5} strokeWidth={1.4} />
         ))}
         {/* Specular coil highlight */}
-        <rect x={58} y={20} width={6} height={34} rx={2} fill="#FEF3C7" opacity={0.28} />
+        <rect x={64} y={20} width={5} height={32} rx={2} fill="#FEF3C7" opacity={0.3} />
         {/* Status LED */}
         <circle
           cx={width - 20}
           cy={14}
           r={3.2}
-          fill={isEnergized ? '#22C55E' : '#64748B'}
-          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+          fill={ballastLive ? '#22C55E' : '#64748B'}
+          filter={ballastLive ? 'url(#ledGlowGreen)' : undefined}
         />
         {/* Bottom rating plate */}
         <rect x={14} y={height - 23} width={width - 28} height={15} rx={3.5} fill="#0F172A" />
@@ -1934,7 +2011,7 @@ export function ExtraHardware25D({
           x={width / 2}
           y={height - 12.8}
           textAnchor="middle"
-          fill="#E2E8F0"
+          fill={ballastLive ? '#7DD3FC' : '#E2E8F0'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={8}
           fontWeight={700}
@@ -1946,6 +2023,7 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'starter-tl') {
+    const starterLive = isPhaseLive
     return (
       <>
         {/* Mounting collar base */}
@@ -1954,8 +2032,8 @@ export function ExtraHardware25D({
           height={height}
           rx={10}
           fill="url(#breakerBody)"
-          stroke={isEnergized ? '#F59E0B' : isSelected ? '#FACC15' : '#94A3B8'}
-          strokeWidth={isEnergized || isSelected ? 2 : 1.35}
+          stroke={starterLive ? '#F59E0B' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={starterLive || isSelected ? 2 : 1.35}
         />
         <rect
           x={2}
@@ -1968,60 +2046,51 @@ export function ExtraHardware25D({
           strokeOpacity={0.85}
           strokeWidth={1}
         />
-        {/* Recessed starter capsule */}
+        {/* Compact recessed starter capsule clear above bottom S1/S2 pin badges (y=74..89) */}
         <rect
-          x={18}
-          y={12}
-          width={width - 36}
-          height={64}
-          rx={18}
+          x={20}
+          y={8}
+          width={width - 40}
+          height={44}
+          rx={14}
           fill="#E2E8F0"
           stroke="#64748B"
-          strokeWidth={1.3}
+          strokeWidth={1.2}
         />
         <rect
-          x={23}
-          y={16}
-          width={10}
-          height={56}
-          rx={5}
+          x={25}
+          y={11}
+          width={8}
+          height={38}
+          rx={4}
           fill="#FFFFFF"
           opacity={0.62}
         />
         {/* Inner neon glow bulb visible inside rim */}
         <circle
           cx={width / 2}
-          cy={38}
-          r={11}
-          fill={isEnergized ? '#FB923C' : '#334155'}
-          stroke={isEnergized ? '#FED7AA' : '#64748B'}
+          cy={27}
+          r={10}
+          fill={starterLive ? '#FB923C' : '#334155'}
+          stroke={starterLive ? '#FED7AA' : '#64748B'}
           strokeWidth={1.2}
-          filter={isEnergized ? 'url(#ledGlowAmber)' : undefined}
+          filter={starterLive ? 'url(#ledGlowAmber)' : undefined}
         />
-        <circle cx={width / 2} cy={38} r={4.5} fill={isEnergized ? '#FEF08A' : '#64748B'} />
+        <circle cx={width / 2} cy={27} r={4.2} fill={starterLive ? '#FEF08A' : '#64748B'} />
         {/* Twist-lock aluminum collar */}
-        <rect x={16} y={66} width={width - 32} height={10} rx={2.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.9} />
+        <rect x={18} y={48} width={width - 36} height={8} rx={2.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.9} />
+        {/* Rating pill cleanly at y=58..71 above S1/S2 badges */}
+        <rect x={10} y={58} width={width - 20} height={13} rx={3} fill="#0F172A" />
         <text
           x={width / 2}
-          y={59}
+          y={67}
           textAnchor="middle"
-          fill="#0F172A"
+          fill={starterLive ? '#FDE68A' : '#E2E8F0'}
           fontFamily="JetBrains Mono, monospace"
-          fontSize={8}
+          fontSize={7}
           fontWeight={800}
         >
-          S10
-        </text>
-        <text
-          x={width / 2}
-          y={height - 23}
-          textAnchor="middle"
-          fill="#475569"
-          fontFamily="JetBrains Mono, monospace"
-          fontSize={7.5}
-          fontWeight={700}
-        >
-          {tag} · 4–65W
+          {tag} · S10 4-65W
         </text>
       </>
     )
@@ -2039,12 +2108,12 @@ export function ExtraHardware25D({
           stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
           strokeWidth={isEnergized || isSelected ? 2 : 1.4}
         />
-        {/* Backlit acrylic green EXIT sign face */}
+        {/* Backlit acrylic green EXIT sign face — shifted to y=45..87 clear of top L/N badges (y=29..44) */}
         <rect
           x={8}
-          y={28}
+          y={45}
           width={width - 16}
-          height={52}
+          height={42}
           rx={6}
           fill={isEnergized ? '#16A34A' : '#14532D'}
           stroke={isEnergized ? '#86EFAC' : '#166534'}
@@ -2052,25 +2121,25 @@ export function ExtraHardware25D({
           filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
         />
         {/* Subtle glass sheen diagonal */}
-        <path d="M 10 30 L 68 30 L 24 78 L 10 78 Z" fill="#FFFFFF" opacity={isEnergized ? 0.14 : 0.05} />
+        <path d="M 10 47 L 64 47 L 24 85 L 10 85 Z" fill="#FFFFFF" opacity={isEnergized ? 0.14 : 0.05} />
         {/* Running figure door pictogram + EXIT text */}
-        <rect x={18} y={36} width={22} height={36} rx={2} fill="#FFFFFF" opacity={0.95} />
-        <circle cx={29} cy={44} r={3.2} fill="#15803D" />
+        <rect x={17} y={50} width={20} height={31} rx={2} fill="#FFFFFF" opacity={0.95} />
+        <circle cx={27} cy={57} r={2.8} fill="#15803D" />
         <path
-          d="M 24 52 L 29 48 L 35 53 M 29 48 L 28 58 L 23 65 M 28 58 L 35 64"
+          d="M 22.5 63.5 L 27 60.5 L 32 64.5 M 27 60.5 L 26 69 L 21.5 75.5 M 26 69 L 32 74.5"
           fill="none"
           stroke="#15803D"
-          strokeWidth={2.3}
+          strokeWidth={2.1}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
         <text
           x={92}
-          y={61}
+          y={73}
           textAnchor="middle"
           fill="#FFFFFF"
           fontFamily="Google Sans, system-ui, sans-serif"
-          fontSize={22}
+          fontSize={20}
           fontWeight={800}
           letterSpacing={2}
         >
@@ -2086,11 +2155,11 @@ export function ExtraHardware25D({
         />
         <text
           x={width / 2}
-          y={height - 6.5}
+          y={height - 4.5}
           textAnchor="middle"
           fill="#CBD5E1"
           fontFamily="JetBrains Mono, monospace"
-          fontSize={7.8}
+          fontSize={7.5}
           fontWeight={700}
         >
           {tag} · {isEnergized ? '● AC + BATT' : 'BACKUP'}
@@ -2108,8 +2177,8 @@ export function ExtraHardware25D({
           height={height}
           rx={10}
           fill="url(#switchFrame)"
-          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
-          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+          stroke={isSocketLive ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isSocketLive || isSelected ? 2 : 1.3}
         />
         <rect
           x={2}
@@ -2133,34 +2202,33 @@ export function ExtraHardware25D({
           strokeWidth={1}
         />
         {wellCenters.map((wx) => (
-          <g key={wx}>
-            <circle cx={wx} cy={69} r={24} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
-            <circle cx={wx} cy={69} r={19} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.8} />
-            <rect x={wx - 3.2} y={46.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
-            <rect x={wx - 3.2} y={84.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
-            <circle cx={wx - 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
-            <circle cx={wx + 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
-          </g>
+          <g key={wx}>{renderRegionalWell(wx, 69, 0.92)}</g>
         ))}
         <circle
           cx={width - 14}
           cy={44}
           r={3.5}
-          fill={isEnergized ? '#22C55E' : '#94A3B8'}
+          fill={isSocketLive ? (isSocketGrounded ? '#22C55E' : '#F59E0B') : '#94A3B8'}
           stroke="#FFFFFF"
           strokeWidth={0.9}
-          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
         />
         <text
           x={width / 2}
           y={height - 13}
           textAnchor="middle"
-          fill={isEnergized ? '#15803D' : '#475569'}
+          fill={isSocketLive ? (isSocketGrounded ? '#15803D' : '#D97706') : '#475569'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={8.5}
           fontWeight={700}
         >
-          {tag} · 2×16A + PE
+          {isSocketLive
+            ? isSocketGrounded
+              ? `${tag} · 2×LIVE PE✓`
+              : locale === 'en'
+                ? `${tag} · NO GROUND!`
+                : `${tag} · BELUM PE!`
+            : `${tag} · 2×16A + PE`}
         </text>
       </>
     )
@@ -2175,8 +2243,8 @@ export function ExtraHardware25D({
           height={height}
           rx={10}
           fill="url(#switchFrame)"
-          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
-          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+          stroke={isSocketLive ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isSocketLive || isSelected ? 2 : 1.3}
         />
         <rect
           x={2}
@@ -2199,44 +2267,45 @@ export function ExtraHardware25D({
           stroke="#CBD5E1"
           strokeWidth={1}
         />
-        {/* Left Type-F Schuko well */}
-        <circle cx={wellX} cy={69} r={24} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
-        <circle cx={wellX} cy={69} r={19} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.8} />
-        <rect x={wellX - 3.2} y={46.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
-        <rect x={wellX - 3.2} y={84.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
-        <circle cx={wellX - 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
-        <circle cx={wellX + 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
+        {/* Left Regional Socket well */}
+        {renderRegionalWell(wellX, 69, 0.92)}
         {/* Right recessed USB-A + USB-C PD 20W module */}
         <rect x={86} y={45} width={44} height={48} rx={6} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
         {/* USB-A port */}
         <rect x={96} y={53} width={24} height={10} rx={2} fill="#0F172A" stroke="#64748B" strokeWidth={0.9} />
-        <rect x={99} y={56} width={18} height={3} rx={0.8} fill="#38BDF8" />
+        <rect x={99} y={56} width={18} height={3} rx={0.8} fill={isSocketLive ? '#38BDF8' : '#475569'} />
         <text x={108} y={71} textAnchor="middle" fill="#475569" fontFamily="JetBrains Mono, monospace" fontSize={6.8} fontWeight={700}>
           USB-A
         </text>
         {/* USB-C port */}
         <rect x={99} y={75} width={18} height={7} rx={3.5} fill="#0F172A" stroke="#64748B" strokeWidth={0.9} />
-        <rect x={102} y={77.8} width={12} height={1.4} rx={0.7} fill="#38BDF8" />
-        <text x={108} y={89.5} textAnchor="middle" fill="#0284C7" fontFamily="JetBrains Mono, monospace" fontSize={6.8} fontWeight={800}>
+        <rect x={102} y={77.8} width={12} height={1.4} rx={0.7} fill={isSocketLive ? '#38BDF8' : '#475569'} />
+        <text x={108} y={89.5} textAnchor="middle" fill={isSocketLive ? '#0284C7' : '#475569'} fontFamily="JetBrains Mono, monospace" fontSize={6.8} fontWeight={800}>
           PD 20W
         </text>
         <circle
           cx={122}
           cy={50}
           r={2.8}
-          fill={isEnergized ? '#22C55E' : '#94A3B8'}
-          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+          fill={isSocketLive ? '#22C55E' : '#94A3B8'}
+          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
         />
         <text
           x={width / 2}
           y={height - 13}
           textAnchor="middle"
-          fill={isEnergized ? '#15803D' : '#475569'}
+          fill={isSocketLive ? (isSocketGrounded ? '#15803D' : '#D97706') : '#475569'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={8.2}
           fontWeight={700}
         >
-          {tag} · 16A + USB-C
+          {isSocketLive
+            ? isSocketGrounded
+              ? `${tag} · USB LIVE ✓`
+              : locale === 'en'
+                ? `${tag} · NO GROUND!`
+                : `${tag} · BELUM PE!`
+            : `${tag} · 16A + USB-C`}
         </text>
       </>
     )
@@ -2252,8 +2321,8 @@ export function ExtraHardware25D({
           height={height}
           rx={12}
           fill="url(#castIronMotor)"
-          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
-          strokeWidth={isEnergized || isSelected ? 2.2 : 1.5}
+          stroke={isSocketLive ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={isSocketLive || isSelected ? 2.2 : 1.5}
         />
         {/* Rubber waterproof gasket rim */}
         <rect
@@ -2275,13 +2344,8 @@ export function ExtraHardware25D({
         ].map(([sx, sy], i) => (
           <circle key={i} cx={sx} cy={sy} r={2.8} fill="url(#brassScrew)" stroke="#451A03" strokeWidth={0.6} />
         ))}
-        {/* Inner socket well visible beneath translucent smoke lid */}
-        <circle cx={cx} cy={71} r={23} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
-        <circle cx={cx} cy={71} r={18.5} fill="#E2E8F0" />
-        <rect x={cx - 3.2} y={49.5} width={6.4} height={6.5} rx={1.3} fill="#CA8A04" />
-        <rect x={cx - 3.2} y={86} width={6.4} height={6.5} rx={1.3} fill="#CA8A04" />
-        <circle cx={cx - 9} cy={71} r={3.8} fill="#0F172A" />
-        <circle cx={cx + 9} cy={71} r={3.8} fill="#0F172A" />
+        {/* Inner regional socket well visible beneath translucent smoke lid */}
+        {renderRegionalWell(cx, 71, 0.9)}
         {/* Hinged translucent smoke weather cover overlay */}
         <rect
           x={14}
@@ -2304,19 +2368,23 @@ export function ExtraHardware25D({
           cx={width - 18}
           cy={14}
           r={3.2}
-          fill={isEnergized ? '#22C55E' : '#94A3B8'}
-          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+          fill={isSocketLive ? (isSocketGrounded ? '#22C55E' : '#F59E0B') : '#94A3B8'}
+          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
         />
         <text
           x={cx}
           y={height - 6.5}
           textAnchor="middle"
-          fill={isEnergized ? '#86EFAC' : '#CBD5E1'}
+          fill={isSocketLive ? (isSocketGrounded ? '#86EFAC' : '#FDE68A') : '#CBD5E1'}
           fontFamily="JetBrains Mono, monospace"
           fontSize={8.2}
           fontWeight={800}
         >
-          {tag} · IP66 16A
+          {isSocketLive
+            ? isSocketGrounded
+              ? `${tag} · IP66 LIVE ✓`
+              : `${tag} · NO PE!`
+            : `${tag} · IP66 16A`}
         </text>
       </>
     )

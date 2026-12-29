@@ -6,7 +6,7 @@ const FALLBACK_PUBLIC_INFO = {
   app: "FuseRay",
   liveUrl: "https://fuseray.vercel.app",
   standards: ["IEC 60364", "IEC 60446", "IEC 60617", "PUIL"],
-  catalogCount: 46,
+  catalogCount: 54,
   modules: [
     "lighting-single",
     "lighting-series",
@@ -85,6 +85,7 @@ class FuseRaySiteActions {
               "lighting-dual-group",
               "lighting-elcb",
               "lighting-ldr",
+              "lighting-sandbox",
               "motor-phb-3p",
               "motor-dol",
               "motor-fwd-rev",

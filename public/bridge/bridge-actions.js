@@ -7,7 +7,7 @@ const PUBLIC_FUSERAY_CATALOG = {
   site: "FuseRay — Interactive 2.5D/3D Electrical Wiring Simulator & 3-Agent AI Mentor",
   url: "https://fuseray.vercel.app",
   standards: ["IEC 60364", "IEC 60446", "IEC 60617", "PUIL"],
-  catalogComponents: 46,
+  catalogComponents: 54,
   beginnerExercises: 10,
   threePhaseModules: ["motor-phb-3p", "motor-dol", "motor-fwd-rev"],
   lightingModules: [
@@ -36,7 +36,7 @@ class BridgeActions {
     actions.register({
       name: "get_circuit_state",
       description:
-        "Read FuseRay's public electrical training modules, supported IEC/PUIL standards, 46-component studio catalog summary, and simulator capabilities. Read-only and safe for cross-origin partner agents.",
+        "Read FuseRay's public electrical training modules, supported IEC/PUIL standards, 54-component studio catalog summary, and simulator capabilities. Read-only and safe for cross-origin partner agents.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,
