@@ -33,6 +33,7 @@ interface HardwarePickerModalProps {
   mode: 'add' | 'swap'
   swapTargetLabel?: string
   locale: Locale
+  isPanel3P?: boolean
   onSelect: (catalogId: string, watts?: number) => void
   onClose: () => void
 }
@@ -786,6 +787,7 @@ export function HardwarePickerModal({
   mode,
   swapTargetLabel,
   locale,
+  isPanel3P = false,
   onSelect,
   onClose,
 }: HardwarePickerModalProps) {
@@ -936,6 +938,21 @@ export function HardwarePickerModal({
             <X size={16} />
           </button>
         </header>
+
+        {isPanel3P && (
+          <div className="hw-panel3p-note" role="note">
+            <span className="hw-panel3p-dots" aria-hidden="true">
+              <i style={{ background: '#92400E' }} />
+              <i style={{ background: '#111827' }} />
+              <i style={{ background: '#64748B' }} />
+            </span>
+            <span>
+              {locale === 'en'
+                ? '3-Phase Panel (PHB) active — all Lighting parts (lamps, switches, sockets, MCB 1P) remain fully available to add inside this panel.'
+                : 'Mode Panel 3-Fasa (PHB) aktif — semua komponen Penerangan (lampu, saklar, stop kontak, MCB 1P) tetap bebas ditambahkan ke dalam panel ini.'}
+            </span>
+          </div>
+        )}
 
         {/* Prominent Search Hero + Quick Filter Chips + Category Tabs */}
         <div className="hw-search-hero">
