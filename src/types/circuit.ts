@@ -54,6 +54,7 @@ export type ComponentKind =
   | 'switch-smart'
   | 'switch-keycard'
   | 'junction-box'
+  | 'splice-node'
   | 'pe-bus'
   | 'n-bus'
   | 'lamp'
@@ -85,6 +86,12 @@ export type ComponentKind =
   | 'contactor'
   | 'motor3p'
 
+export type SpliceType = 't-joint' | 'pig-tail' | 'western-union' | 'wago'
+
+export type SpliceCover = 'tape' | 'lasdop' | 'bare'
+
+export type TdosStyle = 'pig-tail' | 'wago'
+
 export type PinRole = 'phase' | 'neutral' | 'earth' | 'common' | 'switched' | 'traveler'
 
 export interface PinDef {
@@ -110,6 +117,11 @@ export interface BoardComponentDef {
   pins: PinDef[]
   coachEn: string
   coachId: string
+  spliceType?: SpliceType
+  spliceCover?: SpliceCover
+  spliceWireType?: WireType
+  tdosStyle?: TdosStyle
+  tdosXray?: boolean
 }
 
 export interface PinRef {
@@ -180,6 +192,8 @@ export type ViolationCode =
   | 'ELCB_TRIPPED'
   | 'SERIES_LOAD_WARNING'
   | 'PHASE_IMBALANCE_WARNING'
+  | 'SOCKET_SWITCHED_SERIES'
+  | 'UNINSULATED_SPLICE'
 
 export interface CircuitViolation {
   code: ViolationCode

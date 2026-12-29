@@ -85,6 +85,8 @@ export function getComponentHeightZ(kind: ComponentKind): number {
       return 24
     case 'lamp-downlight':
       return 14
+    case 'splice-node':
+      return 6
     case 'lamp-panel':
     case 'lamp-tl':
     case 'lamp-spotlight':

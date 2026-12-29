@@ -5,11 +5,14 @@ import {
   BookMarked,
   BookOpen,
   Box,
+  Check,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
   Compass,
   Copy,
+  Eye,
+  EyeOff,
   FileCode2,
   Flame,
   Gauge,
@@ -87,6 +90,9 @@ import type {
   ExerciseId,
   SimulationResult,
   WireConnection,
+  SpliceCover,
+  SpliceType,
+  TdosStyle,
   WirePoint,
   WireRoutingStyle,
   WireType,
@@ -118,6 +124,7 @@ import {
 } from '../../utils/soundFx'
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import { Component25D } from './Component25D'
+import { SpliceCardIconSvg } from './SpliceVisualSvg'
 import type { GuidebookTab } from './LightingGuidebookModal'
 
 const BlueprintImportModal = lazy(() =>
@@ -531,6 +538,11 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     addPendingWaypoint,
     cancelPendingPin,
     removeWire,
+    spliceWire,
+    updateSpliceConfig,
+    startBranchFromSplice,
+    removeSpliceNode,
+    updateTdosConfig,
     recolorWire,
     moveComponent,
     addCustomComponent,
@@ -562,6 +574,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     setExtraRails(extraRails + delta)
   }
 
+  const [lastWireClickPos, setLastWireClickPos] = useState<WirePoint | null>(null)
   const [renamingCompId, setRenamingCompId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [academyOpen, setAcademyOpen] = useState(false)
@@ -3860,86 +3873,88 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           {locale === 'en' ? 'CABLE CONDUIT CHANNEL' : 'JALUR PIPA KABEL'}
         </text>
 
-        {/* Volumetric 3D / 2.5D Hardware Components */}
-        {effectiveComponents.map((comp) => {
-          const isBreakerKind =
-            comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'rcbo'
-          const isThisMcbClosed = isBreakerKind
-            ? (mcbStates[comp.id] ?? mcbClosed)
-            : mcbClosed
-          const isThisMcbTripped = isBreakerKind
-            ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
-            : sim.mcbTripped
-          return (
-            <Component25D
-              key={comp.id}
-              component={comp}
-              locale={locale}
-              theme={roomNightMode ? 'dark' : theme}
-              standardSpec={standardSpec}
-              view3d={view3dState}
-              mcbClosed={isThisMcbClosed}
-              mcbTripped={isThisMcbTripped}
-              torTripped={torTripped}
-              elcbTripped={sim.elcbTripped}
-              ldrNightMode={ldrNightMode}
-              contactorLatched={sim.contactorLatched}
-              isThisContactorLatched={sim.latchedContactorIds.includes(comp.id)}
-              motorRunning={sim.motorRunning}
-              motorDirection={sim.motorDirection}
-              motorPhaseLoss={sim.motorPhaseLoss}
-              loadWatts={sim.loadWatts}
-              loadAmps={sim.loadAmps}
-              kwhTamperAlert={sim.kwhTamperAlert}
-              impulseLatched={Boolean(impulseStates[comp.id])}
-              impulseCoilLive={sim.impulseCoilEnergizedIds.includes(comp.id)}
-              switchStates={switchStates}
-              pendingPin={pendingPin}
-              isSelected={selectedComponentId === comp.id}
-              isEnergized={sim.energizedLampIds.includes(comp.id)}
-              isPhaseLive={
-                anyLiveBreaker &&
-                !sim.mcbTripped &&
-                comp.pins.some((p) =>
-                  sim.livePhaseNodes.includes(`${comp.id}:${p.id}`),
-                )
-              }
-              isCoilLive={
-                comp.kind === 'timer-h3cr'
-                  ? anyLiveBreaker &&
-                    !sim.mcbTripped &&
-                    sim.livePhaseNodes.includes(`${comp.id}:2`) &&
-                    sim.liveNeutralNodes.includes(`${comp.id}:7`)
-                  : false
-              }
-              brightnessFactor={sim.dimmerBrightnessMap[comp.id] ?? 1}
-              dimmerLevel={dimmerLevels[comp.id]}
-              hasWires={connectedCompIds.has(comp.id)}
-              isSocketLive={sim.energizedSocketIds.includes(comp.id)}
-              isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
-              pluggedAppliance={socketAppliances[comp.id] ?? 'none'}
-              faultPins={faultPins}
-              guidedPins={guidedPins}
-              editLayoutMode={editLayoutMode}
-              isCustom={customCompIds.has(comp.id)}
-              onPinClick={onBoardPinClick}
-              onPinHover={(compId, pinId) =>
-                setHoveredPin(pinId ? { componentId: compId, pinId } : null)
-              }
-              onToggleMcb={() => toggleMcbById(comp.id, allMcbIds)}
-              onToggleTorTrip={toggleTorTrip}
-              onToggleElcbTrip={toggleElcbTrip}
-              onToggleLdrNightMode={toggleLdrNightMode}
-              onToggleImpulse={() => toggleImpulseRelay(comp.id)}
-              onToggleSwitch={toggleSwitch}
-              onMomentarySwitch={setMomentarySwitch}
-              onCycleDimmer={cycleDimmer}
-              onSelectComponent={selectComponent}
-              onStartDrag={handleStartDrag}
-              onRemoveCustom={removeCustomComponent}
-            />
-          )
-        })}
+        {/* Volumetric 3D / 2.5D Hardware Components (Splice nodes render above wire-layer) */}
+        {effectiveComponents
+          .filter((comp) => comp.kind !== 'splice-node')
+          .map((comp) => {
+            const isBreakerKind =
+              comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'rcbo'
+            const isThisMcbClosed = isBreakerKind
+              ? (mcbStates[comp.id] ?? mcbClosed)
+              : mcbClosed
+            const isThisMcbTripped = isBreakerKind
+              ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
+              : sim.mcbTripped
+            return (
+              <Component25D
+                key={comp.id}
+                component={comp}
+                locale={locale}
+                theme={roomNightMode ? 'dark' : theme}
+                standardSpec={standardSpec}
+                view3d={view3dState}
+                mcbClosed={isThisMcbClosed}
+                mcbTripped={isThisMcbTripped}
+                torTripped={torTripped}
+                elcbTripped={sim.elcbTripped}
+                ldrNightMode={ldrNightMode}
+                contactorLatched={sim.contactorLatched}
+                isThisContactorLatched={sim.latchedContactorIds.includes(comp.id)}
+                motorRunning={sim.motorRunning}
+                motorDirection={sim.motorDirection}
+                motorPhaseLoss={sim.motorPhaseLoss}
+                loadWatts={sim.loadWatts}
+                loadAmps={sim.loadAmps}
+                kwhTamperAlert={sim.kwhTamperAlert}
+                impulseLatched={Boolean(impulseStates[comp.id])}
+                impulseCoilLive={sim.impulseCoilEnergizedIds.includes(comp.id)}
+                switchStates={switchStates}
+                pendingPin={pendingPin}
+                isSelected={selectedComponentId === comp.id}
+                isEnergized={sim.energizedLampIds.includes(comp.id)}
+                isPhaseLive={
+                  anyLiveBreaker &&
+                  !sim.mcbTripped &&
+                  comp.pins.some((p) =>
+                    sim.livePhaseNodes.includes(`${comp.id}:${p.id}`),
+                  )
+                }
+                isCoilLive={
+                  comp.kind === 'timer-h3cr'
+                    ? anyLiveBreaker &&
+                      !sim.mcbTripped &&
+                      sim.livePhaseNodes.includes(`${comp.id}:2`) &&
+                      sim.liveNeutralNodes.includes(`${comp.id}:7`)
+                    : false
+                }
+                brightnessFactor={sim.dimmerBrightnessMap[comp.id] ?? 1}
+                dimmerLevel={dimmerLevels[comp.id]}
+                hasWires={connectedCompIds.has(comp.id)}
+                isSocketLive={sim.energizedSocketIds.includes(comp.id)}
+                isSocketGrounded={sim.groundedSocketIds.includes(comp.id)}
+                pluggedAppliance={socketAppliances[comp.id] ?? 'none'}
+                faultPins={faultPins}
+                guidedPins={guidedPins}
+                editLayoutMode={editLayoutMode}
+                isCustom={customCompIds.has(comp.id)}
+                onPinClick={onBoardPinClick}
+                onPinHover={(compId, pinId) =>
+                  setHoveredPin(pinId ? { componentId: compId, pinId } : null)
+                }
+                onToggleMcb={() => toggleMcbById(comp.id, allMcbIds)}
+                onToggleTorTrip={toggleTorTrip}
+                onToggleElcbTrip={toggleElcbTrip}
+                onToggleLdrNightMode={toggleLdrNightMode}
+                onToggleImpulse={() => toggleImpulseRelay(comp.id)}
+                onToggleSwitch={toggleSwitch}
+                onMomentarySwitch={setMomentarySwitch}
+                onCycleDimmer={cycleDimmer}
+                onSelectComponent={selectComponent}
+                onStartDrag={handleStartDrag}
+                onRemoveCustom={removeCustomComponent}
+              />
+            )
+          })}
 
         {/* Connected 2.5D/3D Multi-Layer Wires */}
         <g
@@ -4011,6 +4026,10 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                       recolorWire(wire.id, activePaintColor)
                     } else if (!testpenMode && !multimeterMode) {
                       selectComponent(null)
+                      const clickedPt = getSvgCoords(e)
+                      setLastWireClickPos(
+                        clickedPt ?? { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 },
+                      )
                       setSelectedWireId((prev) => (prev === wire.id ? null : wire.id))
                     }
                   }}
@@ -4622,10 +4641,61 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           )}
         </g>
 
+        {/* Interactive Cable Splice Nodes Layer (rendered over wires for realistic copper/tape/lasdop/Wago joints) */}
+        <g className="splice-node-layer">
+          {effectiveComponents
+            .filter((comp) => comp.kind === 'splice-node')
+            .map((comp) => (
+              <Component25D
+                key={comp.id}
+                component={comp}
+                locale={locale}
+                theme={roomNightMode ? 'dark' : theme}
+                standardSpec={standardSpec}
+                view3d={view3dState}
+                mcbClosed={mcbClosed}
+                switchStates={switchStates}
+                pendingPin={pendingPin}
+                isSelected={selectedComponentId === comp.id}
+                isPhaseLive={
+                  anyLiveBreaker &&
+                  !sim.mcbTripped &&
+                  comp.pins.some((p) =>
+                    sim.livePhaseNodes.includes(`${comp.id}:${p.id}`),
+                  )
+                }
+                faultPins={faultPins}
+                guidedPins={guidedPins}
+                editLayoutMode={editLayoutMode}
+                isCustom={customCompIds.has(comp.id)}
+                onPinClick={onBoardPinClick}
+                onPinHover={(compId, pinId) =>
+                  setHoveredPin(pinId ? { componentId: compId, pinId } : null)
+                }
+                onToggleMcb={toggleMcb}
+                onToggleSwitch={toggleSwitch}
+                onSelectComponent={(compId) => {
+                  setSelectedWireId(null)
+                  selectComponent(compId)
+                }}
+                onStartDrag={handleStartDrag}
+                onRemoveCustom={removeSpliceNode}
+              />
+            ))}
+        </g>
+
         {/* Top-most Interactive Pin Hit-Target Layer (ensures occupied pins can always be coupled/looped without hitting existing wires) */}
         {!editLayoutMode && (
           <g className="pin-hit-layer">
-            {effectiveComponents.map((comp) => {
+            {effectiveComponents
+              .filter(
+                (comp) =>
+                  comp.kind !== 'splice-node' ||
+                  Boolean(pendingPin) ||
+                  testpenMode ||
+                  multimeterMode,
+              )
+              .map((comp) => {
               const lift = getPinLiftOffset(comp.kind, view3dState, comp.x + comp.width / 2)
               return comp.pins.map((pin) => {
                 const cx = comp.x + pin.dx + lift.dx
@@ -5013,6 +5083,48 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               ? `⚡ ${standardSpec.voltage}V`
               : '0V'}
           </span>
+          <button
+            id="btn-splice-selected-wire"
+            type="button"
+            className="ctx-btn ctx-btn-primary"
+            title={
+              locale === 'en'
+                ? 'Insert a cable splice / branch node (T-Joint, Pig Tail, Western Union, or Wago) on this wire'
+                : 'Buat titik sambungan / cabang kabel (Sambungan T, Ekor Babi, Puntir Lurus, atau Wago)'
+            }
+            onClick={() => {
+              const p1 = getPinCoords(
+                effectiveComponents,
+                selectedWire.fromComponentId,
+                selectedWire.fromPinId,
+                view3dState,
+              )
+              const p2 = getPinCoords(
+                effectiveComponents,
+                selectedWire.toComponentId,
+                selectedWire.toPinId,
+                view3dState,
+              )
+              const pt =
+                lastWireClickPos ??
+                (p1 && p2
+                  ? { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+                  : { x: 420, y: 240 })
+              const newId = spliceWire(selectedWire.id, pt, 't-joint', 'tape')
+              setSelectedWireId(null)
+              if (newId) {
+                pushToast(
+                  locale === 'en'
+                    ? '✓ Splice node created! Pick splice type or pull a new branch wire.'
+                    : '✓ Titik sambungan dibuat! Pilih jenis sambungan atau tarik kabel cabang.',
+                  'success',
+                )
+              }
+            }}
+          >
+            <GitBranch size={12} />
+            <span>{locale === 'en' ? 'Branch / Splice' : 'Cabang / Splice'}</span>
+          </button>
           <div
             className="wire-swatch-group"
             aria-label={locale === 'en' ? 'Quick wire recolor' : 'Ganti warna kabel cepat'}
@@ -5077,7 +5189,202 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         </div>
       )}
 
-      {!pendingPin && !selectedWire && selectedComp && (
+      {!pendingPin && !selectedWire && selectedComp && selectedComp.kind === 'splice-node' && (() => {
+        const activeSpliceType: SpliceType = selectedComp.spliceType ?? 't-joint'
+        const activeSpliceCover: SpliceCover = selectedComp.spliceCover ?? 'tape'
+        const isSpliceLive =
+          anyLiveBreaker &&
+          !sim.mcbTripped &&
+          sim.livePhaseNodes.includes(`${selectedComp.id}:J`)
+        const spliceOptions: {
+          id: SpliceType
+          titleEn: string
+          titleId: string
+          subEn: string
+          subId: string
+        }[] = [
+          {
+            id: 't-joint',
+            titleEn: 'T-Joint',
+            titleId: 'Sambungan T',
+            subEn: 'Branch off main line',
+            subId: 'Cabang tengah kabel',
+          },
+          {
+            id: 'pig-tail',
+            titleEn: 'Pig Tail',
+            titleId: 'Ekor Babi',
+            subEn: 'Twist 2–3 ends + Lasdop',
+            subId: 'Puntir ujung + Lasdop',
+          },
+          {
+            id: 'western-union',
+            titleEn: 'Western Union',
+            titleId: 'Puntir Lurus',
+            subEn: 'Strong inline splice',
+            subId: 'Sambung lurus kuat',
+          },
+          {
+            id: 'wago',
+            titleEn: 'Wago Connector',
+            titleId: 'Konektor Wago',
+            subEn: '3-Port lever clamp',
+            subId: 'Klip tuas 3-Port',
+          },
+        ]
+        const coverOptions: { id: SpliceCover; labelEn: string; labelId: string }[] = [
+          { id: 'tape', labelEn: 'Tape', labelId: 'Isolasi' },
+          { id: 'lasdop', labelEn: 'Lasdop', labelId: 'Lasdop' },
+          { id: 'bare', labelEn: 'Bare Copper', labelId: 'Tembaga' },
+        ]
+
+        return (
+          <div
+            id="splice-config-popover"
+            className="splice-config-popover"
+            role="dialog"
+            aria-label={locale === 'en' ? 'Cable Splice Options' : 'Pilihan Sambungan Kabel'}
+          >
+            <div className="splice-popover-head">
+              <div className="splice-popover-title-wrap">
+                <span className="splice-popover-title">
+                  {locale === 'en' ? 'Cable Splice' : 'Sambungan Kabel (Splice)'}
+                </span>
+                <span
+                  className={
+                    isSpliceLive
+                      ? 'floating-volt-badge floating-volt-live'
+                      : 'floating-volt-badge'
+                  }
+                >
+                  {isSpliceLive ? `⚡ ${standardSpec.voltage}V` : '0V'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ctx-icon-close"
+                onClick={() => selectComponent(null)}
+                aria-label={locale === 'en' ? 'Close splice popover' : 'Tutup pilihan sambungan'}
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <p className="splice-popover-subtitle">
+              {locale === 'en'
+                ? 'Choose real-world splice style:'
+                : 'Pilih jenis sambungan kabel:'}
+            </p>
+
+            <div className="splice-type-grid" role="radiogroup" aria-label="Splice type">
+              {spliceOptions.map((opt) => {
+                const isActive = activeSpliceType === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    id={`btn-splice-type-${opt.id}`}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    className={`splice-type-card ${isActive ? 'is-active' : ''}`}
+                    onClick={() =>
+                      updateSpliceConfig(selectedComp.id, { spliceType: opt.id })
+                    }
+                  >
+                    {isActive && (
+                      <span className="splice-type-check" aria-hidden="true">
+                        <Check size={10} />
+                      </span>
+                    )}
+                    <div className="splice-type-icon">
+                      <SpliceCardIconSvg type={opt.id} />
+                    </div>
+                    <span className="splice-type-name">
+                      {locale === 'en' ? opt.titleEn : opt.titleId}
+                    </span>
+                    <span className="splice-type-sub">
+                      {locale === 'en' ? opt.subEn : opt.subId}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {activeSpliceType === 'wago' ? (
+              <div className="splice-wago-note">
+                {locale === 'en'
+                  ? '✓ Pre-insulated translucent housing (IEC safe)'
+                  : '✓ Rumah polikarbonat terisolasi otomatis (aman IEC)'}
+              </div>
+            ) : (
+              <div className="splice-cover-segmented" role="radiogroup" aria-label="Splice insulation">
+                {coverOptions.map((cov) => {
+                  const isActive = activeSpliceCover === cov.id
+                  return (
+                    <button
+                      key={cov.id}
+                      id={`btn-splice-cover-${cov.id}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      className={`splice-cover-btn ${isActive ? 'is-active' : ''} ${cov.id === 'bare' ? 'is-bare' : ''}`}
+                      onClick={() =>
+                        updateSpliceConfig(selectedComp.id, { spliceCover: cov.id })
+                      }
+                    >
+                      {locale === 'en' ? cov.labelEn : cov.labelId}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="splice-popover-footer">
+              <button
+                id="btn-splice-branch"
+                type="button"
+                className="ctx-btn ctx-btn-primary splice-branch-cta"
+                onClick={() => {
+                  startBranchFromSplice(selectedComp.id)
+                  pushToast(
+                    locale === 'en'
+                      ? `⚡ Click any target terminal (e.g. Wall Socket L) to complete branch from ${selectedComp.tag}`
+                      : `⚡ Klik pin tujuan (mis. Stop Kontak L) untuk menyelesaikan cabang dari ${selectedComp.tag}`,
+                    'info',
+                  )
+                }}
+              >
+                <GitBranch size={13} />
+                <span>
+                  {locale === 'en' ? 'Pull Branch Wire' : 'Tarik Kabel Cabang'}
+                </span>
+              </button>
+              <button
+                id="btn-splice-remove"
+                type="button"
+                className="ctx-btn ctx-btn-danger"
+                title={
+                  locale === 'en'
+                    ? 'Remove splice (automatically reconnects 2-wire inline joints)'
+                    : 'Hapus sambungan (otomatis menyambung kembali jika hanya 2 segmen)'
+                }
+                onClick={() => {
+                  removeSpliceNode(selectedComp.id)
+                  pushToast(
+                    locale === 'en' ? '✓ Splice removed' : '✓ Sambungan dihapus',
+                    'info',
+                  )
+                }}
+              >
+                <Trash2 size={12} />
+                <span>{locale === 'en' ? 'Remove' : 'Hapus'}</span>
+              </button>
+            </div>
+          </div>
+        )
+      })()}
+
+      {!pendingPin && !selectedWire && selectedComp && selectedComp.kind !== 'splice-node' && (
         <div
           id="component-action-bar"
           className="board-floating-bar"
@@ -5302,6 +5609,65 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               ))}
             </select>
           )}
+          {selectedComp.kind === 'junction-box' && (() => {
+            const curTdosStyle: TdosStyle = selectedComp.tdosStyle ?? 'pig-tail'
+            const curTdosXray = selectedComp.tdosXray ?? true
+            return (
+              <div className="tdos-inline-controls">
+                <div className="tdos-style-pills" role="radiogroup" aria-label="T-Dos internal splice style">
+                  <button
+                    id="btn-tdos-style-pigtail"
+                    type="button"
+                    role="radio"
+                    aria-checked={curTdosStyle === 'pig-tail'}
+                    className={`ctx-btn ${curTdosStyle === 'pig-tail' ? 'ctx-btn-primary' : ''}`}
+                    onClick={() =>
+                      updateTdosConfig(selectedComp.id, { tdosStyle: 'pig-tail' })
+                    }
+                  >
+                    <span>Pig Tail + Lasdop</span>
+                  </button>
+                  <button
+                    id="btn-tdos-style-wago"
+                    type="button"
+                    role="radio"
+                    aria-checked={curTdosStyle === 'wago'}
+                    className={`ctx-btn ${curTdosStyle === 'wago' ? 'ctx-btn-primary' : ''}`}
+                    onClick={() =>
+                      updateTdosConfig(selectedComp.id, { tdosStyle: 'wago' })
+                    }
+                  >
+                    <span>Wago 3-Port</span>
+                  </button>
+                </div>
+                <button
+                  id="btn-tdos-xray"
+                  type="button"
+                  className={curTdosXray ? 'ctx-btn ctx-btn-mode-active' : 'ctx-btn'}
+                  aria-pressed={curTdosXray}
+                  onClick={() =>
+                    updateTdosConfig(selectedComp.id, { tdosXray: !curTdosXray })
+                  }
+                  title={
+                    locale === 'en'
+                      ? 'Toggle X-Ray translucent cover to inspect internal splices'
+                      : 'Buka/tutup penutup transparan (X-Ray) untuk melihat sambungan di dalam T-Dos'
+                  }
+                >
+                  {curTdosXray ? <Eye size={12} /> : <EyeOff size={12} />}
+                  <span>
+                    {locale === 'en'
+                      ? curTdosXray
+                        ? 'X-Ray Open'
+                        : 'Cover Closed'
+                      : curTdosXray
+                        ? 'Tutup X-Ray'
+                        : 'Buka X-Ray'}
+                  </span>
+                </button>
+              </div>
+            )
+          })()}
           {canSwapSelected && (
             <button
               id="btn-duplicate-component"

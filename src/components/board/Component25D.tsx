@@ -13,6 +13,7 @@ import {
   type View3DState,
 } from '../../utils/extrude3d'
 import { ExtraHardware25D } from './ExtraHardware25D'
+import { SpliceNodeBoardSvg } from './SpliceVisualSvg'
 
 interface Component25DProps {
   component: BoardComponentDef
@@ -165,6 +166,103 @@ export const Component25D = memo(function Component25D({
     proj.is3D && kind === 'lamp'
       ? buildBox3DWalls(width - 32, 23, proj.liftX, proj.liftY, 6)
       : null
+
+  if (kind === 'splice-node') {
+    const splicePin = pins[0]
+    const pinKeyStr = splicePin ? `${id}:${splicePin.id}` : `${id}:J`
+    const isFault = faultPins.includes(pinKeyStr)
+    const isGuided = guidedPins.includes(pinKeyStr)
+    const isPending =
+      pendingPin?.componentId === id && pendingPin?.pinId === (splicePin?.id ?? 'J')
+
+    return (
+      <g
+        transform={`translate(${x}, ${y})`}
+        className="board-comp board-splice-node"
+        data-component-id={id}
+        style={{ cursor: editLayoutMode ? 'grab' : 'pointer' }}
+        onPointerDown={(e) => {
+          if (editLayoutMode && onStartDrag) {
+            e.stopPropagation()
+            onStartDrag(id, e)
+          }
+        }}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (editLayoutMode) return
+          if (pendingPin) {
+            onPinClick(id, splicePin?.id ?? 'J')
+          } else {
+            onSelectComponent(id)
+          }
+        }}
+      >
+        <g transform={proj.is3D ? `translate(${proj.liftX}, ${proj.liftY})` : undefined}>
+          {/* Invisible comfortable hit area for easy tap on mobile & desktop */}
+          <circle cx={24} cy={24} r={22} fill="transparent" />
+          <SpliceNodeBoardSvg
+            spliceType={component.spliceType ?? 't-joint'}
+            spliceCover={component.spliceCover ?? 'tape'}
+            wireType={component.spliceWireType ?? 'L1'}
+            isPhaseLive={isPhaseLive}
+            isSelected={isSelected || isPending}
+            tag={tag}
+            locale={locale}
+          />
+          {(isFault || isGuided || isPending) && (
+            <circle
+              cx={24}
+              cy={24}
+              r={21}
+              fill="none"
+              stroke={isPending ? '#F59E0B' : isFault ? '#EF4444' : '#3B82F6'}
+              strokeWidth={2.2}
+              strokeDasharray="5 3"
+              pointerEvents="none"
+            />
+          )}
+          {/* Interactive pin hook for Testpen / AVO Meter / Dragging wire */}
+          {splicePin && (
+            <circle
+              cx={splicePin.dx}
+              cy={splicePin.dy}
+              r={10}
+              fill="transparent"
+              data-pin-key={pinKeyStr}
+              onPointerEnter={() => onPinHover?.(id, splicePin.id)}
+              onPointerLeave={() => onPinHover?.(id, null)}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (editLayoutMode) return
+                if (pendingPin) {
+                  onPinClick(id, splicePin.id)
+                } else {
+                  onSelectComponent(id)
+                }
+              }}
+            />
+          )}
+          {editLayoutMode && isCustom && onRemoveCustom && (
+            <g
+              transform="translate(46, 2)"
+              onClick={(e) => {
+                e.stopPropagation()
+                onRemoveCustom(id)
+              }}
+              style={{ cursor: 'pointer' }}
+              role="button"
+              aria-label={`Remove ${tag}`}
+            >
+              <circle r={10} fill="#DC2626" stroke="#FFFFFF" strokeWidth={1.6} />
+              <text x={0} y={3.5} textAnchor="middle" fill="#FFFFFF" fontSize={12} fontWeight={700}>
+                ×
+              </text>
+            </g>
+          )}
+        </g>
+      </g>
+    )
+  }
 
   return (
     <g

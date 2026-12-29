@@ -675,23 +675,149 @@ export function ExtraHardware25D({
   }
 
   if (kind === 'junction-box') {
+    const tdosXray = component.tdosXray ?? true
+    const tdosStyle = component.tdosStyle ?? 'pig-tail'
     return (
       <>
+        {/* 4 IP55 Rubber Conduit Entry Glands */}
+        <rect x={-5} y={height / 2 - 12} width={8} height={24} rx={3} fill="#64748B" stroke="#334155" strokeWidth={1} />
+        <rect x={width - 3} y={height / 2 - 12} width={8} height={24} rx={3} fill="#64748B" stroke="#334155" strokeWidth={1} />
+        <rect x={width / 2 - 12} y={-5} width={24} height={8} rx={3} fill="#64748B" stroke="#334155" strokeWidth={1} />
+        <rect x={width / 2 - 12} y={height - 3} width={24} height={8} rx={3} fill="#64748B" stroke="#334155" strokeWidth={1} />
+
+        {/* Main IP55 Outer Housing */}
         <rect
           width={width}
           height={height}
           rx={14}
-          fill="url(#breakerBody)"
-          stroke={isSelected ? '#FACC15' : '#64748B'}
-          strokeWidth={isSelected ? 2.2 : 1.5}
+          fill="#E2E8F0"
+          stroke={isSelected ? '#2563EB' : '#64748B'}
+          strokeWidth={isSelected ? 2.4 : 1.6}
         />
-        {/* Internal isolated L and N busbars */}
-        <line x1={30} y1={20} x2={114} y2={20} stroke="#D97706" strokeWidth={2.5} strokeDasharray="4 3" />
-        <line x1={30} y1={92} x2={114} y2={92} stroke="#0284C7" strokeWidth={2.5} strokeDasharray="4 3" />
-        <rect x={28} y={42} width={width - 56} height={28} rx={6} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
-        <text x={width / 2} y={59} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={9.5} fontWeight={700}>
-          {tag} · T-DOS
-        </text>
+        {/* Recessed Inner Chamber */}
+        <rect
+          x={10}
+          y={10}
+          width={width - 20}
+          height={height - 20}
+          rx={9}
+          fill={tdosXray ? '#F8FAFC' : '#CBD5E1'}
+          stroke="#94A3B8"
+          strokeWidth={1.1}
+        />
+
+        {/* Corner Lid Screws */}
+        {[
+          [16, 16],
+          [width - 16, 16],
+          [16, height - 16],
+          [width - 16, height - 16],
+        ].map(([sx, sy]) => (
+          <g key={`${sx}-${sy}`}>
+            <circle cx={sx} cy={sy} r={3.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.8} />
+            <line x1={sx - 2} y1={sy - 2} x2={sx + 2} y2={sy + 2} stroke="#334155" strokeWidth={0.9} />
+          </g>
+        ))}
+
+        {tdosXray ? (
+          /* X-RAY / OPEN COVER VIEW: Reveals real internal Phase & Neutral splices */
+          <g>
+            {/* Internal Phase Jumper (L1 <-> L2) */}
+            <path
+              d={`M 30 20 C 44 20, 48 40, ${width / 2} 40 C ${width - 48} 40, ${width - 44} 20, 114 20`}
+              fill="none"
+              stroke={isPhaseLive ? '#D97706' : '#92400E'}
+              strokeWidth={3.2}
+              strokeLinecap="round"
+            />
+            {/* Internal Neutral Jumper (N1 <-> N2) */}
+            <path
+              d={`M 30 92 C 44 92, 48 72, ${width / 2} 72 C ${width - 48} 72, ${width - 44} 92, 114 92`}
+              fill="none"
+              stroke="#0284C7"
+              strokeWidth={3.2}
+              strokeLinecap="round"
+            />
+
+            {tdosStyle === 'wago' ? (
+              /* Internal WAGO 3-Port Orange Lever Connectors (Phase & Neutral) */
+              <g>
+                {/* Phase Wago */}
+                <g transform={`translate(${width / 2 - 19}, 29)`}>
+                  <rect width={38} height={20} rx={4} fill="#FFFFFF" stroke="#64748B" strokeWidth={1.1} />
+                  <rect x={4} y={13} width={30} height={4} rx={1} fill="#D97706" />
+                  {[5, 15, 25].map((wx) => (
+                    <rect key={wx} x={wx} y={3} width={8} height={9} rx={1.5} fill="#F97316" stroke="#C2410C" strokeWidth={0.7} />
+                  ))}
+                </g>
+                {/* Neutral Wago */}
+                <g transform={`translate(${width / 2 - 19}, 63)`}>
+                  <rect width={38} height={20} rx={4} fill="#FFFFFF" stroke="#64748B" strokeWidth={1.1} />
+                  <rect x={4} y={13} width={30} height={4} rx={1} fill="#0284C7" />
+                  {[5, 15, 25].map((wx) => (
+                    <rect key={wx} x={wx} y={3} width={8} height={9} rx={1.5} fill="#F97316" stroke="#C2410C" strokeWidth={0.7} />
+                  ))}
+                </g>
+              </g>
+            ) : (
+              /* Internal Pig Tail + Color-Coded Lasdop Twist Caps */
+              <g>
+                {/* Phase Pig Tail + Red Lasdop */}
+                <g transform={`translate(${width / 2 - 12}, 28)`}>
+                  <path d="M 4 19 L 7 4 Q 12 1 17 4 L 20 19 Z" fill="#EF4444" stroke="#B91C1C" strokeWidth={1.1} />
+                  <line x1={12} y1={4} x2={12} y2={17} stroke="#FCA5A5" strokeWidth={1.2} />
+                  <rect x={3} y={17} width={18} height={3.5} rx={1.5} fill="#B91C1C" />
+                </g>
+                {/* Neutral Pig Tail + Blue Lasdop */}
+                <g transform={`translate(${width / 2 - 12}, 62)`}>
+                  <path d="M 4 19 L 7 4 Q 12 1 17 4 L 20 19 Z" fill="#2563EB" stroke="#1D4ED8" strokeWidth={1.1} />
+                  <line x1={12} y1={4} x2={12} y2={17} stroke="#93C5FD" strokeWidth={1.2} />
+                  <rect x={3} y={17} width={18} height={3.5} rx={1.5} fill="#1D4ED8" />
+                </g>
+              </g>
+            )}
+
+            {/* Translucent Slid-Aside Glassmorphic Lid Overlay */}
+            <rect
+              x={width * 0.56}
+              y={14}
+              width={width * 0.42}
+              height={height - 28}
+              rx={9}
+              fill="rgba(226, 232, 240, 0.42)"
+              stroke="#94A3B8"
+              strokeWidth={1}
+              strokeDasharray="3 2"
+              pointerEvents="none"
+            />
+            {/* Compact top badge */}
+            <rect x={width / 2 - 36} y={49} width={72} height={14} rx={7} fill="rgba(255,255,255,0.9)" stroke="#CBD5E1" strokeWidth={0.8} />
+            <text x={width / 2} y={59} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={7.8} fontWeight={700}>
+              {tdosStyle === 'wago' ? `${tag} · WAGO` : `${tag} · LASDOP`}
+            </text>
+          </g>
+        ) : (
+          /* CLOSED COVER VIEW */
+          <g>
+            <rect
+              x={14}
+              y={14}
+              width={width - 28}
+              height={height - 28}
+              rx={8}
+              fill="url(#breakerBody)"
+              stroke="#94A3B8"
+              strokeWidth={1.2}
+            />
+            <rect x={28} y={40} width={width - 56} height={32} rx={7} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1} />
+            <text x={width / 2} y={54} textAnchor="middle" fill="#0F172A" fontFamily="JetBrains Mono, monospace" fontSize={9.2} fontWeight={700}>
+              {tag} · T-DOS
+            </text>
+            <text x={width / 2} y={66} textAnchor="middle" fill="#64748B" fontFamily="Inter, sans-serif" fontSize={7.5} fontWeight={600}>
+              IP55 · {tdosStyle === 'wago' ? 'Wago 3P' : 'Pig Tail'}
+            </text>
+          </g>
+        )}
       </>
     )
   }

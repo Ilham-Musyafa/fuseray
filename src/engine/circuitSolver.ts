@@ -1112,7 +1112,8 @@ export function solveCircuit(
       comp.kind === 'rcbo' ||
       comp.kind === 'fuse-box' ||
       comp.kind === 'kwh-meter' ||
-      comp.kind === 'spd-1p'
+      comp.kind === 'spd-1p' ||
+      comp.kind === 'splice-node'
     ) {
       continue
     }
@@ -1187,6 +1188,118 @@ export function solveCircuit(
         pinKey(lampsAlwaysLive[0].id, 'L'),
       ],
     })
+  }
+
+  // 3b. Socket Wired in Series After Light Switch Detection (PUIL / IEC: wall sockets must branch Phase BEFORE light switches)
+  if (!shortCircuit) {
+    const wallSockets = components.filter((c) => isSocketKind(c.kind))
+    if (wallSockets.length > 0) {
+      const allSwitchesOn: Record<string, boolean> = {}
+      const fullDimmers: Record<string, number> = {}
+      const allSmartPowered = new Set<string>()
+      for (const comp of components) {
+        if (comp.kind === 'switch-series') {
+          allSwitchesOn[`${comp.id}:1`] = true
+          allSwitchesOn[`${comp.id}:2`] = true
+        } else if (comp.kind === 'switch-triple') {
+          allSwitchesOn[`${comp.id}:1`] = true
+          allSwitchesOn[`${comp.id}:2`] = true
+          allSwitchesOn[`${comp.id}:3`] = true
+        } else if (comp.kind === 'switch-dimmer') {
+          allSwitchesOn[comp.id] = true
+          fullDimmers[comp.id] = 100
+        } else if (
+          comp.kind.startsWith('switch-') ||
+          comp.kind === 'timer-h3cr'
+        ) {
+          allSwitchesOn[comp.id] = true
+          allSmartPowered.add(comp.id)
+        }
+      }
+      const adjMcbOnSwitchesOn = buildConductiveGraph(
+        components,
+        wires,
+        true,
+        allSwitchesOn,
+        false,
+        new Set(),
+        false,
+        true,
+        allSmartPowered,
+        undefined,
+        undefined,
+        fullDimmers,
+      )
+      const phaseAllSwOn = computePhaseSets(adjMcbOnSwitchesOn).phaseNodes
+
+      const controllingSwitch = components.find(
+        (c) =>
+          (c.kind.startsWith('switch-') || c.kind === 'timer-h3cr') &&
+          c.pins.some((p) => phaseAllSwOff.has(pinKey(c.id, p.id))) &&
+          c.pins.some(
+            (p) =>
+              phaseAllSwOn.has(pinKey(c.id, p.id)) &&
+              !phaseAllSwOff.has(pinKey(c.id, p.id)),
+          ),
+      )
+      const firstMcb = mcbs[0]
+      const mcbOutPinId = firstMcb ? (firstMcb.kind === 'mcb-3p' ? 'T1' : 'OUT') : 'OUT'
+      const branchPinKey =
+        controllingSwitch
+          ? pinKey(
+              controllingSwitch.id,
+              controllingSwitch.pins.find((p) =>
+                phaseAllSwOff.has(pinKey(controllingSwitch.id, p.id)),
+              )?.id ?? controllingSwitch.pins[0]?.id ?? 'IN',
+            )
+          : firstMcb
+            ? pinKey(firstMcb.id, mcbOutPinId)
+            : pinKey(supplyId, 'L')
+
+      for (const sock of wallSockets) {
+        const sockL = pinKey(sock.id, 'L')
+        const sockN = pinKey(sock.id, 'N')
+        const switchedOnL = phaseAllSwOn.has(sockL) !== phaseAllSwOff.has(sockL)
+        const switchedOnN = phaseAllSwOn.has(sockN) !== phaseAllSwOff.has(sockN)
+        if (!switchedOnL && !switchedOnN) continue
+
+        const sockHotPin = switchedOnL ? sockL : sockN
+        const swLabel = controllingSwitch ? controllingSwitch.tag : 'Switch'
+        const affected = [branchPinKey, sockHotPin]
+        if (firstMcb && branchPinKey !== pinKey(firstMcb.id, mcbOutPinId)) {
+          affected.unshift(pinKey(firstMcb.id, mcbOutPinId))
+        }
+        violations.push({
+          code: 'SOCKET_SWITCHED_SERIES',
+          severity: 'warning',
+          titleEn: `Wall Socket Wired in Series After Switch (${sock.tag})`,
+          titleId: `Stop Kontak Seri di Output Saklar (${sock.tag})`,
+          detailEn: `${sock.tag} takes Phase from the switched output of ${swLabel}, so turning off the light switch also cuts power to your wall socket! Branch Phase BEFORE the switch using a T-Joint cable splice (click the Phase wire) or a T-Dos junction box so ${sock.tag} stays live at ${supplyVoltage}V.`,
+          detailId: `Stop kontak ${sock.tag} mengambil Fasa dari keluaran saklar ${swLabel}, sehingga saat lampu dimatikan stop kontak ikut mati! Cabangkan Fasa SEBELUM saklar memakai Sambungan T (klik kabel Fasa) atau Kotak Sambung T-Dos agar ${sock.tag} tetap hidup ${supplyVoltage}V.`,
+          affectedPins: Array.from(new Set(affected)),
+        })
+      }
+    }
+  }
+
+  // 3c. Uninsulated / Bare Copper Live Splice Safety Notice (PUIL / IEC insulation rule)
+  if (anyMcbStillClosed && !shortCircuit) {
+    for (const comp of components) {
+      if (comp.kind !== 'splice-node') continue
+      if (comp.spliceType === 'wago') continue
+      if (comp.spliceCover !== 'bare') continue
+      const jKey = pinKey(comp.id, 'J')
+      if (!phaseNodes.has(jKey)) continue
+      violations.push({
+        code: 'UNINSULATED_SPLICE',
+        severity: 'warning',
+        titleEn: `Exposed Live Copper Splice (${comp.tag})`,
+        titleId: `Sambungan Tembaga Bertegangan Terbuka (${comp.tag})`,
+        detailEn: `Live cable splice ${comp.tag} (${supplyVoltage}V) is uncovered (bare copper). Click ${comp.tag} and wrap it with Electrical Tape or a Lasdop twist cap to prevent electric shock and short circuits.`,
+        detailId: `Sambungan kabel ${comp.tag} (${supplyVoltage}V) masih terbuka tanpa isolasi. Klik ${comp.tag} lalu tutup dengan Isolasi Lakban atau Lasdop agar aman dari sentuhan & korsleting.`,
+        affectedPins: [jKey],
+      })
+    }
   }
 
   const hasWireOnPin = (compId: string, pinId: string) =>

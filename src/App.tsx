@@ -80,7 +80,7 @@ import {
 import { solveCircuit } from './engine/circuitSolver'
 import { EXERCISES, TRANSLATIONS, WIRE_SPECS } from './i18n/translations'
 import { DEFAULT_WIRE_COLORS, useLabStore } from './store/useLabStore'
-import type { CircuitLoadoutJson } from './types/circuit'
+import type { BoardComponentDef, CircuitLoadoutJson } from './types/circuit'
 import {
   deleteSavedProject,
   listSavedProjects,
@@ -116,6 +116,7 @@ export function App() {
     componentSwaps,
     wattageOverrides,
     socketAppliances,
+    tdosOverrides,
     extraRails,
     switchStates,
     selectedComponentId,
@@ -321,6 +322,7 @@ export function App() {
       dimmerLevels,
       impulseStates,
       socketAppliances,
+      tdosOverrides,
       extraRails,
       switchStates,
       torTripped,
@@ -342,6 +344,7 @@ export function App() {
       dimmerLevels,
       impulseStates,
       socketAppliances,
+      tdosOverrides,
       extraRails,
       switchStates,
       torTripped,
@@ -547,23 +550,32 @@ export function App() {
   const t = TRANSLATIONS[locale]
   const currentLayout = LIGHTING_LAYOUTS[activeExercise]
   const activeComponents = useMemo(() => {
+    const applyTdos = (c: BoardComponentDef): BoardComponentDef => {
+      const ov = tdosOverrides[c.id]
+      if (!ov || c.kind !== 'junction-box') return c
+      return {
+        ...c,
+        ...(ov.tdosStyle !== undefined ? { tdosStyle: ov.tdosStyle } : {}),
+        ...(ov.tdosXray !== undefined ? { tdosXray: ov.tdosXray } : {}),
+      }
+    }
     const isFullCustomBoard = customComponents.some(
       (c) => c.kind === 'supply' || c.kind === 'supply-3p',
     )
     if (isFullCustomBoard) {
       return customComponents.map((c) => {
         const w = wattageOverrides[c.id]
-        return w !== undefined ? { ...c, watts: w } : c
+        return applyTdos(w !== undefined ? { ...c, watts: w } : c)
       })
     }
     const base = currentLayout.components.map((c) => {
       const swapId = componentSwaps[c.id]
       const swapped = swapId ? (swapComponentWithCatalog(c, swapId) ?? c) : c
       const w = wattageOverrides[c.id]
-      return w !== undefined ? { ...swapped, watts: w } : swapped
+      return applyTdos(w !== undefined ? { ...swapped, watts: w } : swapped)
     })
-    return [...base, ...customComponents]
-  }, [currentLayout.components, componentSwaps, wattageOverrides, customComponents])
+    return [...base, ...customComponents.map(applyTdos)]
+  }, [currentLayout.components, componentSwaps, wattageOverrides, customComponents, tdosOverrides])
 
   const supplyVoltage = REGIONAL_STANDARDS[regionalStandard].voltage
 
@@ -1097,6 +1109,7 @@ export function App() {
           isCollapsed={mentorCollapsed}
           onToggleCollapse={() => setMentorCollapsed((v) => !v)}
           onOpenAgenticWeb={() => setAgenticWebOpen(true)}
+          onJumpToBoard={() => setMobileView('board')}
         />
 
         <ChunkErrorBoundary locale={locale}>

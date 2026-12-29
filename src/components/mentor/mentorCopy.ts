@@ -82,6 +82,16 @@ function deriveShortReason(v: SafetyViolation, locale: Locale): string {
       ? 'Total load exceeds MCB limit'
       : 'Beban melebihi batas aman MCB'
   }
+  if (code.includes('SOCKET_SWITCHED_SERIES')) {
+    return locale === 'en'
+      ? 'Socket turns off whenever light switch is OFF'
+      : 'Stop kontak ikut mati saat saklar lampu dimatikan'
+  }
+  if (code.includes('UNINSULATED_SPLICE')) {
+    return locale === 'en'
+      ? 'Exposed copper splice needs tape or Lasdop'
+      : 'Sambungan tembaga terbuka perlu isolasi / Lasdop'
+  }
   if (code.includes('NO_MCB') || code.includes('BYPASS')) {
     return locale === 'en'
       ? 'Power bypasses the main breaker'
@@ -100,6 +110,16 @@ function deriveShortReason(v: SafetyViolation, locale: Locale): string {
 
 function derivePuilRule(codeRaw: string, locale: Locale): string {
   const code = codeRaw.toUpperCase()
+  if (code.includes('SOCKET_SWITCHED_SERIES')) {
+    return locale === 'en'
+      ? 'IEC 60364-3 / PUIL 2011: General wall sockets must be fed from an unswitched Phase branch (before light switches) via a T-Joint or T-Dos junction box.'
+      : 'PUIL 2011 / IEC 60364: Stop kontak wajib dicabang paralel dari Fasa SEBELUM saklar lampu (via Sambungan T atau T-Dos) agar tidak ikut mati saat lampu dimatikan.'
+  }
+  if (code.includes('UNINSULATED_SPLICE')) {
+    return locale === 'en'
+      ? 'IEC 60364-5-52 / PUIL 2011: Every cable splice must be fully insulated with electrical tape, Lasdop twist caps, or a Wago lever connector inside an enclosure.'
+      : 'PUIL 2011 / IEC 60364: Setiap sambungan kabel wajib dibungkus Isolasi Lakban, Lasdop, atau Konektor Wago agar tidak menimbulkan bahaya setrum.'
+  }
   if (code.includes('SWITCHED_NEUTRAL') || code.includes('NEUTRAL_SWITCH')) {
     return locale === 'en'
       ? 'IEC 60364-5-53 / PUIL 2011 §5.3: Single-pole switches must only break the live (Phase) conductor.'
@@ -130,6 +150,60 @@ function deriveFallbackStepsForViolation(
   locale: Locale,
 ): { text: string; focusPins: string[] }[] {
   const code = v.code.toUpperCase()
+  if (code.includes('SOCKET_SWITCHED_SERIES')) {
+    return locale === 'en'
+      ? [
+          {
+            text: 'Disconnect the Phase wire going from the switch output (OUT) to the wall socket.',
+            focusPins: v.affectedPins,
+          },
+          {
+            text: 'Click the Phase wire BEFORE the switch (MCB OUT → Switch IN) and press "Branch / Splice" (T-Joint or Wago), or route through a T-Dos.',
+            focusPins: v.affectedPins.slice(0, 2),
+          },
+          {
+            text: 'Pull the new branch wire straight to the wall socket Phase (L) pin so it stays live at 230V even when the light is OFF.',
+            focusPins: v.affectedPins,
+          },
+        ]
+      : [
+          {
+            text: 'Lepas kabel Fasa stop kontak yang berasal dari keluaran saklar (OUT).',
+            focusPins: v.affectedPins,
+          },
+          {
+            text: 'Klik kabel Fasa SEBELUM saklar (MCB OUT → Saklar IN) lalu tekan "Cabang / Splice" (Sambungan T / Wago), atau gunakan Kotak Sambung T-Dos.',
+            focusPins: v.affectedPins.slice(0, 2),
+          },
+          {
+            text: 'Tarik kabel cabang baru ke pin Fasa (L) stop kontak agar tetap hidup 230V meski lampu dimatikan.',
+            focusPins: v.affectedPins,
+          },
+        ]
+  }
+  if (code.includes('UNINSULATED_SPLICE')) {
+    return locale === 'en'
+      ? [
+          {
+            text: 'Click the highlighted bare-copper splice node on the board.',
+            focusPins: v.affectedPins,
+          },
+          {
+            text: 'Select "Tape", "Lasdop", or switch to "Wago Connector" in the Cable Splice popover.',
+            focusPins: v.affectedPins,
+          },
+        ]
+      : [
+          {
+            text: 'Klik titik sambungan tembaga terbuka yang disorot di papan.',
+            focusPins: v.affectedPins,
+          },
+          {
+            text: 'Pilih pelindung "Isolasi", "Lasdop", atau ganti ke "Konektor Wago" di popover Sambungan Kabel.',
+            focusPins: v.affectedPins,
+          },
+        ]
+  }
   if (code.includes('NO_PE') || code.includes('GROUND') || code.includes('EARTH')) {
     const isPanel =
       v.titleId.toLowerCase().includes('panel') ||
@@ -218,8 +292,12 @@ export function buildUnifiedIssueCards(
         step.focusPins.some((pin) => pinSet.has(pin)),
       )
 
-      const chosenSteps =
-        matchedSteps.length > 0
+      const hasDedicatedSteps =
+        v.code === 'SOCKET_SWITCHED_SERIES' || v.code === 'UNINSULATED_SPLICE'
+
+      const chosenSteps = hasDedicatedSteps
+        ? deriveFallbackStepsForViolation(v, locale)
+        : matchedSteps.length > 0
           ? matchedSteps.map((s) => ({
               text: humanizeElectricalCopy(
                 locale === 'en' ? s.actionEn : s.actionId,
