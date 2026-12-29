@@ -436,6 +436,79 @@ function MiniHardwarePreview({ kind }: { kind: ComponentKind }) {
           <rect x="46.5" y="47" width="3" height="5" rx="1" fill="#D97706" />
         </>
       )}
+      {kind === 'fuse-box' && (
+        <>
+          <rect x="24" y="5" width="48" height="58" rx="6" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="33" y="13" width="30" height="42" rx="4" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.2" />
+          <rect x="39" y="16" width="18" height="6" rx="1.5" fill="#CA8A04" />
+          <rect x="39" y="46" width="18" height="6" rx="1.5" fill="#CA8A04" />
+          <rect x="41" y="23" width="14" height="22" rx="2" fill="#0F172A" />
+          <line x1="48" y1="24" x2="48" y2="44" stroke="#F59E0B" strokeWidth="2" />
+        </>
+      )}
+      {kind === 'ballast' && (
+        <>
+          <rect x="8" y="16" width="80" height="36" rx="5" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.5" />
+          <rect x="22" y="21" width="52" height="26" rx="3" fill="#334155" />
+          <rect x="34" y="23" width="28" height="22" rx="2" fill="#B45309" stroke="#78350F" strokeWidth="1" />
+          <line x1="40" y1="24" x2="40" y2="44" stroke="#F59E0B" strokeWidth="1.2" opacity="0.6" />
+          <line x1="48" y1="24" x2="48" y2="44" stroke="#F59E0B" strokeWidth="1.2" opacity="0.6" />
+          <line x1="56" y1="24" x2="56" y2="44" stroke="#F59E0B" strokeWidth="1.2" opacity="0.6" />
+        </>
+      )}
+      {kind === 'starter-tl' && (
+        <>
+          <rect x="28" y="6" width="40" height="56" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect x="36" y="11" width="24" height="38" rx="11" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.3" />
+          <circle cx="48" cy="28" r="6" fill="#FB923C" />
+          <rect x="35" y="45" width="26" height="6" rx="1.5" fill="#94A3B8" />
+          <rect x="41" y="53" width="4" height="6" rx="1" fill="#64748B" />
+          <rect x="51" y="53" width="4" height="6" rx="1" fill="#64748B" />
+        </>
+      )}
+      {kind === 'lamp-exit' && (
+        <>
+          <rect x="10" y="14" width="76" height="40" rx="5" fill="#1E293B" stroke="#22C55E" strokeWidth="1.5" />
+          <rect x="15" y="19" width="66" height="30" rx="3" fill="#16A34A" />
+          <rect x="20" y="23" width="12" height="22" rx="1.5" fill="#FFFFFF" />
+          <text x="56" y="39" textAnchor="middle" fontSize="13" fontWeight="800" fill="#FFFFFF" letterSpacing="1">EXIT</text>
+        </>
+      )}
+      {kind === 'socket-double' && (
+        <>
+          <rect x="6" y="12" width="84" height="44" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          {[30, 66].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="34" r="14" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.3" />
+              <circle cx={cx - 5.5} cy="34" r="2.6" fill="#0F172A" />
+              <circle cx={cx + 5.5} cy="34" r="2.6" fill="#0F172A" />
+              <rect x={cx - 1.5} y="21" width="3" height="4" rx="0.8" fill="#D97706" />
+              <rect x={cx - 1.5} y="43" width="3" height="4" rx="0.8" fill="#D97706" />
+            </g>
+          ))}
+        </>
+      )}
+      {kind === 'socket-usb' && (
+        <>
+          <rect x="10" y="10" width="76" height="48" rx="7" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
+          <circle cx="33" cy="34" r="15" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.3" />
+          <circle cx="27.5" cy="34" r="2.6" fill="#0F172A" />
+          <circle cx="38.5" cy="34" r="2.6" fill="#0F172A" />
+          <rect x="55" y="18" width="24" height="32" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+          <rect x="59" y="24" width="16" height="6" rx="1.2" fill="#0F172A" />
+          <rect x="61" y="36" width="12" height="5" rx="2.5" fill="#0F172A" />
+          <circle cx="74" cy="21" r="2" fill="#22C55E" />
+        </>
+      )}
+      {kind === 'socket-ip66' && (
+        <>
+          <rect x="18" y="6" width="60" height="56" rx="8" fill="#334155" stroke="#475569" strokeWidth="1.6" />
+          <circle cx="48" cy="34" r="17" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.3" />
+          <circle cx="41.5" cy="34" r="3" fill="#0F172A" />
+          <circle cx="54.5" cy="34" r="3" fill="#0F172A" />
+          <rect x="24" y="12" width="48" height="44" rx="5" fill="#CBD5E1" fillOpacity="0.32" stroke="#E2E8F0" strokeWidth="1.1" />
+        </>
+      )}
       {kind === 'n-bus' && (
         <>
           <rect x="8" y="18" width="80" height="32" rx="6" fill="#0284C7" stroke="#0369A1" strokeWidth="1.5" />

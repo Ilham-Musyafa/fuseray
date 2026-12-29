@@ -1800,5 +1800,527 @@ export function ExtraHardware25D({
     )
   }
 
+  if (kind === 'fuse-box') {
+    return (
+      <>
+        {/* Porcelain / bakelite fuse carrier base */}
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#breakerBody)"
+          stroke={isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isSelected ? 2.4 : 1.35}
+        />
+        <rect
+          x={2}
+          y={2}
+          width={width - 4}
+          height={height - 4}
+          rx={8.5}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.85}
+          strokeWidth={1.1}
+        />
+        {/* Inner recessed ceramic channel */}
+        <rect
+          x={12}
+          y={28}
+          width={width - 24}
+          height={height - 56}
+          rx={6}
+          fill="#E2E8F0"
+          stroke="#64748B"
+          strokeWidth={1.1}
+        />
+        {/* Top & bottom brass lug plates */}
+        <rect x={28} y={32} width={width - 56} height={11} rx={2.5} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.8} />
+        <rect x={28} y={height - 43} width={width - 56} height={11} rx={2.5} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.8} />
+        {/* Cylindrical glass/ceramic patron fuse body */}
+        <rect
+          x={30}
+          y={45}
+          width={width - 60}
+          height={height - 90}
+          rx={4}
+          fill="#F8FAFC"
+          stroke="#64748B"
+          strokeWidth={1.2}
+        />
+        {/* Brass fuse endcaps */}
+        <rect x={30} y={45} width={width - 60} height={8} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
+        <rect x={30} y={height - 53} width={width - 60} height={8} rx={2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
+        {/* Internal melt-link wire visible through glass window */}
+        <rect x={38} y={55} width={width - 76} height={height - 110} rx={2} fill="#0F172A" opacity={0.85} />
+        <line
+          x1={width / 2}
+          y1={56}
+          x2={width / 2}
+          y2={height - 56}
+          stroke={isEnergized ? '#F59E0B' : '#CBD5E1'}
+          strokeWidth={2}
+          filter={isEnergized ? 'url(#ledGlowAmber)' : undefined}
+        />
+        {/* Specular glass reflection */}
+        <line x1={40.5} y1={56} x2={40.5} y2={height - 56} stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={1.2} />
+        {/* Rating badge */}
+        <rect x={16} y={height - 30} width={width - 32} height={14} rx={3.5} fill="#0F172A" />
+        <text
+          x={width / 2}
+          y={height - 20.5}
+          textAnchor="middle"
+          fill="#F8FAFC"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8}
+          fontWeight={800}
+        >
+          {tag} · 10A FUSE
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'ballast') {
+    return (
+      <>
+        {/* Laminated steel ballast enclosure */}
+        <rect
+          width={width}
+          height={height}
+          rx={8}
+          fill="url(#switchFrame)"
+          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#64748B'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.35}
+        />
+        <rect
+          x={2}
+          y={2}
+          width={width - 4}
+          height={height - 4}
+          rx={6.5}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.8}
+          strokeWidth={1}
+        />
+        {/* Mounting flanges left & right */}
+        {[8, width - 8].map((sx) => (
+          <circle key={sx} cx={sx} cy={14} r={3.2} fill="url(#brassScrew)" stroke="#78350F" strokeWidth={0.7} />
+        ))}
+        {/* Laminated iron core & copper winding window */}
+        <rect x={42} y={14} width={width - 84} height={46} rx={4} fill="#334155" stroke="#0F172A" strokeWidth={1.2} />
+        {[0, 1, 2, 3, 4].map((i) => (
+          <line key={i} x1={44} y1={20 + i * 8} x2={width - 44} y2={20 + i * 8} stroke="#475569" strokeWidth={1} />
+        ))}
+        {/* Exposed copper choke coil band */}
+        <rect x={56} y={18} width={width - 112} height={38} rx={3} fill="#B45309" stroke="#78350F" strokeWidth={0.9} />
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <line key={i} x1={60 + i * 5} y1={19} x2={60 + i * 5} y2={55} stroke="#F59E0B" strokeOpacity={0.55} strokeWidth={1.4} />
+        ))}
+        {/* Specular coil highlight */}
+        <rect x={58} y={20} width={6} height={34} rx={2} fill="#FEF3C7" opacity={0.28} />
+        {/* Status LED */}
+        <circle
+          cx={width - 20}
+          cy={14}
+          r={3.2}
+          fill={isEnergized ? '#22C55E' : '#64748B'}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        {/* Bottom rating plate */}
+        <rect x={14} y={height - 23} width={width - 28} height={15} rx={3.5} fill="#0F172A" />
+        <text
+          x={width / 2}
+          y={height - 12.8}
+          textAnchor="middle"
+          fill="#E2E8F0"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8}
+          fontWeight={700}
+        >
+          {tag} · BALLAST 36W
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'starter-tl') {
+    return (
+      <>
+        {/* Mounting collar base */}
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#breakerBody)"
+          stroke={isEnergized ? '#F59E0B' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.35}
+        />
+        <rect
+          x={2}
+          y={2}
+          width={width - 4}
+          height={height - 4}
+          rx={8.5}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.85}
+          strokeWidth={1}
+        />
+        {/* Recessed starter capsule */}
+        <rect
+          x={18}
+          y={12}
+          width={width - 36}
+          height={64}
+          rx={18}
+          fill="#E2E8F0"
+          stroke="#64748B"
+          strokeWidth={1.3}
+        />
+        <rect
+          x={23}
+          y={16}
+          width={10}
+          height={56}
+          rx={5}
+          fill="#FFFFFF"
+          opacity={0.62}
+        />
+        {/* Inner neon glow bulb visible inside rim */}
+        <circle
+          cx={width / 2}
+          cy={38}
+          r={11}
+          fill={isEnergized ? '#FB923C' : '#334155'}
+          stroke={isEnergized ? '#FED7AA' : '#64748B'}
+          strokeWidth={1.2}
+          filter={isEnergized ? 'url(#ledGlowAmber)' : undefined}
+        />
+        <circle cx={width / 2} cy={38} r={4.5} fill={isEnergized ? '#FEF08A' : '#64748B'} />
+        {/* Twist-lock aluminum collar */}
+        <rect x={16} y={66} width={width - 32} height={10} rx={2.5} fill="#94A3B8" stroke="#475569" strokeWidth={0.9} />
+        <text
+          x={width / 2}
+          y={59}
+          textAnchor="middle"
+          fill="#0F172A"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8}
+          fontWeight={800}
+        >
+          S10
+        </text>
+        <text
+          x={width / 2}
+          y={height - 23}
+          textAnchor="middle"
+          fill="#475569"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={7.5}
+          fontWeight={700}
+        >
+          {tag} · 4–65W
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'lamp-exit') {
+    return (
+      <>
+        {/* Aluminum ceiling/wall housing frame */}
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#castIronMotor)"
+          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.4}
+        />
+        {/* Backlit acrylic green EXIT sign face */}
+        <rect
+          x={8}
+          y={28}
+          width={width - 16}
+          height={52}
+          rx={6}
+          fill={isEnergized ? '#16A34A' : '#14532D'}
+          stroke={isEnergized ? '#86EFAC' : '#166534'}
+          strokeWidth={1.3}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        {/* Subtle glass sheen diagonal */}
+        <path d="M 10 30 L 68 30 L 24 78 L 10 78 Z" fill="#FFFFFF" opacity={isEnergized ? 0.14 : 0.05} />
+        {/* Running figure door pictogram + EXIT text */}
+        <rect x={18} y={36} width={22} height={36} rx={2} fill="#FFFFFF" opacity={0.95} />
+        <circle cx={29} cy={44} r={3.2} fill="#15803D" />
+        <path
+          d="M 24 52 L 29 48 L 35 53 M 29 48 L 28 58 L 23 65 M 28 58 L 35 64"
+          fill="none"
+          stroke="#15803D"
+          strokeWidth={2.3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <text
+          x={92}
+          y={61}
+          textAnchor="middle"
+          fill="#FFFFFF"
+          fontFamily="Google Sans, system-ui, sans-serif"
+          fontSize={22}
+          fontWeight={800}
+          letterSpacing={2}
+        >
+          EXIT
+        </text>
+        {/* Top battery charge indicator LED */}
+        <circle
+          cx={width - 16}
+          cy={14}
+          r={3.2}
+          fill={isEnergized ? '#22C55E' : '#F59E0B'}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : 'url(#ledGlowAmber)'}
+        />
+        <text
+          x={width / 2}
+          y={height - 6.5}
+          textAnchor="middle"
+          fill="#CBD5E1"
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={7.8}
+          fontWeight={700}
+        >
+          {tag} · {isEnergized ? '● AC + BATT' : 'BACKUP'}
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'socket-double') {
+    const wellCenters = [width * 0.29, width * 0.71]
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#switchFrame)"
+          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+        />
+        <rect
+          x={2}
+          y={2}
+          width={width - 4}
+          height={height - 4}
+          rx={8.5}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.85}
+          strokeWidth={1.1}
+        />
+        <rect
+          x={9}
+          y={36}
+          width={width - 18}
+          height={height - 46}
+          rx={6}
+          fill="#F8FAFC"
+          stroke="#CBD5E1"
+          strokeWidth={1}
+        />
+        {wellCenters.map((wx) => (
+          <g key={wx}>
+            <circle cx={wx} cy={69} r={24} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
+            <circle cx={wx} cy={69} r={19} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.8} />
+            <rect x={wx - 3.2} y={46.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
+            <rect x={wx - 3.2} y={84.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
+            <circle cx={wx - 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
+            <circle cx={wx + 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
+          </g>
+        ))}
+        <circle
+          cx={width - 14}
+          cy={44}
+          r={3.5}
+          fill={isEnergized ? '#22C55E' : '#94A3B8'}
+          stroke="#FFFFFF"
+          strokeWidth={0.9}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        <text
+          x={width / 2}
+          y={height - 13}
+          textAnchor="middle"
+          fill={isEnergized ? '#15803D' : '#475569'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.5}
+          fontWeight={700}
+        >
+          {tag} · 2×16A + PE
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'socket-usb') {
+    const wellX = 48
+    return (
+      <>
+        <rect
+          width={width}
+          height={height}
+          rx={10}
+          fill="url(#switchFrame)"
+          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#94A3B8'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+        />
+        <rect
+          x={2}
+          y={2}
+          width={width - 4}
+          height={height - 4}
+          rx={8.5}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity={0.85}
+          strokeWidth={1.1}
+        />
+        <rect
+          x={9}
+          y={36}
+          width={width - 18}
+          height={height - 46}
+          rx={6}
+          fill="#F8FAFC"
+          stroke="#CBD5E1"
+          strokeWidth={1}
+        />
+        {/* Left Type-F Schuko well */}
+        <circle cx={wellX} cy={69} r={24} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
+        <circle cx={wellX} cy={69} r={19} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={0.8} />
+        <rect x={wellX - 3.2} y={46.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
+        <rect x={wellX - 3.2} y={84.5} width={6.4} height={7} rx={1.4} fill="#CA8A04" stroke="#78350F" strokeWidth={0.6} />
+        <circle cx={wellX - 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
+        <circle cx={wellX + 9.5} cy={69} r={4} fill="#0F172A" stroke="#CBD5E1" strokeWidth={0.8} />
+        {/* Right recessed USB-A + USB-C PD 20W module */}
+        <rect x={86} y={45} width={44} height={48} rx={6} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1} />
+        {/* USB-A port */}
+        <rect x={96} y={53} width={24} height={10} rx={2} fill="#0F172A" stroke="#64748B" strokeWidth={0.9} />
+        <rect x={99} y={56} width={18} height={3} rx={0.8} fill="#38BDF8" />
+        <text x={108} y={71} textAnchor="middle" fill="#475569" fontFamily="JetBrains Mono, monospace" fontSize={6.8} fontWeight={700}>
+          USB-A
+        </text>
+        {/* USB-C port */}
+        <rect x={99} y={75} width={18} height={7} rx={3.5} fill="#0F172A" stroke="#64748B" strokeWidth={0.9} />
+        <rect x={102} y={77.8} width={12} height={1.4} rx={0.7} fill="#38BDF8" />
+        <text x={108} y={89.5} textAnchor="middle" fill="#0284C7" fontFamily="JetBrains Mono, monospace" fontSize={6.8} fontWeight={800}>
+          PD 20W
+        </text>
+        <circle
+          cx={122}
+          cy={50}
+          r={2.8}
+          fill={isEnergized ? '#22C55E' : '#94A3B8'}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        <text
+          x={width / 2}
+          y={height - 13}
+          textAnchor="middle"
+          fill={isEnergized ? '#15803D' : '#475569'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.2}
+          fontWeight={700}
+        >
+          {tag} · 16A + USB-C
+        </text>
+      </>
+    )
+  }
+
+  if (kind === 'socket-ip66') {
+    const cx = width / 2
+    return (
+      <>
+        {/* Rugged dark-gray polycarbonate IP66 weatherproof enclosure */}
+        <rect
+          width={width}
+          height={height}
+          rx={12}
+          fill="url(#castIronMotor)"
+          stroke={isEnergized ? '#22C55E' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={isEnergized || isSelected ? 2.2 : 1.5}
+        />
+        {/* Rubber waterproof gasket rim */}
+        <rect
+          x={7}
+          y={30}
+          width={width - 14}
+          height={height - 46}
+          rx={8}
+          fill="#1E293B"
+          stroke="#0F172A"
+          strokeWidth={1.6}
+        />
+        {/* 4 corner mounting screws */}
+        {[
+          [14, 37],
+          [width - 14, 37],
+          [14, height - 23],
+          [width - 14, height - 23],
+        ].map(([sx, sy], i) => (
+          <circle key={i} cx={sx} cy={sy} r={2.8} fill="url(#brassScrew)" stroke="#451A03" strokeWidth={0.6} />
+        ))}
+        {/* Inner socket well visible beneath translucent smoke lid */}
+        <circle cx={cx} cy={71} r={23} fill="#CBD5E1" stroke="#64748B" strokeWidth={1.4} />
+        <circle cx={cx} cy={71} r={18.5} fill="#E2E8F0" />
+        <rect x={cx - 3.2} y={49.5} width={6.4} height={6.5} rx={1.3} fill="#CA8A04" />
+        <rect x={cx - 3.2} y={86} width={6.4} height={6.5} rx={1.3} fill="#CA8A04" />
+        <circle cx={cx - 9} cy={71} r={3.8} fill="#0F172A" />
+        <circle cx={cx + 9} cy={71} r={3.8} fill="#0F172A" />
+        {/* Hinged translucent smoke weather cover overlay */}
+        <rect
+          x={14}
+          y={37}
+          width={width - 28}
+          height={height - 58}
+          rx={6}
+          fill="#94A3B8"
+          fillOpacity={0.28}
+          stroke="#CBD5E1"
+          strokeOpacity={0.65}
+          strokeWidth={1.2}
+        />
+        {/* Diagonal cover reflection */}
+        <path d="M 16 39 L 66 39 L 28 96 L 16 96 Z" fill="#FFFFFF" opacity={0.18} />
+        {/* Bottom snap-lock latch */}
+        <rect x={cx - 18} y={height - 23} width={36} height={6} rx={2} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
+        {/* IP66 status badge */}
+        <circle
+          cx={width - 18}
+          cy={14}
+          r={3.2}
+          fill={isEnergized ? '#22C55E' : '#94A3B8'}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        <text
+          x={cx}
+          y={height - 6.5}
+          textAnchor="middle"
+          fill={isEnergized ? '#86EFAC' : '#CBD5E1'}
+          fontFamily="JetBrains Mono, monospace"
+          fontSize={8.2}
+          fontWeight={800}
+        >
+          {tag} · IP66 16A
+        </text>
+      </>
+    )
+  }
+
   return null
 }
