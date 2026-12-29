@@ -5,6 +5,7 @@ import type {
   WireConnection,
   WireType,
 } from '../types/circuit'
+import { classifyWireGauge, type WireGaugeClass } from './wireRouting'
 
 export type SchematicTier = 'supply' | 'control' | 'load'
 
@@ -27,6 +28,7 @@ export interface SchematicSymbolNode {
 export interface SchematicWirePath {
   id: string
   wireType: WireType
+  wireGauge: WireGaugeClass
   color: string
   pathD: string
   x1: number
@@ -88,8 +90,13 @@ const SUPPLY_PROTECTION_KINDS = new Set<ComponentKind>([
   'mcb',
   'fuse-box',
   'mcb-3p',
+  'mccb-3p',
   'elcb',
+  'elcb-4p',
   'rcbo',
+  'pfr-3p',
+  'busbar-3p',
+  'panel-meter-3p',
   'tor',
   'n-bus',
   'pe-bus',
@@ -119,6 +126,10 @@ const LOAD_KINDS = new Set<ComponentKind>([
   'socket-usb',
   'socket-ip66',
   'motor3p',
+  'motor3p-yd',
+  'pilot-lamp',
+  'pilot-rst',
+  'buzzer-panel',
 ])
 
 export function getComponentTier(kind: ComponentKind): SchematicTier {
@@ -130,12 +141,23 @@ export function getComponentTier(kind: ComponentKind): SchematicTier {
 export function getIecReferenceTag(comp: BoardComponentDef, index: number): string {
   if (comp.tag && comp.tag.trim().length > 0) return comp.tag
   if (comp.kind === 'supply' || comp.kind === 'supply-3p') return 'G1'
-  if (comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'elcb' || comp.kind === 'rcbo') {
+  if (
+    comp.kind === 'mcb' ||
+    comp.kind === 'mcb-3p' ||
+    comp.kind === 'mccb-3p' ||
+    comp.kind === 'elcb' ||
+    comp.kind === 'elcb-4p' ||
+    comp.kind === 'rcbo'
+  ) {
     return `Q${index + 1}`
   }
   if (comp.kind === 'tor' || comp.kind === 'fuse-box') return `F${index + 1}`
+  if (comp.kind === 'pfr-3p') return `KF${index + 1}`
+  if (comp.kind === 'timer-h3cr') return `KT${index + 1}`
+  if (comp.kind === 'busbar-3p') return `W${index + 1}`
+  if (comp.kind === 'panel-meter-3p') return `P${index + 1}`
   if (comp.kind === 'contactor') return `KM${index + 1}`
-  if (comp.kind === 'motor3p') return `M${index + 1}`
+  if (comp.kind === 'motor3p' || comp.kind === 'motor3p-yd') return `M${index + 1}`
   if (
     comp.kind === 'socket' ||
     comp.kind === 'socket-double' ||
@@ -162,6 +184,7 @@ function buildPinsForNode(
   if (
     comp.kind === 'supply' ||
     comp.kind === 'supply-3p' ||
+    comp.kind === 'busbar-3p' ||
     comp.kind === 'pe-bus' ||
     comp.kind === 'n-bus'
   ) {
@@ -361,6 +384,7 @@ export function buildIecMultiLineLayout(
     schematicWires.push({
       id: w.id,
       wireType: w.wireType,
+      wireGauge: classifyWireGauge(w, components),
       color,
       pathD,
       x1: p1.x,
@@ -373,7 +397,14 @@ export function buildIecMultiLineLayout(
     })
   })
 
-  const isThreePhase = components.some((c) => c.kind === 'supply-3p')
+  const isThreePhase = components.some(
+    (c) =>
+      c.kind === 'supply-3p' ||
+      c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
+      c.kind === 'motor3p' ||
+      c.kind === 'motor3p-yd',
+  )
 
   return {
     width,
@@ -392,7 +423,14 @@ export function buildIecSingleLineLayout(
   locale: 'en' | 'id',
   supplyVoltage = 230,
 ): IecSingleLineLayout {
-  const isThreePhase = components.some((c) => c.kind === 'supply-3p')
+  const isThreePhase = components.some(
+    (c) =>
+      c.kind === 'supply-3p' ||
+      c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
+      c.kind === 'motor3p' ||
+      c.kind === 'motor3p-yd',
+  )
   const hasPe = components.some(
     (c) =>
       SOCKET_SLD_KINDS.has(c.kind) ||
@@ -419,7 +457,9 @@ export function buildIecSingleLineLayout(
     (c) =>
       c.kind === 'mcb' ||
       c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
       c.kind === 'elcb' ||
+      c.kind === 'elcb-4p' ||
       c.kind === 'rcbo' ||
       c.kind === 'fuse-box',
   )
@@ -436,11 +476,12 @@ export function buildIecSingleLineLayout(
   const assignedLoadIds = new Set<string>()
   const branches: SldBranch[] = []
 
-  // Prefer MCB/RCBO/Fuse feeders as branch heads (if multiple MCBs exist, e.g. 6A Lighting + 10A Socket)
+  // Prefer MCB/MCCB/RCBO/Fuse feeders as branch heads (if multiple MCBs exist, e.g. 6A Lighting + 10A Socket)
   const mcbHeads = protectionComps.filter(
     (c) =>
       c.kind === 'mcb' ||
       c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
       c.kind === 'rcbo' ||
       c.kind === 'fuse-box',
   )
@@ -475,20 +516,23 @@ export function buildIecSingleLineLayout(
     for (const l of branchLoads) assignedLoadIds.add(l.id)
 
     const mappedLoads = branchLoads.map((l) => {
-      const isMotor = l.kind === 'motor3p'
+      const isMotor = l.kind === 'motor3p' || l.kind === 'motor3p-yd'
       const isSocket = SOCKET_SLD_KINDS.has(l.kind)
       const energized = isMotor
         ? sim.motorRunning
         : isSocket
           ? energizedSockets.has(l.id)
           : energizedLamps.has(l.id)
-      const watts = isMotor
-        ? 1500
-        : isSocket
-          ? l.kind === 'socket-usb'
-            ? 5
-            : 0
-          : (l.watts ?? 18)
+      const watts =
+        l.kind === 'motor3p-yd'
+          ? 5500
+          : l.kind === 'motor3p'
+            ? 1500
+            : isSocket
+              ? l.kind === 'socket-usb'
+                ? 5
+                : 0
+              : (l.watts ?? 18)
       return {
         id: l.id,
         tag: l.tag,
@@ -501,9 +545,11 @@ export function buildIecSingleLineLayout(
     })
 
     const hasGroundLoad = mappedLoads.some(
-      (l) => SOCKET_SLD_KINDS.has(l.kind) || l.kind === 'motor3p',
+      (l) => SOCKET_SLD_KINDS.has(l.kind) || l.kind === 'motor3p' || l.kind === 'motor3p-yd',
     )
-    const wireCount = head.kind === 'mcb-3p' ? 5 : hasGroundLoad ? 3 : 2
+    const isThreePhaseHead =
+      head.kind === 'mcb-3p' || head.kind === 'mccb-3p' || head.kind === 'elcb-4p'
+    const wireCount = isThreePhaseHead ? 5 : hasGroundLoad ? 3 : 2
     const branchWatts = mappedLoads.reduce(
       (sum, l) => sum + (l.energized ? l.watts : 0),
       0,
@@ -528,14 +574,15 @@ export function buildIecSingleLineLayout(
           : null,
       loads: mappedLoads,
       wireCount,
-      cableSpec:
-        head.kind === 'mcb-3p'
-          ? 'NYM 5×2.5 mm²'
-          : `NYA ${wireCount}×${hasGroundLoad ? '2.5' : '1.5'} mm²`,
+      cableSpec: isThreePhaseHead
+        ? head.kind === 'mccb-3p'
+          ? 'NYY 4×6 mm² + PE'
+          : 'NYM 5×2.5 mm²'
+        : `NYA ${wireCount}×${hasGroundLoad ? '2.5' : '1.5'} mm²`,
       branchWatts,
       tripped:
         trippedMcbs.has(head.id) ||
-        (head.kind === 'elcb' && sim.elcbTripped) ||
+        ((head.kind === 'elcb' || head.kind === 'elcb-4p') && sim.elcbTripped) ||
         sim.mcbTripped,
     })
   }
@@ -557,25 +604,27 @@ export function buildIecSingleLineLayout(
           : null,
       loads: unassignedLoads.map((l) => {
         const isSocket = SOCKET_SLD_KINDS.has(l.kind)
+        const isMotor = l.kind === 'motor3p' || l.kind === 'motor3p-yd'
         return {
           id: l.id,
           tag: l.tag,
           label: locale === 'en' ? l.labelEn : l.labelId,
           kind: l.kind,
           watts:
-            l.kind === 'motor3p'
-              ? 1500
-              : isSocket
-                ? l.kind === 'socket-usb'
-                  ? 5
-                  : 0
-                : (l.watts ?? 18),
-          energized:
-            l.kind === 'motor3p'
-              ? sim.motorRunning
-              : isSocket
-                ? energizedSockets.has(l.id)
-                : energizedLamps.has(l.id),
+            l.kind === 'motor3p-yd'
+              ? 5500
+              : l.kind === 'motor3p'
+                ? 1500
+                : isSocket
+                  ? l.kind === 'socket-usb'
+                    ? 5
+                    : 0
+                  : (l.watts ?? 18),
+          energized: isMotor
+            ? sim.motorRunning
+            : isSocket
+              ? energizedSockets.has(l.id)
+              : energizedLamps.has(l.id),
           grounded: isSocket ? groundedSockets.has(l.id) : false,
         }
       }),

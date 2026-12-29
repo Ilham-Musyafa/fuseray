@@ -19,6 +19,7 @@ import {
   buildIecSingleLineLayout,
   type SchematicSymbolNode,
 } from '../../utils/iecSchematicBuilder'
+import { WIRE_GAUGE_METRICS } from '../../utils/wireRouting'
 
 type SchematicViewMode = 'multiline' | 'sld'
 
@@ -122,9 +123,21 @@ function renderIecSymbolBody(
     )
   }
 
-  // 2. MCB 1P / 3P / RCBO (IEC 60617 Circuit Breaker symbol)
-  if (comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'rcbo') {
+  // 2. MCB 1P / 3P / MCCB 3P / RCBO (IEC 60617 Circuit Breaker symbol)
+  if (
+    comp.kind === 'mcb' ||
+    comp.kind === 'mcb-3p' ||
+    comp.kind === 'mccb-3p' ||
+    comp.kind === 'rcbo'
+  ) {
     const strokeCol = isTripped ? '#DC2626' : isMcbOn ? '#16A34A' : '#334155'
+    const ratingBadge = isTripped
+      ? 'TRIP!'
+      : comp.kind === 'mccb-3p'
+        ? `MCCB`
+        : comp.ratingAmps
+          ? `C${comp.ratingAmps}`
+          : 'MCB'
     return (
       <g
         style={{ cursor: 'pointer' }}
@@ -140,7 +153,7 @@ function renderIecSymbolBody(
           rx={6}
           fill={isTripped ? '#FEF2F2' : '#FFFFFF'}
           stroke={strokeCol}
-          strokeWidth={1.6}
+          strokeWidth={comp.kind === 'mccb-3p' ? 2.2 : 1.6}
           strokeDasharray="3 2"
         />
         {/* Upper contact cross (IEC breaker symbol) */}
@@ -177,14 +190,14 @@ function renderIecSymbolBody(
           fill={strokeCol}
           fontFamily="JetBrains Mono, monospace"
         >
-          {isTripped ? 'TRIP!' : comp.ratingAmps ? `C${comp.ratingAmps}` : 'MCB'}
+          {ratingBadge}
         </text>
       </g>
     )
   }
 
-  // 3. ELCB / RCCB 30mA (2-pole linked breaker + toroidal sensing oval)
-  if (comp.kind === 'elcb') {
+  // 3. ELCB / RCCB 30mA (2-pole or 4-pole 3-Phase linked breaker + toroidal sensing oval)
+  if (comp.kind === 'elcb' || comp.kind === 'elcb-4p') {
     const strokeCol = sim.elcbTripped ? '#DC2626' : '#0284C7'
     return (
       <g>
@@ -241,7 +254,7 @@ function renderIecSymbolBody(
           fill={strokeCol}
           fontFamily="JetBrains Mono, monospace"
         >
-          {sim.elcbTripped ? 'TRIP 30mA' : 'IΔn 30mA'}
+          {sim.elcbTripped ? 'TRIP 30mA' : comp.kind === 'elcb-4p' ? '3Φ 30mA' : 'IΔn 30mA'}
         </text>
       </g>
     )
@@ -479,22 +492,52 @@ function renderIecSymbolBody(
     )
   }
 
-  // 6. 3-Phase Induction Motor (IEC Circle M 3~)
-  if (comp.kind === 'motor3p') {
-    const strokeCol = sim.motorRunning ? '#16A34A' : '#1E293B'
+  // 6. 3-Phase Induction Motor (IEC Circle M 3~) — supports 3-Term DOL/Fwd-Rev & 6-Term Star-Delta (Y-Δ)
+  if (comp.kind === 'motor3p' || comp.kind === 'motor3p-yd') {
+    const isYd = comp.kind === 'motor3p-yd'
+    const ydMode = sim.motorStarDeltaMode
+    const strokeCol =
+      isYd && ydMode === 'fault'
+        ? '#DC2626'
+        : isYd && ydMode === 'star'
+          ? '#0284C7'
+          : sim.motorRunning
+            ? '#16A34A'
+            : '#1E293B'
+    const fillCol =
+      isYd && ydMode === 'fault'
+        ? '#FEF2F2'
+        : isYd && ydMode === 'star'
+          ? '#E0F2FE'
+          : sim.motorRunning
+            ? '#DCFCE7'
+            : '#FFFFFF'
+    const statusLabel = isYd
+      ? ydMode === 'fault'
+        ? 'Y-Δ FAULT!'
+        : ydMode === 'star'
+          ? 'Y · 33% (960 RPM)'
+          : ydMode === 'delta'
+            ? 'Δ · 100% (1450 RPM)'
+            : 'Y-Δ · STOP'
+      : sim.motorRunning
+        ? sim.motorDirection === 'ccw'
+          ? 'REV ↺'
+          : 'FWD ↻'
+        : 'STOP'
     return (
       <g>
         <circle
           cx={cx}
           cy={cy}
           r={27}
-          fill={sim.motorRunning ? '#DCFCE7' : '#FFFFFF'}
+          fill={fillCol}
           stroke={strokeCol}
           strokeWidth={2.4}
         />
         <text
           x={cx}
-          y={cy + 4}
+          y={isYd ? cy : cy + 4}
           textAnchor="middle"
           fontSize={12.5}
           fontWeight={800}
@@ -503,20 +546,162 @@ function renderIecSymbolBody(
         >
           M 3~
         </text>
+        {isYd && (
+          <text
+            x={cx}
+            y={cy + 13}
+            textAnchor="middle"
+            fontSize={8.5}
+            fontWeight={800}
+            fill={strokeCol}
+            fontFamily="JetBrains Mono, monospace"
+          >
+            Y / Δ
+          </text>
+        )}
         <text
           x={cx}
           y={cy + 40}
           textAnchor="middle"
-          fontSize={9}
+          fontSize={8.5}
           fontWeight={800}
           fill={strokeCol}
           fontFamily="JetBrains Mono, monospace"
         >
-          {sim.motorRunning
-            ? sim.motorDirection === 'ccw'
-              ? 'REV ↺'
-              : 'FWD ↻'
-            : 'STOP'}
+          {statusLabel}
+        </text>
+      </g>
+    )
+  }
+
+  // 6b. Phase Failure Relay (PFR) — IEC 60617 3-Phase Voltage Monitor
+  if (comp.kind === 'pfr-3p') {
+    const pfrL1 = sim.phaseL1Nodes.includes(`${comp.id}:L1`)
+    const pfrL2 = sim.phaseL2Nodes.includes(`${comp.id}:L2`)
+    const pfrL3 = sim.phaseL3Nodes.includes(`${comp.id}:L3`)
+    const pfrOk = pfrL1 && pfrL2 && pfrL3
+    const pfrFault = !pfrOk && (pfrL1 || pfrL2 || pfrL3)
+    const strokeCol = pfrFault ? '#DC2626' : pfrOk ? '#16A34A' : '#334155'
+    return (
+      <g>
+        <rect
+          x={cx - 40}
+          y={cy - 26}
+          width={80}
+          height={52}
+          rx={6}
+          fill={pfrFault ? '#FEF2F2' : pfrOk ? '#F0FDF4' : '#FFFFFF'}
+          stroke={strokeCol}
+          strokeWidth={1.8}
+        />
+        <text x={cx} y={cy - 5} textAnchor="middle" fontSize={9.5} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          U&lt; · 3Φ
+        </text>
+        <text x={cx} y={cy + 10} textAnchor="middle" fontSize={7.8} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          {pfrFault ? 'PHASE LOSS' : pfrOk ? 'PFR OK ✓' : 'PFR IDLE'}
+        </text>
+      </g>
+    )
+  }
+
+  // 6c. 3-Phase Copper Busbar (R-S-T)
+  if (comp.kind === 'busbar-3p') {
+    return (
+      <g>
+        <rect x={cx - 56} y={cy - 20} width={112} height={40} rx={5} fill="#0F172A" stroke="#475569" strokeWidth={1.6} />
+        <line x1={cx - 44} y1={cy - 9} x2={cx + 44} y2={cy - 9} stroke="#DC2626" strokeWidth={3} />
+        <line x1={cx - 44} y1={cy} x2={cx + 44} y2={cy} stroke="#D97706" strokeWidth={3} />
+        <line x1={cx - 44} y1={cy + 9} x2={cx + 44} y2={cy + 9} stroke="#94A3B8" strokeWidth={3} />
+      </g>
+    )
+  }
+
+  // 6d. Digital 3-Phase Panel Meter (Voltmeter / Ammeter)
+  if (comp.kind === 'panel-meter-3p') {
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={24} fill="#0F172A" stroke="#0284C7" strokeWidth={2} />
+        <text x={cx} y={cy - 2} textAnchor="middle" fontSize={10} fontWeight={800} fill="#38BDF8" fontFamily="JetBrains Mono, monospace">
+          V / A
+        </text>
+        <text x={cx} y={cy + 11} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#4ADE80" fontFamily="JetBrains Mono, monospace">
+          {mcbClosed ? '400V' : '0V'}
+        </text>
+      </g>
+    )
+  }
+
+  // 6e. Emergency Stop (Red Mushroom NC Switch — Clickable!)
+  if (comp.kind === 'estop') {
+    const strokeCol = isSwOn ? '#DC2626' : '#B91C1C'
+    return (
+      <g style={{ cursor: 'pointer' }} onClick={() => onToggleSwitch(comp.id)} role="button">
+        <rect x={cx - 32} y={cy - 26} width={64} height={52} rx={6} fill={isSwOn ? '#FEE2E2' : '#FFFBEB'} stroke={strokeCol} strokeWidth={1.8} />
+        <path d={`M ${cx - 18} ${cy - 6} A 18 14 0 0 1 ${cx + 18} ${cy - 6} Z`} fill="#EF4444" stroke="#991B1B" strokeWidth={1.6} />
+        <line x1={cx} y1={cy - 6} x2={cx} y2={cy + 12} stroke="#991B1B" strokeWidth={2.2} />
+        <text x={cx} y={cy + 21} textAnchor="middle" fontSize={7.5} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          {isSwOn ? 'STOPPED!' : 'E-STOP NC'}
+        </text>
+      </g>
+    )
+  }
+
+  // 6f. Selector Switch Manual-0-Auto (Clickable!)
+  if (comp.kind === 'selector-moa') {
+    return (
+      <g style={{ cursor: 'pointer' }} onClick={() => onToggleSwitch(comp.id)} role="button">
+        <rect x={cx - 34} y={cy - 26} width={68} height={52} rx={6} fill="#FFFFFF" stroke="#2563EB" strokeWidth={1.6} strokeDasharray="3 2" />
+        <circle cx={cx} cy={cy - 2} r={14} fill="#F8FAFC" stroke="#334155" strokeWidth={1.6} />
+        <line x1={cx} y1={cy - 2} x2={isSwOn ? cx + 9 : cx - 9} y2={cy - 10} stroke="#2563EB" strokeWidth={2.4} strokeLinecap="round" />
+        <text x={cx} y={cy + 21} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#1E40AF" fontFamily="JetBrains Mono, monospace">
+          M · 0 · A
+        </text>
+      </g>
+    )
+  }
+
+  // 6g. Mechanical Limit Switch (Clickable!)
+  if (comp.kind === 'limit-switch') {
+    const strokeCol = isSwOn ? '#D97706' : '#334155'
+    return (
+      <g style={{ cursor: 'pointer' }} onClick={() => onToggleSwitch(comp.id)} role="button">
+        <rect x={cx - 32} y={cy - 26} width={64} height={52} rx={6} fill={isSwOn ? '#FFFBEB' : '#FFFFFF'} stroke={strokeCol} strokeWidth={1.6} />
+        <circle cx={cx - 12} cy={cy - 10} r={5} fill="#FEF3C7" stroke={strokeCol} strokeWidth={1.6} />
+        <line x1={cx - 8} y1={cy - 7} x2={cx + 12} y2={cy + 8} stroke={strokeCol} strokeWidth={2.2} strokeLinecap="round" />
+        <text x={cx} y={cy + 21} textAnchor="middle" fontSize={7.5} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          {isSwOn ? 'LIMIT HIT' : 'LS · NO/NC'}
+        </text>
+      </g>
+    )
+  }
+
+  // 6h. Industrial Pilot Lamps & Buzzer Alarm
+  if (
+    comp.kind === 'pilot-lamp' ||
+    comp.kind === 'pilot-rst' ||
+    comp.kind === 'buzzer-panel'
+  ) {
+    const strokeCol = isLampEnergized ? '#16A34A' : '#334155'
+    return (
+      <g>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={22}
+          fill={isLampEnergized ? (comp.kind === 'buzzer-panel' ? '#FEE2E2' : '#DCFCE7') : '#FFFFFF'}
+          stroke={isLampEnergized && comp.kind === 'buzzer-panel' ? '#DC2626' : strokeCol}
+          strokeWidth={2}
+        />
+        {comp.kind === 'buzzer-panel' ? (
+          <path d={`M ${cx - 10} ${cy + 6} A 10 10 0 0 1 ${cx + 10} ${cy + 6} Z`} fill="none" stroke={isLampEnergized ? '#DC2626' : '#334155'} strokeWidth={1.8} />
+        ) : (
+          <>
+            <line x1={cx - 14} y1={cy - 14} x2={cx + 14} y2={cy + 14} stroke={strokeCol} strokeWidth={1.8} />
+            <line x1={cx + 14} y1={cy - 14} x2={cx - 14} y2={cy + 14} stroke={strokeCol} strokeWidth={1.8} />
+          </>
+        )}
+        <text x={cx} y={cy + 34} textAnchor="middle" fontSize={7.8} fontWeight={800} fill={strokeCol} fontFamily="JetBrains Mono, monospace">
+          {comp.kind === 'pilot-rst' ? 'R · S · T' : comp.kind === 'buzzer-panel' ? (isLampEnergized ? 'ALARM!' : 'BUZZER') : isLampEnergized ? 'PILOT ON' : 'PILOT'}
         </text>
       </g>
     )
@@ -1052,33 +1237,52 @@ export function IecSchematicModal({
                 </text>
               </g>
 
+              {/* 3-Phase Power vs Control Cable Thickness Legend */}
+              {multiLine.isThreePhase && (
+                <g transform={`translate(${multiLine.width - 438}, 16)`}>
+                  <rect width={222} height={24} rx={12} fill="#F8FAFC" stroke="#CBD5E1" />
+                  <line x1={12} y1={12} x2={30} y2={12} stroke="#DC2626" strokeWidth={3.6} strokeLinecap="round" />
+                  <text x={35} y={15.5} fontSize={8.5} fontWeight={800} fill="#334155" fontFamily="JetBrains Mono, monospace">
+                    {isEn ? '400V Power' : 'Daya 400V'}
+                  </text>
+                  <line x1={110} y1={12} x2={128} y2={12} stroke="#0284C7" strokeWidth={1.6} strokeLinecap="round" />
+                  <text x={133} y={15.5} fontSize={8.5} fontWeight={700} fill="#475569" fontFamily="JetBrains Mono, monospace">
+                    {isEn ? '230V Control' : 'Kontrol 230V'}
+                  </text>
+                </g>
+              )}
+
               {/* Orthogonal Schematic Wires */}
-              {multiLine.wires.map((w) => (
-                <g key={w.id}>
-                  <path
-                    d={w.pathD}
-                    fill="none"
-                    stroke={w.isFaulted ? '#EF4444' : w.color}
-                    strokeWidth={w.isActive ? 3 : 2.1}
-                    strokeDasharray={w.isPe ? '7 4' : undefined}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    opacity={w.isActive ? 1 : 0.85}
-                  />
-                  {w.isActive && (
+              {multiLine.wires.map((w) => {
+                const gm = WIRE_GAUGE_METRICS[w.wireGauge]
+                const sw = w.isActive ? gm.schematicActiveWidth : gm.schematicIdleWidth
+                return (
+                  <g key={w.id} data-schematic-gauge={w.wireGauge}>
                     <path
                       d={w.pathD}
                       fill="none"
-                      stroke="#FEF08A"
-                      strokeWidth={2}
-                      strokeDasharray="4 14"
-                      className="schematic-flow-dash"
+                      stroke={w.isFaulted ? '#EF4444' : w.color}
+                      strokeWidth={sw}
+                      strokeDasharray={w.isPe ? '7 4' : undefined}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      opacity={w.isActive ? 1 : 0.85}
                     />
-                  )}
-                  <circle cx={w.x1} cy={w.y1} r={3.2} fill={w.color} />
-                  <circle cx={w.x2} cy={w.y2} r={3.2} fill={w.color} />
-                </g>
-              ))}
+                    {w.isActive && (
+                      <path
+                        d={w.pathD}
+                        fill="none"
+                        stroke="#FEF08A"
+                        strokeWidth={w.wireGauge === 'power400' ? 2.2 : 1.5}
+                        strokeDasharray="4 14"
+                        className="schematic-flow-dash"
+                      />
+                    )}
+                    <circle cx={w.x1} cy={w.y1} r={w.wireGauge === 'power400' ? 3.8 : 2.8} fill={w.color} />
+                    <circle cx={w.x2} cy={w.y2} r={w.wireGauge === 'power400' ? 3.8 : 2.8} fill={w.color} />
+                  </g>
+                )
+              })}
 
               {/* IEC 60617 Symbol Nodes */}
               {multiLine.nodes.map((node) => {
