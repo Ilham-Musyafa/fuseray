@@ -102,6 +102,10 @@ const CATALOG_ALIAS: Record<string, string> = {
   'switch-bell': 'sw-bell',
   'ldr-photocell': 'sw-ldr',
   'elcb-30ma': 'prot-elcb',
+  'junction-tdos': 'dist-tdos',
+  'tl-ballast': 'supp-ballast',
+  'tl-starter': 'supp-starter-tl',
+  'timer-h3cr': 'sw-timer-h3cr',
 }
 
 function makeCatalog(
@@ -695,6 +699,185 @@ export const BEGINNER_SCENARIOS: BeginnerScenario[] = [
           passed:
             sim.energizedSocketIds.includes('sock1') &&
             sim.groundedSocketIds.includes('sock1'),
+        },
+      ]
+      return { passed: checks.every((c) => c.passed), checks }
+    },
+  },
+  {
+    id: 'scn-11-tdos-cabang-stop-kontak',
+    number: 11,
+    difficulty: 'dasar',
+    titleId: 'Cabang Stop Kontak & Saklar via T-Dos / Sambungan T',
+    titleEn: 'Parallel Socket & Switch Branch via T-Dos / T-Joint',
+    briefId:
+      'Latihan anti-salah logika! Cabangkan jalur Fasa SEBELUM saklar menggunakan Kotak Sambung T-Dos (atau klik kabel Fasa lalu pakai Sambungan T) agar Stop Kontak tetap hidup 230V meski lampu dimatikan.',
+    briefEn:
+      'Master parallel Phase branching! Split live Phase BEFORE the switch using the T-Dos Junction Box (or click the Phase wire for a T-Joint splice) so the Wall Socket stays live at 230V even when the light is OFF.',
+    hintId:
+      'PLN L1 › MCB IN › MCB OUT › T-Dos L·A. Dari T-Dos L·B tarik 2 cabang: satu ke Saklar IN (lalu OUT › Lampu L), dan satu langsung ke Stop Kontak L! Sambungkan semua N lewat T-Dos N·A/N·B ke PLN N, serta PE ke Stop Kontak PE.',
+    hintEn:
+      'Mains L1 › MCB IN › MCB OUT › T-Dos L·A. From T-Dos L·B run 2 branches: one to Switch IN (OUT › Lamp L), and one straight to Socket L! Route Neutrals through T-Dos N·A/N·B to Mains N, and bond Socket PE to Mains PE.',
+    toolsId: [
+      'Sumber PLN',
+      'MCB 10A',
+      'Kotak Sambung T-Dos (X-Ray)',
+      '1× Saklar Tunggal',
+      '1× Lampu Plafon',
+      '1× Stop Kontak',
+    ],
+    toolsEn: [
+      '230V Mains',
+      '10A MCB',
+      'T-Dos Junction Box (X-Ray)',
+      '1× Single Switch',
+      '1× Ceiling Lamp',
+      '1× Wall Socket',
+    ],
+    buildLoadout: () =>
+      buildScenarioLoadout('Soal 11 — Cabang Stop Kontak via T-Dos', [
+        makeSupply(),
+        makeMcb('mcb1', 250, 10, 'MCB Utama (10A)', 'Main MCB (10A)'),
+        makeCatalog('junction-tdos', 'tdos1', 420, 82, 'Kotak Sambung T-Dos', 'T-Dos Junction Box'),
+        makeCatalog('lamp-ceiling', 'lamp1', 640, 82, 'Lampu Ruang', 'Room Lamp'),
+        makeCatalog('switch-single', 'sw1', 260, 308, 'Saklar Lampu', 'Light Switch'),
+        makeCatalog('socket-wall', 'sock1', 610, 308, 'Stop Kontak 16A', 'Wall Socket 16A'),
+      ]),
+    evaluate: (components, wires, sim, mcbClosed) => {
+      const checks: ScenarioCheckItem[] = [
+        ...standardSafetyChecks(sim, mcbClosed),
+        {
+          id: 'branch-used',
+          labelId: 'Menggunakan T-Dos atau Sambungan Kabel (Splice) untuk mencabang',
+          labelEn: 'Uses T-Dos or Cable Splice node to branch Phase',
+          passed:
+            countWiredComponents(components, wires, ['tdos1']) === 1 ||
+            components.some((c) => c.kind === 'splice-node'),
+        },
+        {
+          id: 'no-series-socket',
+          labelId: 'Stop Kontak paralel sebelum saklar (tidak ikut mati saat lampu OFF)',
+          labelEn: 'Socket branched in parallel before switch (stays live when lamp OFF)',
+          passed: !sim.violations.some((v) => v.code === 'SOCKET_SWITCHED_SERIES'),
+        },
+        {
+          id: 'lamp-and-sock',
+          labelId: 'Lampu menyala & Stop Kontak aktif 230V + Ground (PE)',
+          labelEn: 'Lamp ON & Socket 230V Live + Grounded (PE)',
+          passed:
+            sim.energizedLampIds.includes('lamp1') &&
+            sim.energizedSocketIds.includes('sock1') &&
+            sim.groundedSocketIds.includes('sock1'),
+        },
+      ]
+      return { passed: checks.every((c) => c.passed), checks }
+    },
+  },
+  {
+    id: 'scn-12-lampu-tl-ballast-starter',
+    number: 12,
+    difficulty: 'menengah',
+    titleId: 'Rangkaian Lampu Neon TL (Ballast Magnetik + Starter)',
+    titleEn: 'Conventional Fluorescent TL Tube (Ballast + Starter)',
+    briefId:
+      'Praktik klasik bengkel SMK! Rangkai Lampu Neon TL 36W melewati Saklar Tunggal dan Ballast Magnetik, lengkap dengan Starter TL untuk pemicu awal tabung neon.',
+    briefEn:
+      'Classic electrical workshop lab! Wire a 36W Fluorescent TL tube through a Single Switch and Magnetic Ballast choke, with a Glow Starter across the tube.',
+    hintId:
+      'PLN L1 › MCB IN › MCB OUT › Saklar IN › Saklar OUT › Ballast L › Ballast OUT › Lampu TL (L) & Starter S1. Sambungkan Lampu TL (N) & Starter S2 ke Netral PLN (N)!',
+    hintEn:
+      'Mains L1 › MCB IN › MCB OUT › Switch IN › Switch OUT › Ballast L › Ballast OUT › TL Lamp (L) & Starter S1. Connect TL Lamp (N) & Starter S2 to Mains Neutral (N)!',
+    toolsId: [
+      'Sumber PLN',
+      'MCB 6A',
+      '1× Saklar Tunggal',
+      '1× Ballast Magnetik 36W',
+      '1× Starter TL',
+      '1× Lampu Neon TL 36W',
+    ],
+    toolsEn: [
+      '230V Mains',
+      '6A MCB',
+      '1× Single Switch',
+      '1× 36W Magnetic Ballast',
+      '1× TL Glow Starter',
+      '1× 36W Fluorescent TL Lamp',
+    ],
+    buildLoadout: () =>
+      buildScenarioLoadout('Soal 12 — Lampu TL Ballast + Starter', [
+        makeSupply(),
+        makeMcb('mcb1', 246, 6, 'MCB Lampu (6A)', 'Lighting MCB (6A)'),
+        makeCatalog('tl-ballast', 'bal1', 410, 86, 'Ballast 36W', '36W Ballast'),
+        makeCatalog('lamp-tl', 'tl1', 640, 86, 'Lampu TL 36W', '36W TL Lamp'),
+        makeCatalog('switch-single', 'sw1', 250, 310, 'Saklar TL', 'TL Switch'),
+        makeCatalog('tl-starter', 'st1', 560, 310, 'Starter TL', 'TL Starter'),
+      ]),
+    evaluate: (components, wires, sim, mcbClosed) => {
+      const checks: ScenarioCheckItem[] = [
+        ...standardSafetyChecks(sim, mcbClosed),
+        {
+          id: 'ballast-wired',
+          labelId: 'Ballast Magnetik & Starter TL terhubung dalam rangkaian',
+          labelEn: 'Magnetic Ballast & TL Starter wired in circuit',
+          passed: countWiredComponents(components, wires, ['bal1', 'st1']) === 2,
+        },
+        {
+          id: 'tl-on',
+          labelId: 'Lampu Neon TL 36W menyala terang',
+          labelEn: '36W Fluorescent TL Tube energized',
+          passed: sim.energizedLampIds.includes('tl1'),
+        },
+      ]
+      return { passed: checks.every((c) => c.passed), checks }
+    },
+  },
+  {
+    id: 'scn-13-timer-h3cr-koridor',
+    number: 13,
+    difficulty: 'menengah',
+    titleId: 'Lampu Koridor Otomatis dengan Timer H3CR 8-Pin',
+    titleEn: 'Automated Corridor Light with 8-Pin H3CR Timer',
+    briefId:
+      'Gunakan Timer Delay 8-Pin standar industri (Omron H3CR) untuk menyalakan lampu koridor secara otomatis setelah hitungan mundur 3 detik aktif!',
+    briefEn:
+      'Wire an industrial 8-Pin On-Delay Timer (H3CR) to automatically energize a corridor lamp after the 3-second countdown completes!',
+    hintId:
+      'PLN L1 › MCB IN › MCB OUT › Timer Pin 2 (Koil L) & jumper ke Pin 1 (COM). Timer Pin 7 (Koil N) › PLN N. Lalu Timer Pin 3 (NO) › Lampu Koridor (L), dan Lampu (N) › PLN N. Nyalakan MCB dan tunggu 3 detik!',
+    hintEn:
+      'Mains L1 › MCB IN › MCB OUT › Timer Pin 2 (Coil L) & jumper to Pin 1 (COM). Timer Pin 7 (Coil N) › Mains N. Then Timer Pin 3 (NO) › Corridor Lamp (L), and Lamp (N) › Mains N. Turn MCB ON and watch the 3s countdown!',
+    toolsId: [
+      'Sumber PLN',
+      'MCB 6A',
+      '1× Timer Delay 8-Pin (H3CR)',
+      '1× Lampu Koridor',
+    ],
+    toolsEn: [
+      '230V Mains',
+      '6A MCB',
+      '1× 8-Pin On-Delay Timer (H3CR)',
+      '1× Corridor Lamp',
+    ],
+    buildLoadout: () =>
+      buildScenarioLoadout('Soal 13 — Timer H3CR 8-Pin Koridor', [
+        makeSupply(),
+        makeMcb('mcb1', 260, 6, 'MCB Kontrol (6A)', 'Control MCB (6A)'),
+        makeCatalog('timer-h3cr', 'tmr1', 450, 82, 'Timer H3CR 8-Pin', '8-Pin H3CR Timer'),
+        makeCatalog('lamp-ceiling', 'lamp1', 710, 82, 'Lampu Koridor', 'Corridor Lamp'),
+      ]),
+    evaluate: (components, wires, sim, mcbClosed) => {
+      const checks: ScenarioCheckItem[] = [
+        ...standardSafetyChecks(sim, mcbClosed),
+        {
+          id: 'timer-wired',
+          labelId: 'Koil (2–7) dan kontak Timer H3CR terpasang rapi',
+          labelEn: 'H3CR Timer coil (2–7) and contacts wired',
+          passed: countWiredComponents(components, wires, ['tmr1']) === 1,
+        },
+        {
+          id: 'lamp-on',
+          labelId: 'Lampu Koridor menyala setelah Timer H3CR aktif',
+          labelEn: 'Corridor Lamp energized by H3CR Timer',
+          passed: sim.energizedLampIds.includes('lamp1'),
         },
       ]
       return { passed: checks.every((c) => c.passed), checks }

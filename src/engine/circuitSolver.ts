@@ -604,7 +604,8 @@ export function solveCircuit(
   }
 
   const initialSeedLatches = new Set<string>(options?.prevLatchedContactorIds ?? [])
-  const trippedMcbSet = new Set<string>()
+  const blownFuseSet = new Set<string>(options?.blownFuseIds ?? [])
+  const trippedMcbSet = new Set<string>(blownFuseSet)
   let effectiveElcbTripped = elcbTripped
   let elcbAutoTripReason: 'neutral-bypass' | 'earth-leakage' | null = null
   let elcbImbalancePins: string[] = ['elcb1:LOUT', 'elcb1:NOUT']

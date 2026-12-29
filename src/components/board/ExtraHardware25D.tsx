@@ -840,6 +840,7 @@ export function ExtraHardware25D({
           width={width - 32}
           height={24}
           rx={12}
+          className={isEnergized ? 'tl-tube-strike' : undefined}
           fill={isEnergized ? '#F0F9FF' : '#475569'}
           fillOpacity={isEnergized ? dimGlowOpacity : 1}
           stroke={isEnergized ? '#38BDF8' : '#64748B'}

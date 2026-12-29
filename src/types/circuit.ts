@@ -233,6 +233,7 @@ export interface SolveCircuitOptions {
   supplyVoltage?: number
   dimmerLevels?: Record<string, number>
   socketAppliances?: Record<string, string>
+  blownFuseIds?: string[]
 }
 
 export interface SimulationResult {

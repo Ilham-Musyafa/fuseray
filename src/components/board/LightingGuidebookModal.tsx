@@ -176,8 +176,8 @@ export function LightingGuidebookModal({
             <ClipboardCheck size={14} />
             <span>
               {isEn
-                ? `10 Practice Exercises (${completedScenarioIds.length}/10)`
-                : `Latihan 10 Soal (${completedScenarioIds.length}/10)`}
+                ? `${BEGINNER_SCENARIOS.length} Practice Exercises (${completedScenarioIds.length}/${BEGINNER_SCENARIOS.length})`
+                : `Latihan ${BEGINNER_SCENARIOS.length} Soal (${completedScenarioIds.length}/${BEGINNER_SCENARIOS.length})`}
             </span>
           </button>
         </div>
