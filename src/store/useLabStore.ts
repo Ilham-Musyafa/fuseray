@@ -157,6 +157,7 @@ interface LabState {
   labelOverrides: Record<string, string>
   socketAppliances: Record<string, PlugApplianceId>
   tdosOverrides: Record<string, { tdosStyle?: TdosStyle; tdosXray?: boolean }>
+  blownFuseIds: string[]
   extraRails: number
   historyPast: HistorySnapshot[]
   historyFuture: HistorySnapshot[]
@@ -257,6 +258,8 @@ interface LabState {
   selectComponent: (componentId: string | null) => void
   setHighlightedPins: (pins: string[]) => void
   setSocketAppliance: (componentId: string, applianceId: PlugApplianceId) => void
+  syncBlownFuses: (ids: string[]) => void
+  replaceFuse: (componentId: string) => void
   setExtraRails: (next: number) => void
 }
 
@@ -379,6 +382,7 @@ export const useLabStore = create<LabState>((set, get) => ({
   labelOverrides: {},
   socketAppliances: {},
   tdosOverrides: {},
+  blownFuseIds: [],
   extraRails: loadInitialExtraRails(),
   historyPast: [],
   historyFuture: [],
@@ -499,6 +503,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       activeScenarioId: null,
       mcbClosed: false,
       mcbStates: {},
+      blownFuseIds: [],
       latchedContactorIds: [],
       impulseStates: {},
       prevImpulseCoilIds: [],
@@ -1417,6 +1422,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: false,
       mcbStates: {},
+      blownFuseIds: [],
       latchedContactorIds: [],
       dimmerLevels: {},
       torTripped: false,
@@ -1487,6 +1493,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed: true,
       mcbStates: {},
+      blownFuseIds: [],
       latchedContactorIds: isMotorExercise && kind === 'correct' ? ['km1'] : [],
       dimmerLevels: {},
       torTripped: false,
@@ -1546,6 +1553,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       pendingWaypoints: [],
       mcbClosed,
       mcbStates: {},
+      blownFuseIds: [],
       latchedContactorIds: isMotorExercise && mcbClosed ? ['km1'] : [],
       dimmerLevels: {},
       torTripped: false,
@@ -1628,6 +1636,22 @@ export const useLabStore = create<LabState>((set, get) => ({
       }
     }
   },
+
+  syncBlownFuses: (ids) =>
+    set((state) => {
+      if (ids.length === 0) return state
+      const merged = Array.from(new Set([...state.blownFuseIds, ...ids]))
+      if (merged.length === state.blownFuseIds.length) return state
+      return { blownFuseIds: merged }
+    }),
+
+  replaceFuse: (componentId) =>
+    set((state) => {
+      playMcbSnap(state.soundEnabled, true)
+      return {
+        blownFuseIds: state.blownFuseIds.filter((id) => id !== componentId),
+      }
+    }),
 
   setExtraRails: (next) => {
     const clamped = Math.max(0, Math.min(4, Math.round(next)))

@@ -165,12 +165,12 @@ export const LIGHTING_ROADMAP_STEPS: GuidebookRoadmapStep[] = [
     step: 6,
     badgeId: 'Tahap 6 · Praktik Terarah',
     badgeEn: 'Stage 6 · Hands-On Practice',
-    titleId: 'Siap Merakit! Lanjut ke 10 Soal Latihan Logika Dasar',
-    titleEn: 'Ready to Wire! Continue to the 10 Beginner Practical Exercises',
+    titleId: 'Siap Merakit! Lanjut ke 13 Soal Latihan Logika Dasar',
+    titleEn: 'Ready to Wire! Continue to the 13 Beginner Practical Exercises',
     summaryId:
-      'Setelah memahami 5 tahap dasar di atas, uji pemahaman Anda melalui 10 skenario rumah nyata — mulai dari 1 kamar tidur hingga panel 2 grup, saklar hotel, ELCB, dan LDR.',
+      'Setelah memahami 5 tahap dasar di atas, uji pemahaman Anda melalui 13 skenario rumah & bengkel nyata — mulai dari 1 kamar tidur hingga T-Dos, Lampu Neon TL (Ballast + Starter), dan Timer H3CR 8-Pin.',
     summaryEn:
-      'Once you understand the 5 foundational stages, test your skills across 10 realistic residential wiring scenarios — from a single bedroom to dual-MCB panels, 2-way hotel switches, ELCB, and LDR.',
+      'Once you understand the 5 foundational stages, test your skills across 13 realistic residential & workshop scenarios — from a single bedroom to T-Dos parallel branching, Fluorescent TL (Ballast + Starter), and 8-Pin H3CR Timer.',
     bulletsId: [
       'Setiap soal sudah menyediakan komponen persis sesuai kebutuhan di papan (belum berkabel).',
       'Checklist penilaian menyala hijau secara real-time begitu rangkaian memenuhi syarat aman PUIL.',
@@ -182,9 +182,9 @@ export const LIGHTING_ROADMAP_STEPS: GuidebookRoadmapStep[] = [
       'Use the "Logic Hint" toggle whenever you get stuck without spoiling the full solution.',
     ],
     safetyRuleId:
-      'Klik tab "Latihan 10 Soal" di atas untuk langsung memulai Soal #1!',
+      'Klik tab "Latihan 13 Soal" di atas untuk langsung memulai Soal #1!',
     safetyRuleEn:
-      'Switch to the "10 Practice Exercises" tab above to launch Exercise #1!',
+      'Switch to the "13 Practice Exercises" tab above to launch Exercise #1!',
   },
 ]
 

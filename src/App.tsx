@@ -117,6 +117,7 @@ export function App() {
     wattageOverrides,
     socketAppliances,
     tdosOverrides,
+    blownFuseIds,
     extraRails,
     switchStates,
     selectedComponentId,
@@ -132,6 +133,7 @@ export function App() {
     toggleMcb,
     syncLatchedContactors,
     syncImpulsePulses,
+    syncBlownFuses,
     loadPreset,
     loadCustomLoadout,
     loadSavedProject,
@@ -596,6 +598,7 @@ export function App() {
           dimmerLevels,
           impulseStates,
           socketAppliances,
+          blownFuseIds,
         },
       ),
     [
@@ -608,12 +611,28 @@ export function App() {
       dimmerLevels,
       impulseStates,
       socketAppliances,
+      blownFuseIds,
       switchStates,
       torTripped,
       elcbTripped,
       ldrNightMode,
     ],
   )
+
+  useEffect(() => {
+    const fuseIds = activeComponents
+      .filter((c) => c.kind === 'fuse-box')
+      .map((c) => c.id)
+    if (fuseIds.length === 0) return
+    const newlyBlown = fuseIds.filter(
+      (id) =>
+        sim.trippedMcbIds.includes(id) ||
+        (sim.shortCircuit && (mcbStates[id] ?? mcbClosed)),
+    )
+    if (newlyBlown.length > 0) {
+      syncBlownFuses(newlyBlown)
+    }
+  }, [activeComponents, sim.trippedMcbIds, sim.shortCircuit, mcbStates, mcbClosed, syncBlownFuses])
 
   useEffect(() => {
     syncLatchedContactors(sim.latchedContactorIds)

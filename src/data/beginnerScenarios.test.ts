@@ -5,8 +5,8 @@ import { BEGINNER_SCENARIOS } from './beginnerScenarios'
 import { LIGHTING_GLOSSARY, LIGHTING_ROADMAP_STEPS } from './lightingGuidebook'
 
 describe('Beginner Lighting Scenarios, Guidebook & Live Diagnostics', () => {
-  it('provides 10 complete beginner scenarios with valid non-overlapping hardware loadouts', () => {
-    expect(BEGINNER_SCENARIOS).toHaveLength(10)
+  it('provides 13 complete beginner scenarios with valid non-overlapping hardware loadouts', () => {
+    expect(BEGINNER_SCENARIOS).toHaveLength(13)
     expect(LIGHTING_ROADMAP_STEPS).toHaveLength(6)
     expect(LIGHTING_GLOSSARY.length).toBeGreaterThanOrEqual(20)
 

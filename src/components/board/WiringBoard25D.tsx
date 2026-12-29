@@ -297,8 +297,10 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     componentSwaps,
     wattageOverrides,
     socketAppliances,
+    blownFuseIds,
     extraRails,
     setExtraRails,
+    replaceFuse,
     historyPast,
     historyFuture,
     completedExercises,
@@ -1961,7 +1963,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               title={
                 locale === 'en'
                   ? 'Learning Resources, IEC Schematic, 3-Phase Guide & Blueprint Importer'
-                  : 'Buku Panduan, 10 Soal, Diagram Skema, Dasar 3-Fasa & Impor'
+                  : 'Buku Panduan, 13 Soal, Diagram Skema, Dasar 3-Fasa & Impor'
               }
             >
               <BookMarked size={13} />
@@ -1986,7 +1988,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                   }}
                 >
                   <BookMarked size={14} color="#059669" />
-                  <span>{locale === 'en' ? 'Guidebook & 10 Exercises' : 'Buku Panduan & 10 Soal'}</span>
+                  <span>{locale === 'en' ? 'Guidebook & 13 Exercises' : 'Buku Panduan & 13 Soal'}</span>
                 </button>
                 <button
                   id="btn-iec-schematic"
@@ -2504,8 +2506,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               <ClipboardCheck size={15} />
               <span>
                 {locale === 'en'
-                  ? `10 Beginner Exercises (${completedScenarioIds.length}/10)`
-                  : `Latihan 10 Soal (${completedScenarioIds.length}/10)`}
+                  ? `${BEGINNER_SCENARIOS.length} Beginner Exercises (${completedScenarioIds.length}/${BEGINNER_SCENARIOS.length})`
+                  : `Latihan ${BEGINNER_SCENARIOS.length} Soal (${completedScenarioIds.length}/${BEGINNER_SCENARIOS.length})`}
               </span>
             </button>
 
@@ -3789,13 +3791,21 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           .filter((comp) => comp.kind !== 'splice-node')
           .map((comp) => {
             const isBreakerKind =
-              comp.kind === 'mcb' || comp.kind === 'mcb-3p' || comp.kind === 'rcbo'
+              comp.kind === 'mcb' ||
+              comp.kind === 'mcb-3p' ||
+              comp.kind === 'rcbo' ||
+              comp.kind === 'fuse-box'
             const isThisMcbClosed = isBreakerKind
               ? (mcbStates[comp.id] ?? mcbClosed)
               : mcbClosed
-            const isThisMcbTripped = isBreakerKind
-              ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
-              : sim.mcbTripped
+            const isThisMcbTripped =
+              comp.kind === 'fuse-box'
+                ? blownFuseIds.includes(comp.id) ||
+                  sim.trippedMcbIds.includes(comp.id) ||
+                  (sim.shortCircuit && isThisMcbClosed)
+                : isBreakerKind
+                  ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
+                  : sim.mcbTripped
             return (
               <Component25D
                 key={comp.id}
@@ -4879,9 +4889,92 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               </g>
             )
           })()}
+          {/* Short-Circuit Arc Flash Spark & Fault Pin Marker Overlay */}
+          {sim.shortCircuit && (() => {
+            const scViolation = sim.violations.find((v) => v.code === 'SHORT_CIRCUIT')
+            const pinKeys = (scViolation?.affectedPins ?? []).slice(0, 3)
+            const sparkPts = pinKeys
+              .map((pk) => {
+                const [compId, pinId] = pk.split(':')
+                if (!compId || !pinId) return null
+                const pt = getPinCoords(effectiveComponents, compId, pinId, view3dState)
+                return pt ? { key: pk, x: pt.x, y: pt.y } : null
+              })
+              .filter((pt): pt is { key: string; x: number; y: number } => pt !== null)
+
+            if (sparkPts.length === 0) return null
+            return (
+              <g id="arc-flash-overlay" pointerEvents="none">
+                {sparkPts.map((sp) => (
+                  <g key={`spark-${sp.key}`} transform={`translate(${sp.x}, ${sp.y})`}>
+                    {/* Expanding electric shockwave ring */}
+                    <circle
+                      r={18}
+                      fill="rgba(250, 204, 21, 0.22)"
+                      stroke="#F59E0B"
+                      strokeWidth={2.2}
+                      className="arc-flash-ring"
+                    />
+                    {/* Jagged golden-cyan electric arc starburst */}
+                    <g className="arc-flash-star">
+                      <polygon
+                        points="0,-24 5,-8 22,-14 9,-2 24,8 7,6 12,23 0,10 -12,22 -7,6 -24,8 -9,-2 -21,-15 -5,-8"
+                        fill="#FACC15"
+                        stroke="#EA580C"
+                        strokeWidth={1.2}
+                        strokeLinejoin="round"
+                      />
+                      <polygon
+                        points="0,-14 3,-5 13,-8 5,-1 14,5 4,3 7,13 0,6 -7,13 -4,3 -14,5 -5,-1 -13,-8 -3,-5"
+                        fill="#FFFFFF"
+                        stroke="#38BDF8"
+                        strokeWidth={1.1}
+                      />
+                    </g>
+                    <circle r={4.5} fill="#FFFFFF" />
+                  </g>
+                ))}
+              </g>
+            )
+          })()}
         </svg>
       </div>
       </div>
+
+      {/* Short-Circuit K3 Quick Reset Pill */}
+      {sim.shortCircuit && (
+        <div
+          id="short-circuit-reset-bar"
+          className="short-circuit-reset-bar"
+          role="alert"
+        >
+          <span className="sc-reset-badge">
+            <Flame size={14} />
+            <span>
+              {locale === 'en'
+                ? 'Short Circuit! MCB Auto-Tripped'
+                : 'Korsleting! MCB Trip Otomatis'}
+            </span>
+          </span>
+          <button
+            id="btn-quick-reset-mcb"
+            type="button"
+            className="sc-reset-btn"
+            onClick={() => {
+              if (mcbClosed) toggleMcb()
+              pushToast(
+                locale === 'en'
+                  ? '✓ MCB switched OFF — remove or fix the shorted wire, then press Start.'
+                  : '✓ MCB dimatikan — perbaiki/hapus kabel yang korslet lalu tekan Mulai.',
+                'info',
+              )
+            }}
+          >
+            <RotateCcw size={13} />
+            <span>{locale === 'en' ? 'Reset MCB (OFF)' : 'Reset MCB (OFF)'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Floating Semi-3D Orientation Controller Pill (shown when 3D Desk View is active) */}
       {view3dMode && (
@@ -5651,6 +5744,30 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               </div>
             )
           })()}
+          {selectedComp.kind === 'fuse-box' && blownFuseIds.includes(selectedComp.id) && (
+            <button
+              id="btn-replace-fuse"
+              type="button"
+              className="ctx-btn ctx-btn-primary"
+              onClick={() => {
+                replaceFuse(selectedComp.id)
+                pushToast(
+                  locale === 'en'
+                    ? `✓ Replaced ${selectedComp.tag} with a fresh 10A ceramic fuse cartridge!`
+                    : `✓ Sekering ${selectedComp.tag} diganti dengan patron 10A baru!`,
+                  'success',
+                )
+              }}
+              title={
+                locale === 'en'
+                  ? 'Install a new 10A fuse cartridge after fixing the short/overload'
+                  : 'Pasang patron sekering 10A baru setelah memperbaiki gangguan'
+              }
+            >
+              <Zap size={12} />
+              <span>{locale === 'en' ? 'Replace Fuse' : 'Ganti Sekering'}</span>
+            </button>
+          )}
           {canSwapSelected && (
             <button
               id="btn-duplicate-component"
