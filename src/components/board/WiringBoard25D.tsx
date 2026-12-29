@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeftRight,
   Award,
@@ -196,10 +196,12 @@ interface ProbePin {
 interface WiringBoard25DProps {
   sim: SimulationResult
   onOpenMentor?: () => void
+  bottomDock?: ReactNode
 }
 
-export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
+export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25DProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const studioZoomBtnRef = useRef<HTMLButtonElement | null>(null)
   const prevTrippedRef = useRef(false)
   const prevLatchedRef = useRef(false)
   const prevElcbRef = useRef(false)
@@ -237,6 +239,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   const [redProbe, setRedProbe] = useState<ProbePin | null>(null)
   const [blackProbe, setBlackProbe] = useState<ProbePin | null>(null)
   const [showStudioZoom, setShowStudioZoom] = useState(false)
+  const [studioZoomPos, setStudioZoomPos] = useState<{ top: number; left: number } | null>(null)
   const [brokenStudioCompId, setBrokenStudioCompId] = useState<string | null>(null)
   const [boardZoomed] = useState(false)
   const [zoomLevel, setZoomLevel] = useState(() =>
@@ -5536,10 +5539,40 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             brokenStudioCompId !== selectedComp.id && (
             <div className="floating-studio-wrap">
               <button
+                ref={studioZoomBtnRef}
                 id="btn-studio-photo-zoom"
                 type="button"
                 className="floating-studio-btn"
-                onClick={() => setShowStudioZoom((prev) => !prev)}
+                onClick={() => {
+                  setShowStudioZoom((prev) => {
+                    const next = !prev
+                    if (next && studioZoomBtnRef.current) {
+                      const rect = studioZoomBtnRef.current.getBoundingClientRect()
+                      const cardW = 216
+                      const cardH = 264
+                      const pad = 12
+                      const topSafe = 74
+                      const belowTop = rect.bottom + 10
+                      const aboveTop = rect.top - cardH - 10
+                      const preferredTop =
+                        belowTop + cardH <= window.innerHeight - pad
+                          ? belowTop
+                          : aboveTop >= topSafe
+                            ? aboveTop
+                            : belowTop
+                      const clampedTop = Math.max(
+                        topSafe,
+                        Math.min(preferredTop, window.innerHeight - cardH - pad),
+                      )
+                      const clampedLeft = Math.max(
+                        pad,
+                        Math.min(rect.left, window.innerWidth - cardW - pad),
+                      )
+                      setStudioZoomPos({ top: clampedTop, left: clampedLeft })
+                    }
+                    return next
+                  })
+                }}
                 aria-expanded={showStudioZoom}
                 title={
                   locale === 'en'
@@ -5563,6 +5596,16 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                 <div
                   id="studio-photo-zoom-card"
                   className="studio-photo-zoom-card"
+                  style={
+                    studioZoomPos
+                      ? {
+                          position: 'fixed',
+                          top: `${studioZoomPos.top}px`,
+                          left: `${studioZoomPos.left}px`,
+                          bottom: 'auto',
+                        }
+                      : undefined
+                  }
                   role="dialog"
                   aria-label={locale === 'en' ? 'Real-world hardware photo' : 'Foto alat listrik asli'}
                 >
@@ -6021,18 +6064,20 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         </div>
       )}
 
-      {/* Tactile Horizontal Zoom Bar (1% precision slider + scroll wheel + Zoom Lock) */}
-      <aside
-        ref={zoomRailRef}
-        id="canvas-zoom-rail"
-        className={zoomLocked ? 'canvas-zoom-rail canvas-zoom-locked' : 'canvas-zoom-rail'}
-        aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
-        title={
-          locale === 'en'
-            ? 'Scroll mouse wheel here or on the board to zoom in/out'
-            : 'Scroll mouse di sini atau di papan untuk zoom in / zoom out'
-        }
-      >
+      {/* Bottom Controls Row: Floating Conductor/Action Pill Dock aligned beside Horizontal Zoom Bar */}
+      <div className="board-bottom-controls-row">
+        {bottomDock}
+        <aside
+          ref={zoomRailRef}
+          id="canvas-zoom-rail"
+          className={zoomLocked ? 'canvas-zoom-rail canvas-zoom-locked' : 'canvas-zoom-rail'}
+          aria-label={locale === 'en' ? 'Canvas zoom controls' : 'Kontrol zoom papan'}
+          title={
+            locale === 'en'
+              ? 'Scroll mouse wheel here or on the board to zoom in/out'
+              : 'Scroll mouse di sini atau di papan untuk zoom in / zoom out'
+          }
+        >
         <button
           id="btn-zoom-out"
           type="button"
@@ -6167,6 +6212,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           <span>{locale === 'en' ? 'Rotate' : 'Putar'}</span>
         </button>
       </aside>
+      </div>
       <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>
         {pickerMode !== null && (
