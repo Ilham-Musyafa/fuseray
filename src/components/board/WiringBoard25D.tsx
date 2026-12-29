@@ -63,6 +63,7 @@ import {
   BEGINNER_SCENARIOS,
   type BeginnerScenario,
 } from '../../data/beginnerScenarios'
+import { THREE_PHASE_SCENARIOS } from '../../data/threePhaseScenarios'
 import {
   getDefaultWattsForKind,
   getWattageOptionsForKind,
@@ -1318,11 +1319,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   }, [zoomLocked, locale, extraRails])
 
   // Real-time 3-second ON-delay countdown for Omron H3CR-A8 timers when coil (2·L + 7·N) is live
+  const hasLiveBreakerForTimer =
+    mcbClosed || Object.values(mcbStates).some(Boolean)
   const h3crCoilSig = effectiveComponents
     .filter((c) => c.kind === 'timer-h3cr')
     .map((c) => {
       const coilLive =
-        anyLiveBreaker &&
+        hasLiveBreakerForTimer &&
         !sim.mcbTripped &&
         sim.livePhaseNodes.includes(`${c.id}:2`) &&
         sim.liveNeutralNodes.includes(`${c.id}:7`)
@@ -1761,7 +1764,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   ]
 
   const activeScenario = activeScenarioId
-    ? BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId) ?? null
+    ? BEGINNER_SCENARIOS.find((s) => s.id === activeScenarioId) ??
+      THREE_PHASE_SCENARIOS.find((s) => s.id === activeScenarioId) ??
+      null
     : null
   const scenarioEval = activeScenario
     ? activeScenario.evaluate(effectiveComponents, wires, sim, mcbClosed)
@@ -6178,7 +6183,10 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
             open={academyOpen}
             locale={locale}
             activeExercise={activeExercise}
+            activeScenarioId={activeScenarioId}
+            completedScenarioIds={completedScenarioIds}
             onStartTutorial={handleStartThreePhaseTutorial}
+            onStartScenario={handleStartBeginnerScenario}
             onClose={() => setAcademyOpen(false)}
           />
         )}

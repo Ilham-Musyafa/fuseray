@@ -1409,15 +1409,19 @@ export function solveCircuit(
     }
 
     // 4b. Forward–Reverse Electrical Cross-Interlock (21–22 NC) Safety Check
-    const wiredInterlockContactors = contactors.filter((c) => {
-      const hasNcPins =
-        c.pins.some((p) => p.id === '21') && c.pins.some((p) => p.id === '22')
-      const hasA1 = hasWireOnPin(c.id, 'A1')
-      const hasA2N =
-        neutralNodes.has(pinKey(c.id, 'A2')) ||
-        neutralNodes.has(pinKey(c.id, 'A1'))
-      return hasNcPins && (latchedContactorIds.has(c.id) || (hasA1 && hasA2N))
-    })
+    // Only applies to opposing FWD/REV motor starters (not sequential 2-conveyor panels without a reversing motor)
+    const hasReversingMotor = components.some((c) => c.kind === 'motor3p')
+    const wiredInterlockContactors = hasReversingMotor
+      ? contactors.filter((c) => {
+          const hasNcPins =
+            c.pins.some((p) => p.id === '21') && c.pins.some((p) => p.id === '22')
+          const hasA1 = hasWireOnPin(c.id, 'A1')
+          const hasA2N =
+            neutralNodes.has(pinKey(c.id, 'A2')) ||
+            neutralNodes.has(pinKey(c.id, 'A1'))
+          return hasNcPins && (latchedContactorIds.has(c.id) || (hasA1 && hasA2N))
+        })
+      : []
 
     if (wiredInterlockContactors.length >= 2) {
       const [c1, c2] = wiredInterlockContactors
