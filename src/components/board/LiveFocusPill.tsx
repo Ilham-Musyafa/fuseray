@@ -80,8 +80,11 @@ export function LiveFocusPill({
   const isEn = locale === 'en'
   const std = REGIONAL_STANDARDS[regionalStandard]
 
+  const getStageEl = (el: HTMLElement | null): HTMLElement | null =>
+    (el?.closest('.board-stage-frame') as HTMLElement | null) ?? el?.parentElement ?? null
+
   const updateFlipDirection = (anchorEl: HTMLElement | null) => {
-    const parent = anchorEl?.parentElement
+    const parent = getStageEl(anchorEl)
     if (!anchorEl || !parent) {
       setOpenDown(false)
       setAlignRight(false)
@@ -99,16 +102,18 @@ export function LiveFocusPill({
   useEffect(() => {
     const clampToParent = () => {
       const el = containerRef.current
-      const parent = el?.parentElement
+      const parent = getStageEl(el)
       if (!el || !parent) return
       setPos((prev) => {
         if (!prev) return prev
         const pRect = parent.getBoundingClientRect()
         const aRect = el.getBoundingClientRect()
-        const maxX = Math.max(8, pRect.width - aRect.width - 8)
-        const maxY = Math.max(8, pRect.height - aRect.height - 8)
-        const nx = Math.min(Math.max(8, prev.x), maxX)
-        const ny = Math.min(Math.max(8, prev.y), maxY)
+        const minX = pRect.left + 8
+        const minY = pRect.top + 8
+        const maxX = Math.max(minX, pRect.right - aRect.width - 8)
+        const maxY = Math.max(minY, pRect.bottom - aRect.height - 8)
+        const nx = Math.min(Math.max(minX, prev.x), maxX)
+        const ny = Math.min(Math.max(minY, prev.y), maxY)
         return nx === prev.x && ny === prev.y ? prev : { x: nx, y: ny }
       })
     }
@@ -141,18 +146,14 @@ export function LiveFocusPill({
   const handleDragPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
     const el = containerRef.current
-    const parent = el?.parentElement
-    if (!el || !parent) return
-    const pRect = parent.getBoundingClientRect()
+    if (!el) return
     const aRect = el.getBoundingClientRect()
-    const origX = aRect.left - pRect.left
-    const origY = aRect.top - pRect.top
     dragStateRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      origX,
-      origY,
+      origX: aRect.left,
+      origY: aRect.top,
       moved: false,
     }
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -169,17 +170,19 @@ export function LiveFocusPill({
       setIsDragging(true)
     }
     const el = containerRef.current
-    const parent = el?.parentElement
+    const parent = getStageEl(el)
     if (!el || !parent) return
     const pRect = parent.getBoundingClientRect()
     const pillBtn = el.querySelector<HTMLElement>('.live-focus-pill')
     const w = pillBtn ? pillBtn.offsetWidth : el.offsetWidth
     const h = pillBtn ? pillBtn.offsetHeight : el.offsetHeight
-    const maxX = Math.max(8, pRect.width - w - 8)
-    const maxY = Math.max(8, pRect.height - h - 8)
+    const minX = pRect.left + 8
+    const minY = pRect.top + 8
+    const maxX = Math.max(minX, pRect.right - w - 8)
+    const maxY = Math.max(minY, pRect.bottom - h - 8)
     const nextPos = {
-      x: Math.min(Math.max(8, ds.origX + dx), maxX),
-      y: Math.min(Math.max(8, ds.origY + dy), maxY),
+      x: Math.min(Math.max(minX, ds.origX + dx), maxX),
+      y: Math.min(Math.max(minY, ds.origY + dy), maxY),
     }
     setPos(nextPos)
     updateFlipDirection(el)

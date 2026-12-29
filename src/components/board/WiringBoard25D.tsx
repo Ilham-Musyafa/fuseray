@@ -2562,11 +2562,6 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
         data-board-orientation={boardOrientation}
         data-orientation-locked={orientationLocked ? 'true' : 'false'}
       >
-      <LiveFocusPill
-        sim={sim}
-        is3Phase={effectiveComponents.some((c) => c.kind === 'supply-3p')}
-        onOpenMentor={onOpenMentor}
-      />
       <div
         className="din-rail-floating-pill"
         role="group"
@@ -6064,8 +6059,13 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
         </div>
       )}
 
-      {/* Bottom Controls Row: Floating Conductor/Action Pill Dock aligned beside Horizontal Zoom Bar */}
+      {/* Bottom Controls Row: Live Focus Pill + Floating Action Dock (Start centered) + Horizontal Zoom Bar */}
       <div className="board-bottom-controls-row">
+        <LiveFocusPill
+          sim={sim}
+          is3Phase={effectiveComponents.some((c) => c.kind === 'supply-3p')}
+          onOpenMentor={onOpenMentor}
+        />
         {bottomDock}
         <aside
           ref={zoomRailRef}
