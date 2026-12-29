@@ -557,9 +557,20 @@ export function ThreePhaseHardware25D({
       ? undefined
       : isStar
         ? 'motor-rotor-spin-slow'
-        : motorDirection === 'ccw'
-          ? 'motor-rotor-spin-ccw'
-          : 'motor-rotor-spin'
+        : isDelta
+          ? motorDirection === 'ccw'
+            ? 'motor-rotor-spin-delta-ccw'
+            : 'motor-rotor-spin-delta'
+          : motorDirection === 'ccw'
+            ? 'motor-rotor-spin-ccw'
+            : 'motor-rotor-spin'
+    const rpmLabel = !motorRunning
+      ? '400V · 5.5kW'
+      : isStar
+        ? '960 RPM (Y)'
+        : isDelta
+          ? '1450 RPM (Δ)'
+          : '1420 RPM'
     const badgeFill = isFault
       ? 'rgba(239, 68, 68, 0.28)'
       : isStar
@@ -607,6 +618,12 @@ export function ThreePhaseHardware25D({
 
         {/* Center rotor & cooling fan housing */}
         <g transform={`translate(${width / 2 - 22}, ${height / 2})`}>
+          {motorRunning && isStar && (
+            <circle r={44} fill="none" stroke="#38BDF8" strokeWidth={2} strokeDasharray="6 4" opacity={0.65} />
+          )}
+          {motorRunning && isDelta && (
+            <circle r={45} fill="none" stroke="#4ADE80" strokeWidth={2.8} className="motor-delta-surge-ring" />
+          )}
           <circle r={40} fill="#0F172A" stroke={isFault ? '#EF4444' : isStar ? '#38BDF8' : motorRunning ? '#4ADE80' : '#64748B'} strokeWidth={2.2} />
           <g className={spinClass}>
             {[0, 60, 120, 180, 240, 300].map((deg) => (
@@ -617,20 +634,31 @@ export function ThreePhaseHardware25D({
                 transform={`rotate(${deg})`}
               />
             ))}
-            <circle r={11} fill="#1E293B" stroke="#CBD5E1" strokeWidth={1.6} />
+            <circle r={12} fill="#1E293B" stroke={isStar ? '#38BDF8' : isDelta ? '#4ADE80' : '#CBD5E1'} strokeWidth={1.6} />
           </g>
+          <text
+            x={0}
+            y={3.5}
+            textAnchor="middle"
+            fill={isFault ? '#FCA5A5' : isStar ? '#7DD3FC' : isDelta ? '#86EFAC' : '#94A3B8'}
+            fontFamily="JetBrains Mono, monospace"
+            fontSize={9.5}
+            fontWeight={900}
+          >
+            {isStar ? 'Y' : isDelta ? 'Δ' : '3~'}
+          </text>
         </g>
 
-        {/* Right nameplate: Y-Δ 6-Terminal spec */}
+        {/* Right nameplate: Y-Δ 6-Terminal spec + live RPM */}
         <rect x={width - 78} y={44} width={66} height={84} rx={7} fill="#0F172A" stroke="#334155" strokeWidth={1} />
         <text x={width - 45} y={60} textAnchor="middle" fill="#F8FAFC" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={800}>
           {tag} · Y-Δ
         </text>
-        <text x={width - 45} y={74} textAnchor="middle" fill="#38BDF8" fontFamily="JetBrains Mono, monospace" fontSize={7} fontWeight={700}>
+        <text x={width - 45} y={74} textAnchor="middle" fill={isDelta ? '#4ADE80' : '#38BDF8'} fontFamily="JetBrains Mono, monospace" fontSize={7} fontWeight={700}>
           {isStar ? 'STAR START' : isDelta ? 'DELTA RUN' : '6-TERM'}
         </text>
-        <text x={width - 45} y={88} textAnchor="middle" fill="#94A3B8" fontFamily="JetBrains Mono, monospace" fontSize={6.5} fontWeight={700}>
-          400V · 5.5kW
+        <text x={width - 45} y={88} textAnchor="middle" fill={motorRunning ? '#F8FAFC' : '#94A3B8'} fontFamily="JetBrains Mono, monospace" fontSize={6.5} fontWeight={700}>
+          {rpmLabel}
         </text>
         <rect
           x={width - 72}

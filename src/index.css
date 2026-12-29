@@ -13547,14 +13547,44 @@
   .motor-rotor-spin-slow {
     transform-box: fill-box;
     transform-origin: center;
-    animation: motorSpinCw 1.85s linear infinite;
+    animation: motorSpin 1.85s linear infinite;
+  }
+
+  .motor-rotor-spin-delta {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: motorSpin 0.36s linear infinite;
+  }
+
+  .motor-rotor-spin-delta-ccw {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: motorSpinCcw 0.36s linear infinite;
+  }
+
+  @keyframes motorDeltaSurge {
+    0%, 100% {
+      opacity: 0.25;
+      stroke-width: 2;
+    }
+    50% {
+      opacity: 0.78;
+      stroke-width: 3.4;
+    }
+  }
+
+  .motor-delta-surge-ring {
+    animation: motorDeltaSurge 0.9s ease-in-out infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .tl-tube-strike,
     .arc-flash-star,
     .arc-flash-ring,
-    .motor-rotor-spin-slow {
+    .motor-rotor-spin-slow,
+    .motor-rotor-spin-delta,
+    .motor-rotor-spin-delta-ccw,
+    .motor-delta-surge-ring {
       animation: none;
     }
   }

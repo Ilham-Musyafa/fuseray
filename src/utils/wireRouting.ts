@@ -1,4 +1,10 @@
-import type { BoardComponentDef, WirePoint, WireRoutingStyle } from '../types/circuit'
+import type {
+  BoardComponentDef,
+  ComponentKind,
+  WireConnection,
+  WirePoint,
+  WireRoutingStyle,
+} from '../types/circuit'
 import { FLAT_VIEW_3D, getPinLiftOffset, type View3DState } from './extrude3d'
 
 export interface Row1Box {
@@ -286,3 +292,208 @@ export function buildWirePath(
   flatPts.push({ x: bx2, y: by2 })
   return wrapWith3DStepDown(flatPts, 10)
 }
+
+export type WireGaugeClass = 'power400' | 'control230' | 'standard'
+
+export interface WireGaugeMetrics {
+  shadowWidth: number
+  selectedHaloWidth: number
+  hoverHaloWidth: number
+  edgeRimWidth: number
+  coreWidth: number
+  specularWidth: number
+  thermalHaloWidth: number
+  schematicActiveWidth: number
+  schematicIdleWidth: number
+  labelEn: string
+  labelId: string
+}
+
+export const WIRE_GAUGE_METRICS: Record<WireGaugeClass, WireGaugeMetrics> = {
+  power400: {
+    shadowWidth: 8.2,
+    selectedHaloWidth: 14.0,
+    hoverHaloWidth: 11.4,
+    edgeRimWidth: 7.4,
+    coreWidth: 6.0,
+    specularWidth: 1.45,
+    thermalHaloWidth: 12.2,
+    schematicActiveWidth: 3.7,
+    schematicIdleWidth: 2.9,
+    labelEn: '400V Power · 4mm²',
+    labelId: 'Daya 400V · 4mm²',
+  },
+  control230: {
+    shadowWidth: 5.3,
+    selectedHaloWidth: 10.2,
+    hoverHaloWidth: 8.2,
+    edgeRimWidth: 4.7,
+    coreWidth: 3.6,
+    specularWidth: 0.85,
+    thermalHaloWidth: 8.6,
+    schematicActiveWidth: 2.2,
+    schematicIdleWidth: 1.5,
+    labelEn: '230V Control · 1.5mm²',
+    labelId: 'Kontrol 230V · 1.5mm²',
+  },
+  standard: {
+    shadowWidth: 6.6,
+    selectedHaloWidth: 12.0,
+    hoverHaloWidth: 9.6,
+    edgeRimWidth: 6.0,
+    coreWidth: 4.8,
+    specularWidth: 1.1,
+    thermalHaloWidth: 10.0,
+    schematicActiveWidth: 3.0,
+    schematicIdleWidth: 2.1,
+    labelEn: '230V · 2.5mm²',
+    labelId: '230V · 2.5mm²',
+  },
+}
+
+const THREE_PHASE_POWER_KINDS = new Set<ComponentKind>([
+  'supply-3p',
+  'mcb-3p',
+  'mccb-3p',
+  'elcb-4p',
+  'busbar-3p',
+  'contactor',
+  'tor',
+  'motor3p',
+  'motor3p-yd',
+  'panel-meter-3p',
+])
+
+const CONTROL_ONLY_KINDS = new Set<ComponentKind>([
+  'pb-start',
+  'pb-stop',
+  'estop',
+  'selector-moa',
+  'limit-switch',
+  'timer-h3cr',
+  'pilot-lamp',
+  'pilot-rst',
+  'buzzer-panel',
+])
+
+const THREE_PHASE_POWER_PIN_IDS = new Set([
+  'L1',
+  'L2',
+  'L3',
+  'L1_IN',
+  'L2_IN',
+  'L3_IN',
+  'L1_OUT',
+  'L2_OUT',
+  'L3_OUT',
+  '1',
+  '3',
+  '5',
+  '2',
+  '4',
+  '6',
+  'U',
+  'V',
+  'W',
+  'U1',
+  'V1',
+  'W1',
+  'U2',
+  'V2',
+  'W2',
+  'T1',
+  'T2',
+  'T3',
+  'R',
+  'S',
+  'T',
+])
+
+const CONTROL_PIN_IDS = new Set([
+  'A1',
+  'A2',
+  '13',
+  '14',
+  '21',
+  '22',
+  '95',
+  '96',
+  '97',
+  '98',
+  'COM',
+  'NO',
+  'NC',
+  '11',
+  '12',
+  'P1',
+  'P2',
+])
+
+/**
+ * Classifies a wire into heavy 400V 3-phase power (`power400`), sleek 230V control (`control230`),
+ * or standard 1-phase installation (`standard`) for authentic industrial readability in 2D, 3D, and IEC schematics.
+ */
+export function classifyWireGauge(
+  wire: WireConnection,
+  components: BoardComponentDef[],
+): WireGaugeClass {
+  const isThreePhaseBoard = components.some(
+    (c) =>
+      c.kind === 'supply-3p' ||
+      c.kind === 'mcb-3p' ||
+      c.kind === 'mccb-3p' ||
+      c.kind === 'motor3p' ||
+      c.kind === 'motor3p-yd',
+  )
+  if (!isThreePhaseBoard) return 'standard'
+
+  const fromComp = components.find((c) => c.id === wire.fromComponentId)
+  const toComp = components.find((c) => c.id === wire.toComponentId)
+  if (!fromComp || !toComp) return 'standard'
+
+  // Control devices or control auxiliary/coil pins always use finer 1.5mm² control wire
+  if (
+    CONTROL_ONLY_KINDS.has(fromComp.kind) ||
+    CONTROL_ONLY_KINDS.has(toComp.kind) ||
+    CONTROL_PIN_IDS.has(wire.fromPinId) ||
+    CONTROL_PIN_IDS.has(wire.toPinId)
+  ) {
+    return 'control230'
+  }
+
+  // PFR relay contacts (11/12/14 or COM/NO/NC) are control; L1/L2/L3 sensing is thin control/metering
+  if (fromComp.kind === 'pfr-3p' || toComp.kind === 'pfr-3p') {
+    return 'control230'
+  }
+
+  // PE grounding wires stay standard gauge
+  if (wire.wireType === 'PE') {
+    return 'standard'
+  }
+
+  // Power circuit: both endpoints on 3-phase power devices & power terminals (L1/L2/L3, 1-6, U/V/W, T1-T3)
+  if (
+    THREE_PHASE_POWER_KINDS.has(fromComp.kind) &&
+    THREE_PHASE_POWER_KINDS.has(toComp.kind) &&
+    THREE_PHASE_POWER_PIN_IDS.has(wire.fromPinId) &&
+    THREE_PHASE_POWER_PIN_IDS.has(wire.toPinId)
+  ) {
+    return 'power400'
+  }
+
+  // L2 / L3 phase conductors between 3-phase power devices are power cables
+  if (
+    (wire.wireType === 'L2' || wire.wireType === 'L3') &&
+    (THREE_PHASE_POWER_KINDS.has(fromComp.kind) || THREE_PHASE_POWER_KINDS.has(toComp.kind))
+  ) {
+    return 'power400'
+  }
+
+  // Neutral return to contactor coils / pilot lamps in a 3-phase board is control
+  if (wire.wireType === 'N') {
+    return 'control230'
+  }
+
+  return 'standard'
+}
+

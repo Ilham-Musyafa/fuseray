@@ -124,7 +124,9 @@ import {
 import { getTestpenCursorCss } from '../../utils/testpenCursor'
 import {
   buildWirePath,
+  classifyWireGauge,
   getPinCoords,
+  WIRE_GAUGE_METRICS,
   type Row1Box,
 } from '../../utils/wireRouting'
 import { Component25D } from './Component25D'
@@ -3997,10 +3999,17 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               const isWireSelected = selectedWireId === wire.id
               const isLiveCurrent = sim.activeWireIds.includes(wire.id)
               const activePaintColor = wireColorOverrides[selectedWireType]
+              const wireGauge = classifyWireGauge(wire, effectiveComponents)
+              const gaugeMetrics = WIRE_GAUGE_METRICS[wireGauge]
+              const gaugeBadge =
+                wireGauge !== 'standard'
+                  ? ` [${locale === 'en' ? gaugeMetrics.labelEn : gaugeMetrics.labelId}]`
+                  : ''
 
               return (
                 <g
                   key={wire.id}
+                  data-wire-gauge={wireGauge}
                   onClick={(e) => {
                     e.stopPropagation()
                     if (paintMode) {
@@ -4024,8 +4033,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                         ? 'Click wire to repaint with selected color'
                         : 'Klik kabel untuk mengganti warnanya'
                       : locale === 'en'
-                        ? `${formatWireLabel(wire)} — Click to inspect, recolor, or delete`
-                        : `${formatWireLabel(wire)} — Klik untuk inspeksi, ganti warna, atau hapus`}
+                        ? `${formatWireLabel(wire)}${gaugeBadge} — Click to inspect, recolor, or delete`
+                        : `${formatWireLabel(wire)}${gaugeBadge} — Klik untuk inspeksi, ganti warna, atau hapus`}
                   </title>
 
                   {/* 0. Directional 3D Cast Shadow on Panel Backplate (moves smoothly with Tilt & Yaw) */}
@@ -4035,7 +4044,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                       transform={`translate(${wireShadowDx}, ${wireShadowDy})`}
                       fill="none"
                       stroke={roomNightMode || !isLight ? 'rgba(0, 0, 0, 0.5)' : 'rgba(15, 23, 42, 0.2)'}
-                      strokeWidth={6.6}
+                      strokeWidth={gaugeMetrics.shadowWidth}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       pointerEvents="none"
@@ -4050,7 +4059,11 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                         d={d}
                         fill="none"
                         stroke={paintMode ? activePaintColor : '#3B82F6'}
-                        strokeWidth={isWireSelected ? 12 : 9.6}
+                        strokeWidth={
+                          isWireSelected
+                            ? gaugeMetrics.selectedHaloWidth
+                            : gaugeMetrics.hoverHaloWidth
+                        }
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         strokeOpacity={isWireSelected ? 0.45 : 0.28}
@@ -4062,7 +4075,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                       d={d}
                       fill="none"
                       stroke={darkenWireHex(color, 0.7)}
-                      strokeWidth={6.0}
+                      strokeWidth={gaugeMetrics.edgeRimWidth}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       strokeOpacity={0.9}
@@ -4082,7 +4095,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                           ? 'url(#peHelicalStripe)'
                           : color
                       }
-                      strokeWidth={4.8}
+                      strokeWidth={gaugeMetrics.coreWidth}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -4098,7 +4111,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                         ? 'rgba(255,255,255,0.22)'
                         : 'rgba(255,255,255,0.28)'
                     }
-                    strokeWidth={1.1}
+                    strokeWidth={gaugeMetrics.specularWidth}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     pointerEvents="none"
@@ -4112,7 +4125,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
                           d={d}
                           fill="none"
                           stroke={thermalState === 'critical' ? '#EF4444' : '#F97316'}
-                          strokeWidth={10}
+                          strokeWidth={gaugeMetrics.thermalHaloWidth}
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           strokeOpacity={0.32}
