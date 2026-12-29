@@ -78,232 +78,192 @@ export function SpliceNodeBoardSvg({
 
   return (
     <g>
-      {/* Subtle selection / live voltage / bare-copper hazard aura */}
+      <title>{pillText}</title>
+
+      {/* Tight, non-obstructing selection / live / bare-danger ring */}
       {isBareDanger && (
         <circle
           cx={24}
           cy={24}
-          r={22}
-          fill="rgba(239, 68, 68, 0.16)"
+          r={14.5}
+          fill="rgba(239, 68, 68, 0.12)"
           stroke="#EF4444"
-          strokeWidth={1.8}
-          strokeDasharray="4 3"
+          strokeWidth={1.6}
+          strokeDasharray="3.5 2.5"
         />
       )}
       {!isBareDanger && isSelected && (
         <circle
           cx={24}
           cy={24}
-          r={22}
-          fill="rgba(37, 99, 235, 0.14)"
+          r={14.5}
+          fill="rgba(37, 99, 235, 0.08)"
           stroke="#2563EB"
-          strokeWidth={2}
+          strokeWidth={1.6}
         />
       )}
       {!isBareDanger && !isSelected && isPhaseLive && (
         <circle
           cx={24}
           cy={24}
-          r={19}
-          fill="rgba(245, 158, 11, 0.14)"
+          r={12.5}
+          fill="rgba(245, 158, 11, 0.1)"
           stroke="#F59E0B"
-          strokeWidth={1.3}
-          strokeOpacity={0.75}
+          strokeWidth={1.1}
+          strokeOpacity={0.7}
         />
       )}
 
-      {/* Soft contact shadow under splice body */}
-      <ellipse cx={24} cy={27} rx={15} ry={10} fill="rgba(15, 23, 42, 0.2)" />
+      {/* Compact realistic splice body scaled neatly around (24, 24) */}
+      <g transform="translate(24, 24) scale(0.68) translate(-24, -24)">
+        {/* Soft subtle contact shadow */}
+        <ellipse cx={24} cy={26.5} rx={13} ry={7.5} fill="rgba(15, 23, 42, 0.16)" />
 
-      {spliceType === 'wago' ? (
-        /* WAGO 221 3-Port Translucent Lever Connector */
-        <g>
-          <rect
-            x={7}
-            y={12}
-            width={34}
-            height={24}
-            rx={5}
-            fill="rgba(241, 245, 249, 0.94)"
-            stroke="#64748B"
-            strokeWidth={1.4}
-          />
-          {/* Internal copper busbar visible through transparent polycarbonate shell */}
-          <rect x={11} y={24} width={26} height={5} rx={1.5} fill="#D97706" stroke="#92400E" strokeWidth={0.7} />
-          <line x1={12} y1={25.5} x2={36} y2={25.5} stroke="#FDE68A" strokeWidth={0.8} strokeOpacity={0.85} />
-          {/* 3 Signature WAGO Orange Snap Levers */}
-          {[11, 20.5, 30].map((lx) => (
-            <g key={lx}>
-              <rect
-                x={lx}
-                y={14}
-                width={7}
-                height={10}
-                rx={1.8}
-                fill="#F97316"
-                stroke="#C2410C"
-                strokeWidth={0.9}
-              />
-              <line x1={lx + 1.5} y1={17} x2={lx + 5.5} y2={17} stroke="#FFEDD5" strokeWidth={0.8} />
-            </g>
-          ))}
-          {/* Wire entry ports at bottom */}
-          {[14.5, 24, 33.5].map((px) => (
-            <circle key={px} cx={px} cy={33.5} r={2} fill={leadColor} stroke="#334155" strokeWidth={0.6} />
-          ))}
-        </g>
-      ) : spliceCover === 'lasdop' ? (
-        /* Conical Ribbed Lasdop Wire-Nut Cap (Color-coded by conductor) */
-        <g>
-          {/* Wire entry stubs entering base of lasdop */}
-          <line x1={18} y1={35} x2={21} y2={28} stroke={leadColor} strokeWidth={3.2} strokeLinecap="round" />
-          <line x1={24} y1={37} x2={24} y2={28} stroke={leadColor} strokeWidth={3.2} strokeLinecap="round" />
-          <line x1={30} y1={35} x2={27} y2={28} stroke={leadColor} strokeWidth={3.2} strokeLinecap="round" />
-          {/* Conical body */}
-          <path
-            d="M 15 29 L 18 12 Q 24 8 30 12 L 33 29 Z"
-            fill={lasdop.body}
-            stroke={lasdop.dark}
-            strokeWidth={1.3}
-            strokeLinejoin="round"
-          />
-          {/* Molded grip wings / ribs */}
-          <line x1={19.5} y1={13} x2={18.2} y2={27} stroke={lasdop.rim} strokeWidth={1.3} strokeLinecap="round" strokeOpacity={0.85} />
-          <line x1={24} y1={11.5} x2={24} y2={27.5} stroke={lasdop.rim} strokeWidth={1.4} strokeLinecap="round" strokeOpacity={0.9} />
-          <line x1={28.5} y1={13} x2={29.8} y2={27} stroke={lasdop.dark} strokeWidth={1.3} strokeLinecap="round" strokeOpacity={0.6} />
-          {/* Flared base skirt */}
-          <rect x={14} y={27} width={20} height={4.5} rx={2} fill={lasdop.dark} />
-        </g>
-      ) : spliceCover === 'tape' ? (
-        /* Ribbed Matte-Black PVC Electrical Tape Wrap */
-        spliceType === 't-joint' ? (
+        {spliceType === 'wago' ? (
+          /* WAGO 221 3-Port Translucent Lever Connector */
           <g>
-            {/* T-shaped black electrical tape insulation */}
-            <rect x={6} y={17.5} width={36} height={11} rx={5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.2} />
-            <rect x={18.5} y={22} width={11} height={17} rx={4.5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.2} />
-            {/* Diagonal overlapping PVC tape ridges */}
-            <line x1={11} y1={18.5} x2={14.5} y2={27.5} stroke="#475569" strokeWidth={1.1} />
-            <line x1={17} y1={18.5} x2={20.5} y2={27.5} stroke="#475569" strokeWidth={1.1} />
-            <line x1={27} y1={18.5} x2={30.5} y2={27.5} stroke="#475569" strokeWidth={1.1} />
-            <line x1={33} y1={18.5} x2={36.5} y2={27.5} stroke="#475569" strokeWidth={1.1} />
-            <line x1={19.5} y1={31} x2={28.5} y2={33.5} stroke="#475569" strokeWidth={1.1} />
-            {/* Subtle glossy PVC highlight */}
-            <line x1={10} y1={20} x2={38} y2={20} stroke="#94A3B8" strokeWidth={1} strokeOpacity={0.45} strokeLinecap="round" />
-          </g>
-        ) : spliceType === 'pig-tail' ? (
-          <g>
-            <line x1={19} y1={36} x2={22} y2={29} stroke={leadColor} strokeWidth={3} strokeLinecap="round" />
-            <line x1={29} y1={36} x2={26} y2={29} stroke={leadColor} strokeWidth={3} strokeLinecap="round" />
-            <rect x={16} y={11} width={16} height={21} rx={7} fill="#1E293B" stroke="#0F172A" strokeWidth={1.3} />
-            <line x1={17} y1={16} x2={31} y2={19} stroke="#475569" strokeWidth={1.2} />
-            <line x1={17} y1={21} x2={31} y2={24} stroke="#475569" strokeWidth={1.2} />
-            <line x1={17} y1={26} x2={31} y2={29} stroke="#475569" strokeWidth={1.2} />
-            <line x1={19.5} y1={13.5} x2={19.5} y2={29} stroke="#94A3B8" strokeWidth={1} strokeOpacity={0.4} strokeLinecap="round" />
-          </g>
-        ) : (
-          /* Western Union inline tape sleeve */
-          <g>
-            <rect x={5} y={18} width={38} height={12} rx={6} fill="#1E293B" stroke="#0F172A" strokeWidth={1.2} />
-            {[11, 16.5, 22, 27.5, 33].map((tx) => (
-              <line key={tx} x1={tx} y1={19} x2={tx + 3.5} y2={29} stroke="#475569" strokeWidth={1.15} />
-            ))}
-            <line x1={9} y1={20.5} x2={39} y2={20.5} stroke="#94A3B8" strokeWidth={1} strokeOpacity={0.45} strokeLinecap="round" />
-          </g>
-        )
-      ) : (
-        /* BARE / EXPOSED BRAIDED COPPER COILS (Educational Inspect View) */
-        spliceType === 't-joint' ? (
-          <g>
-            {/* Horizontal main copper conductor */}
-            <line x1={6} y1={22} x2={42} y2={22} stroke="#B45309" strokeWidth={5.2} strokeLinecap="round" />
-            <line x1={6} y1={21.2} x2={42} y2={21.2} stroke="#FBBF24" strokeWidth={1.8} strokeLinecap="round" />
-            {/* Vertical branch entering and wrapping tightly around main wire */}
-            <line x1={24} y1={24} x2={24} y2={40} stroke="#B45309" strokeWidth={4.5} strokeLinecap="round" />
-            <line x1={23.2} y1={25} x2={23.2} y2={39} stroke="#FCD34D" strokeWidth={1.4} strokeLinecap="round" />
-            {/* Tight copper wrap coils */}
-            {[16, 19.5, 23, 26.5, 30].map((cx) => (
-              <rect
-                key={cx}
-                x={cx}
-                y={18}
-                width={2.8}
-                height={8.4}
-                rx={1.4}
-                fill="#F59E0B"
-                stroke="#92400E"
-                strokeWidth={0.8}
-              />
-            ))}
-          </g>
-        ) : spliceType === 'pig-tail' ? (
-          <g>
-            {/* Parallel insulated leads entering bottom */}
-            <line x1={18} y1={38} x2={22} y2={30} stroke={leadColor} strokeWidth={3.4} strokeLinecap="round" />
-            <line x1={30} y1={38} x2={26} y2={30} stroke={leadColor} strokeWidth={3.4} strokeLinecap="round" />
-            {/* Upward helical twisted copper cone */}
-            <path
-              d="M 20 30 Q 24 27 28 30 L 26.2 13 Q 24 10 21.8 13 Z"
-              fill="#D97706"
-              stroke="#92400E"
-              strokeWidth={1.1}
+            <rect
+              x={8}
+              y={13}
+              width={32}
+              height={22}
+              rx={5}
+              fill="rgba(241, 245, 249, 0.96)"
+              stroke="#64748B"
+              strokeWidth={1.4}
             />
-            {[15, 19, 23, 27].map((cy) => (
-              <path
-                key={cy}
-                d={`M 20.5 ${cy + 1.5} Q 24 ${cy - 1.5} 27.5 ${cy + 1.5}`}
-                fill="none"
-                stroke="#FDE68A"
-                strokeWidth={1.5}
-                strokeLinecap="round"
-              />
+            <rect x={12} y={24} width={24} height={4.5} rx={1.4} fill="#D97706" stroke="#92400E" strokeWidth={0.7} />
+            {[11.5, 20.5, 29.5].map((lx) => (
+              <g key={lx}>
+                <rect
+                  x={lx}
+                  y={15}
+                  width={6.8}
+                  height={9}
+                  rx={1.6}
+                  fill="#F97316"
+                  stroke="#C2410C"
+                  strokeWidth={0.9}
+                />
+                <line x1={lx + 1.4} y1={17.5} x2={lx + 5.4} y2={17.5} stroke="#FFEDD5" strokeWidth={0.8} />
+              </g>
+            ))}
+            {[15, 24, 33].map((px) => (
+              <circle key={px} cx={px} cy={32.5} r={1.8} fill={leadColor} stroke="#334155" strokeWidth={0.6} />
             ))}
           </g>
-        ) : (
-          /* Western Union inline twisted copper coils */
+        ) : spliceCover === 'lasdop' ? (
+          /* Conical Ribbed Lasdop Wire-Nut Cap */
           <g>
-            <line x1={5} y1={24} x2={43} y2={24} stroke="#B45309" strokeWidth={4.6} strokeLinecap="round" />
-            <line x1={5} y1={23} x2={43} y2={23} stroke="#FBBF24" strokeWidth={1.4} strokeLinecap="round" />
-            {[10, 13.5, 17, 29, 32.5, 36].map((cx) => (
-              <rect
-                key={cx}
-                x={cx}
-                y={20}
-                width={2.6}
-                height={8}
-                rx={1.3}
-                fill="#F59E0B"
-                stroke="#92400E"
-                strokeWidth={0.75}
-              />
-            ))}
-            <path d="M 20 21 L 28 27 M 20 27 L 28 21" stroke="#FDE68A" strokeWidth={1.6} strokeLinecap="round" />
+            <line x1={19} y1={34} x2={21.5} y2={28} stroke={leadColor} strokeWidth={3} strokeLinecap="round" />
+            <line x1={24} y1={36} x2={24} y2={28} stroke={leadColor} strokeWidth={3} strokeLinecap="round" />
+            <line x1={29} y1={34} x2={26.5} y2={28} stroke={leadColor} strokeWidth={3} strokeLinecap="round" />
+            <path
+              d="M 15.5 29 L 18.5 12.5 Q 24 9 29.5 12.5 L 32.5 29 Z"
+              fill={lasdop.body}
+              stroke={lasdop.dark}
+              strokeWidth={1.3}
+              strokeLinejoin="round"
+            />
+            <line x1={20} y1={13.5} x2={18.8} y2={27} stroke={lasdop.rim} strokeWidth={1.2} strokeLinecap="round" strokeOpacity={0.85} />
+            <line x1={24} y1={12} x2={24} y2={27.5} stroke={lasdop.rim} strokeWidth={1.3} strokeLinecap="round" strokeOpacity={0.9} />
+            <rect x={14.5} y={27} width={19} height={4} rx={2} fill={lasdop.dark} />
           </g>
-        )
-      )}
+        ) : spliceCover === 'tape' ? (
+          /* Slim Matte-Black PVC Electrical Tape Wrap */
+          spliceType === 't-joint' ? (
+            <g>
+              <rect x={7} y={19} width={34} height={10} rx={5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.1} />
+              <rect x={19} y={23} width={10} height={15} rx={4.5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.1} />
+              <line x1={12} y1={20} x2={15} y2={28} stroke="#475569" strokeWidth={1} />
+              <line x1={18} y1={20} x2={21} y2={28} stroke="#475569" strokeWidth={1} />
+              <line x1={28} y1={20} x2={31} y2={28} stroke="#475569" strokeWidth={1} />
+              <line x1={11} y1={21.5} x2={37} y2={21.5} stroke="#94A3B8" strokeWidth={0.9} strokeOpacity={0.45} strokeLinecap="round" />
+            </g>
+          ) : spliceType === 'pig-tail' ? (
+            <g>
+              <line x1={19.5} y1={35} x2={22} y2={29} stroke={leadColor} strokeWidth={2.8} strokeLinecap="round" />
+              <line x1={28.5} y1={35} x2={26} y2={29} stroke={leadColor} strokeWidth={2.8} strokeLinecap="round" />
+              <rect x={16.5} y={12} width={15} height={19.5} rx={6.5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.2} />
+              <line x1={18} y1={17} x2={30} y2={19.5} stroke="#475569" strokeWidth={1.1} />
+              <line x1={18} y1={22} x2={30} y2={24.5} stroke="#475569" strokeWidth={1.1} />
+              <line x1={18} y1={27} x2={30} y2={29.5} stroke="#475569" strokeWidth={1.1} />
+            </g>
+          ) : (
+            /* Slim Western Union inline tape sleeve */
+            <g>
+              <rect x={7} y={19} width={34} height={10} rx={5} fill="#1E293B" stroke="#0F172A" strokeWidth={1.1} />
+              {[13, 18.5, 24, 29.5, 35].map((tx) => (
+                <line key={tx} x1={tx} y1={20} x2={tx + 2.8} y2={28} stroke="#475569" strokeWidth={1.05} />
+              ))}
+              <line x1={10} y1={21.2} x2={38} y2={21.2} stroke="#94A3B8" strokeWidth={0.9} strokeOpacity={0.45} strokeLinecap="round" />
+            </g>
+          )
+        ) : (
+          /* BARE / EXPOSED BRAIDED COPPER COILS */
+          spliceType === 't-joint' ? (
+            <g>
+              <line x1={7} y1={22} x2={41} y2={22} stroke="#B45309" strokeWidth={4.8} strokeLinecap="round" />
+              <line x1={7} y1={21.2} x2={41} y2={21.2} stroke="#FBBF24" strokeWidth={1.6} strokeLinecap="round" />
+              <line x1={24} y1={24} x2={24} y2={39} stroke="#B45309" strokeWidth={4.2} strokeLinecap="round" />
+              {[17, 20.5, 24, 27.5].map((cx) => (
+                <rect key={cx} x={cx} y={18.5} width={2.6} height={7.6} rx={1.3} fill="#F59E0B" stroke="#92400E" strokeWidth={0.75} />
+              ))}
+            </g>
+          ) : spliceType === 'pig-tail' ? (
+            <g>
+              <line x1={19} y1={37} x2={22} y2={30} stroke={leadColor} strokeWidth={3.2} strokeLinecap="round" />
+              <line x1={29} y1={37} x2={26} y2={30} stroke={leadColor} strokeWidth={3.2} strokeLinecap="round" />
+              <path d="M 20.5 30 Q 24 27 27.5 30 L 26 14 Q 24 11 22 14 Z" fill="#D97706" stroke="#92400E" strokeWidth={1} />
+              {[16, 20, 24, 27.5].map((cy) => (
+                <path key={cy} d={`M 21 ${cy + 1.2} Q 24 ${cy - 1.2} 27 ${cy + 1.2}`} fill="none" stroke="#FDE68A" strokeWidth={1.3} strokeLinecap="round" />
+              ))}
+            </g>
+          ) : (
+            <g>
+              <line x1={6} y1={24} x2={42} y2={24} stroke="#B45309" strokeWidth={4.4} strokeLinecap="round" />
+              <line x1={6} y1={23} x2={42} y2={23} stroke="#FBBF24" strokeWidth={1.3} strokeLinecap="round" />
+              {[11, 14.5, 18, 29, 32.5, 36].map((cx) => (
+                <rect key={cx} x={cx} y={20.5} width={2.4} height={7.2} rx={1.2} fill="#F59E0B" stroke="#92400E" strokeWidth={0.7} />
+              ))}
+            </g>
+          )
+        )}
+      </g>
 
-      {/* Compact badge pill when selected or bare-danger */}
-      {(isSelected || isBareDanger) && (
-        <g transform="translate(24, 52)">
+      {/* Crisp central branch tap indicator dot so beginners immediately recognize the branch point */}
+      <circle
+        cx={24}
+        cy={24}
+        r={3.2}
+        fill={isBareDanger ? '#EF4444' : '#F8FAFC'}
+        stroke={isSelected ? '#2563EB' : leadColor}
+        strokeWidth={1.6}
+      />
+
+      {/* Compact hazard chip ONLY when bare copper is energized (never blocks wires in normal use) */}
+      {isBareDanger && (
+        <g transform="translate(24, 43)">
           <rect
-            x={-48}
-            y={-9}
-            width={96}
-            height={17}
-            rx={8.5}
-            fill={isBareDanger ? '#FEF2F2' : '#FFFFFF'}
-            stroke={isBareDanger ? '#EF4444' : '#CBD5E1'}
-            strokeWidth={1.1}
+            x={-28}
+            y={-7.5}
+            width={56}
+            height={14}
+            rx={7}
+            fill="#FEF2F2"
+            stroke="#EF4444"
+            strokeWidth={1}
           />
           <text
             x={0}
             y={2.5}
             textAnchor="middle"
-            fill={isBareDanger ? '#B91C1C' : '#0F172A'}
+            fontSize={7.2}
+            fontWeight={800}
+            fill="#B91C1C"
             fontFamily="Inter, system-ui, sans-serif"
-            fontSize={8.2}
-            fontWeight={700}
           >
-            {pillText}
+            {locale === 'en' ? '⚠ BARE' : '⚠ BUKA'}
           </text>
         </g>
       )}

@@ -222,11 +222,11 @@ export const Component25D = memo(function Component25D({
             <circle
               cx={24}
               cy={24}
-              r={21}
+              r={14.5}
               fill="none"
               stroke={isPending ? '#F59E0B' : isFault ? '#EF4444' : '#3B82F6'}
-              strokeWidth={2.2}
-              strokeDasharray="5 3"
+              strokeWidth={1.8}
+              strokeDasharray="4 2.5"
               pointerEvents="none"
             />
           )}
