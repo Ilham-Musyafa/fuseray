@@ -1794,57 +1794,188 @@ export const Component25D = memo(function Component25D({
             {/* Inserted Schuko / Europlug + Animated Plugged-in Household Appliance */}
             {pluggedAppliance !== 'none' && (() => {
               const app = getPlugApplianceSpec(pluggedAppliance)
+              const plugCx = width / 2
+              const plugCy = 73
               const cardX = width + 22
               const cardY = 8
               const cardW = 114
               const cardH = 104
               const shockRisk = app.requiresGround && isSocketLive && !isSocketGrounded
+              const cordStartX =
+                standardSpec.socketType === 'type-g'
+                  ? plugCx + 24
+                  : plugCx + 21
+              const plugStroke = shockRisk ? '#DC2626' : isSocketLive ? '#22C55E' : '#64748B'
               return (
                 <g className="plugged-appliance-group">
-                  {/* Curved flexible power cord from plug head to appliance card */}
+                  {/* Curved flexible power cord from strain-relief boot to appliance card */}
                   <path
-                    d={`M ${width / 2 + 12} 76 C ${width + 6} 76, ${width + 4} ${cardY + 54}, ${cardX} ${cardY + 54}`}
+                    d={`M ${cordStartX} ${plugCy} C ${width + 10} ${plugCy}, ${width + 6} ${cardY + 54}, ${cardX} ${cardY + 54}`}
                     fill="none"
-                    stroke="#1E293B"
-                    strokeWidth={4.2}
+                    stroke="#0F172A"
+                    strokeWidth={4.6}
                     strokeLinecap="round"
                   />
                   <path
-                    d={`M ${width / 2 + 12} 76 C ${width + 6} 76, ${width + 4} ${cardY + 54}, ${cardX} ${cardY + 54}`}
+                    d={`M ${cordStartX} ${plugCy} C ${width + 10} ${plugCy}, ${width + 6} ${cardY + 54}, ${cardX} ${cardY + 54}`}
                     fill="none"
-                    stroke="#475569"
+                    stroke={isSocketLive ? '#38BDF8' : '#475569'}
+                    strokeOpacity={isSocketLive ? 0.6 : 0.75}
                     strokeWidth={1.3}
                     strokeLinecap="round"
                     strokeDasharray={isSocketLive ? '6 4' : undefined}
                   />
-                  {/* Realistic Plug Head (Schuko 3-pin round / 2-pin flat) inserted into socket well */}
-                  <circle
-                    cx={width / 2}
-                    cy={76}
-                    r={app.plugPins === 3 ? 17 : 13.5}
-                    fill="#1E293B"
-                    stroke={isSocketLive ? '#22C55E' : '#64748B'}
-                    strokeWidth={1.8}
-                  />
-                  <circle
-                    cx={width / 2}
-                    cy={76}
-                    r={7}
-                    fill="#334155"
-                    stroke="#94A3B8"
-                    strokeWidth={1}
-                  />
-                  {/* Plug strain-relief boot pointing right */}
+
+                  {/* Strain-relief boot exiting right from the plug body */}
                   <rect
-                    x={width / 2 + 10}
-                    y={72.5}
-                    width={10}
-                    height={7}
-                    rx={2.5}
+                    x={plugCx + (standardSpec.socketType === 'type-g' ? 18 : 14)}
+                    y={plugCy - 4}
+                    width={10.5}
+                    height={8}
+                    rx={2.6}
                     fill="#0F172A"
                     stroke="#475569"
                     strokeWidth={0.9}
                   />
+                  <line x1={plugCx + 19.5} y1={plugCy - 2.6} x2={plugCx + 19.5} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
+                  <line x1={plugCx + 21.8} y1={plugCy - 2.6} x2={plugCx + 21.8} y2={plugCy + 2.6} stroke="#334155" strokeWidth={0.8} />
+
+                  {/* Standard-accurate snug plug head centered at (plugCx, plugCy = 73) */}
+                  {standardSpec.socketType === 'type-f' && app.plugPins === 3 && (
+                    <g>
+                      {/* Full-fit Type-F Schuko molded plug matching the r=20 recessed well */}
+                      <circle
+                        cx={plugCx}
+                        cy={plugCy}
+                        r={19.6}
+                        fill="#1E293B"
+                        stroke={plugStroke}
+                        strokeWidth={1.8}
+                      />
+                      {/* Top & bottom brass earth contact strips meeting the socket clips */}
+                      <rect x={plugCx - 3.6} y={plugCy - 19.6} width={7.2} height={3.4} rx={0.9} fill="#CA8A04" stroke="#78350F" strokeWidth={0.5} />
+                      <rect x={plugCx - 3.6} y={plugCy + 16.2} width={7.2} height={3.4} rx={0.9} fill="#CA8A04" stroke="#78350F" strokeWidth={0.5} />
+                      {/* Inner molded body ring */}
+                      <circle cx={plugCx} cy={plugCy} r={14.5} fill="#0F172A" stroke="#334155" strokeWidth={1.1} />
+                      {/* Top & bottom finger-grip ribs */}
+                      <rect x={plugCx - 6.5} y={plugCy - 11.5} width={13} height={2.4} rx={1.1} fill="#334155" />
+                      <rect x={plugCx - 6.5} y={plugCy + 9.1} width={13} height={2.4} rx={1.1} fill="#334155" />
+                      {/* Center screw/cap detail */}
+                      <circle cx={plugCx} cy={plugCy} r={5.4} fill="#334155" stroke="#64748B" strokeWidth={0.9} />
+                      <circle cx={plugCx - 1.5} cy={plugCy - 1.5} r={1.4} fill="#94A3B8" opacity={0.45} />
+                    </g>
+                  )}
+
+                  {standardSpec.socketType === 'type-f' && app.plugPins === 2 && (
+                    <g>
+                      {/* Authentic snug Type-C Europlug matching the twin 4.8mm holes (±10.5px) */}
+                      <rect
+                        x={plugCx - 18}
+                        y={plugCy - 11}
+                        width={36}
+                        height={22}
+                        rx={11}
+                        fill="#1E293B"
+                        stroke={plugStroke}
+                        strokeWidth={1.7}
+                      />
+                      {/* Recessed thumb-grip ridge */}
+                      <rect
+                        x={plugCx - 12.5}
+                        y={plugCy - 6.5}
+                        width={25}
+                        height={13}
+                        rx={6.5}
+                        fill="#0F172A"
+                        stroke="#334155"
+                        strokeWidth={0.9}
+                      />
+                      {/* Subtle live/grip specular ribs */}
+                      <line x1={plugCx - 6} y1={plugCy - 3.6} x2={plugCx - 6} y2={plugCy + 3.6} stroke="#475569" strokeWidth={1.1} strokeLinecap="round" />
+                      <line x1={plugCx} y1={plugCy - 4.2} x2={plugCx} y2={plugCy + 4.2} stroke="#475569" strokeWidth={1.1} strokeLinecap="round" />
+                      <line x1={plugCx + 6} y1={plugCy - 3.6} x2={plugCx + 6} y2={plugCy + 3.6} stroke="#475569" strokeWidth={1.1} strokeLinecap="round" />
+                    </g>
+                  )}
+
+                  {standardSpec.socketType === 'type-b' && (
+                    <g>
+                      <rect
+                        x={plugCx - 19}
+                        y={plugCy - 19}
+                        width={38}
+                        height={38}
+                        rx={9.5}
+                        fill="#1E293B"
+                        stroke={plugStroke}
+                        strokeWidth={1.7}
+                      />
+                      <rect
+                        x={plugCx - 11}
+                        y={plugCy - 11}
+                        width={22}
+                        height={22}
+                        rx={5.5}
+                        fill="#0F172A"
+                        stroke="#334155"
+                        strokeWidth={1}
+                      />
+                      <circle cx={plugCx} cy={plugCy} r={4.2} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
+                    </g>
+                  )}
+
+                  {standardSpec.socketType === 'type-g' && (
+                    <g>
+                      <rect
+                        x={plugCx - 22}
+                        y={plugCy - 19}
+                        width={44}
+                        height={38}
+                        rx={6.5}
+                        fill="#1E293B"
+                        stroke={plugStroke}
+                        strokeWidth={1.7}
+                      />
+                      <rect
+                        x={plugCx - 14}
+                        y={plugCy - 11.5}
+                        width={28}
+                        height={23}
+                        rx={4}
+                        fill="#0F172A"
+                        stroke="#334155"
+                        strokeWidth={1}
+                      />
+                      {/* Red BS 1363 13A fuse carrier indicator */}
+                      <rect x={plugCx - 5.5} y={plugCy + 4.5} width={11} height={4.5} rx={1} fill="#B91C1C" stroke="#7F1D1D" strokeWidth={0.6} />
+                      <circle cx={plugCx} cy={plugCy - 3.5} r={3.6} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
+                    </g>
+                  )}
+
+                  {standardSpec.socketType === 'type-a' && (
+                    <g>
+                      <rect
+                        x={plugCx - 18}
+                        y={plugCy - 14}
+                        width={36}
+                        height={28}
+                        rx={7.5}
+                        fill="#1E293B"
+                        stroke={plugStroke}
+                        strokeWidth={1.7}
+                      />
+                      <rect
+                        x={plugCx - 11}
+                        y={plugCy - 8}
+                        width={22}
+                        height={16}
+                        rx={4.5}
+                        fill="#0F172A"
+                        stroke="#334155"
+                        strokeWidth={0.9}
+                      />
+                      <circle cx={plugCx} cy={plugCy} r={3.5} fill="#334155" stroke="#64748B" strokeWidth={0.8} />
+                    </g>
+                  )}
 
                   {/* Interactive Animated Appliance Card */}
                   <g transform={`translate(${cardX}, ${cardY})`}>
