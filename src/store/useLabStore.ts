@@ -624,7 +624,7 @@ export const useLabStore = create<LabState>((set, get) => ({
       )
       const snappedY = Math.max(
         46,
-        Math.min(560, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
+        Math.min(1280, exact ? Math.round(rawY) : Math.round(rawY / 10) * 10),
       )
       return {
         positionOverrides: {

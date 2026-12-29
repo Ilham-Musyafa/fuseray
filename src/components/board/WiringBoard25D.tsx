@@ -439,6 +439,26 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
     typeof window !== 'undefined' && window.innerWidth <= 640 ? 1.08 : 1,
   )
   const [zoomLocked, setZoomLocked] = useState(false)
+  const [extraRails, setExtraRails] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0
+    try {
+      const saved = Number.parseInt(window.localStorage.getItem('fuseray-extra-rails') ?? '0', 10)
+      return Number.isFinite(saved) ? Math.max(0, Math.min(4, saved)) : 0
+    } catch {
+      return 0
+    }
+  })
+  const updateExtraRails = (delta: number) => {
+    setExtraRails((prev) => {
+      const next = Math.max(0, Math.min(4, prev + delta))
+      try {
+        window.localStorage.setItem('fuseray-extra-rails', String(next))
+      } catch {
+        // ignore storage quota errors
+      }
+      return next
+    })
+  }
   const zoomRailRef = useRef<HTMLElement | null>(null)
   const lastZoomLockToastRef = useRef(0)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
@@ -1318,7 +1338,9 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
   ])
 
   const BOARD_W = 1200
-  const BOARD_H = 680
+  const BASE_BOARD_H = 680
+  const EXTRA_RAIL_STEP = 180
+  const BOARD_H = BASE_BOARD_H + extraRails * EXTRA_RAIL_STEP
   const camW = BOARD_W / zoomLevel
   const camH = BOARD_H / zoomLevel
   const maxPanX = Math.max(0, (BOARD_W - camW) / 2 + 120)
@@ -3159,6 +3181,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
       <div
         className={[
           'board-svg-scroller',
+          extraRails > 0 ? 'board-has-extra-rails' : '',
           boardZoomed ? 'board-zoomed' : '',
           view3dMode ? 'board-3d-stage' : '',
           boardOrientation === 'horizontal' ? 'board-rotated-horizontal' : '',
@@ -3180,6 +3203,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
               .join(' ')
           }
           style={{
+            ...(extraRails > 0
+              ? {
+                  height: `${(BOARD_H / BASE_BOARD_H) * 100}%`,
+                  minHeight: `${(BOARD_H / BASE_BOARD_H) * 100}%`,
+                  flexShrink: 0,
+                }
+              : {}),
             ...(testpenMode ? { cursor: getTestpenCursorCss() } : {}),
             ...(editLayoutMode ? { touchAction: 'none' } : {}),
             ...(boardOrientation === 'horizontal'
@@ -3404,7 +3434,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           </radialGradient>
 
           <clipPath id="panelBackplateClip">
-            <rect x={14} y={14} width={1172} height={652} rx={20} />
+            <rect x={14} y={14} width={1172} height={BOARD_H - 28} rx={20} />
           </clipPath>
 
           <pattern id="panelDotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -3418,13 +3448,13 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           </pattern>
         </defs>
 
-        {/* Architectural Panel Backplate (Expanded 1200x680 Workbench) */}
+        {/* Architectural Panel Backplate (Dynamic 1200 x BOARD_H Workbench) */}
         <rect
           data-board-bg="true"
           x={14}
           y={14}
           width={1172}
-          height={652}
+          height={BOARD_H - 28}
           rx={20}
           fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
           stroke={roomNightMode ? '#1E293B' : isLight ? '#E2E8F0' : '#273142'}
@@ -3435,7 +3465,7 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           x={14}
           y={14}
           width={1172}
-          height={652}
+          height={BOARD_H - 28}
           rx={20}
           fill="url(#panelDotGrid)"
           pointerEvents="none"
@@ -3489,8 +3519,8 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
         {[
           [36, 36],
           [1164, 36],
-          [36, 644],
-          [1164, 644],
+          [36, BOARD_H - 36],
+          [1164, BOARD_H - 36],
         ].map(([cx, cy], idx) => (
           <g key={idx} transform={`translate(${cx}, ${cy})`}>
             <circle
@@ -3515,6 +3545,12 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           { y: 134, h: 28, opacity: 1, key: 'rail-top' },
           { y: 388, h: 26, opacity: 0.96, key: 'rail-mid' },
           { y: 566, h: 24, opacity: 0.88, key: 'rail-low' },
+          ...Array.from({ length: extraRails }, (_, i) => ({
+            y: 566 + (i + 1) * EXTRA_RAIL_STEP,
+            h: 24,
+            opacity: 0.88,
+            key: `rail-extra-${i + 4}`,
+          })),
         ].map((rail) => {
           const tiltLift = view3dMode
             ? Math.round((4.5 + Math.sin((Math.max(6, tiltDeg) * Math.PI) / 180) * 9.5) * 10) / 10
@@ -5472,6 +5508,56 @@ export function WiringBoard25D({ sim, onOpenMentor }: WiringBoard25DProps) {
           <RotateCw size={13} />
           <span>{locale === 'en' ? 'Rotate' : 'Putar'}</span>
         </button>
+
+        <div className="zoom-rail-divider" />
+
+        <div
+          className="din-rail-stepper"
+          role="group"
+          aria-label={locale === 'en' ? 'DIN rail count' : 'Jumlah rel DIN'}
+        >
+          <button
+            id="btn-rail-remove"
+            type="button"
+            className="zoom-rail-btn din-rail-step-btn"
+            disabled={extraRails <= 0}
+            onClick={() => updateExtraRails(-1)}
+            title={
+              locale === 'en'
+                ? 'Remove bottom DIN rail (min 3)'
+                : 'Kurangi rel DIN bawah (min 3)'
+            }
+            aria-label={locale === 'en' ? 'Remove DIN rail' : 'Kurangi rel DIN'}
+          >
+            −
+          </button>
+          <span
+            id="din-rail-count-label"
+            className="din-rail-count-label"
+            title={
+              locale === 'en'
+                ? `${3 + extraRails} DIN rails active (scroll down for extra rails)`
+                : `${3 + extraRails} rel DIN aktif (scroll ke bawah untuk rel tambahan)`
+            }
+          >
+            {3 + extraRails} {locale === 'en' ? 'Rails' : 'Rel'}
+          </span>
+          <button
+            id="btn-rail-add"
+            type="button"
+            className="zoom-rail-btn din-rail-step-btn"
+            disabled={extraRails >= 4}
+            onClick={() => updateExtraRails(1)}
+            title={
+              locale === 'en'
+                ? 'Add extra DIN rail below with scrollbar (max 7)'
+                : 'Tambah rel DIN ke bawah dengan scrollbar (maks 7)'
+            }
+            aria-label={locale === 'en' ? 'Add DIN rail' : 'Tambah rel DIN'}
+          >
+            +
+          </button>
+        </div>
       </aside>
       <ChunkErrorBoundary locale={locale}>
       <Suspense fallback={null}>
