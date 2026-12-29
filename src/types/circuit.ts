@@ -85,6 +85,20 @@ export type ComponentKind =
   | 'pb-start'
   | 'contactor'
   | 'motor3p'
+  | 'mccb-3p'
+  | 'elcb-4p'
+  | 'pfr-3p'
+  | 'busbar-3p'
+  | 'estop'
+  | 'selector-moa'
+  | 'limit-switch'
+  | 'pilot-lamp'
+  | 'pilot-rst'
+  | 'buzzer-panel'
+  | 'motor3p-yd'
+  | 'panel-meter-3p'
+
+export type PilotLampColor = 'green' | 'red' | 'amber'
 
 export type SpliceType = 't-joint' | 'pig-tail' | 'western-union' | 'wago'
 
@@ -114,6 +128,7 @@ export interface BoardComponentDef {
   height: number
   watts?: number
   ratingAmps?: number
+  pilotColor?: PilotLampColor
   pins: PinDef[]
   coachEn: string
   coachId: string
