@@ -11661,21 +11661,23 @@
      ========================================================================= */
   .live-focus-anchor {
     position: absolute;
-    inset-block-end: 14px;
+    inset-block-end: 72px;
     inset-inline-start: 92px;
     z-index: 26;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    max-inline-size: calc(100% - 340px);
+    max-inline-size: calc(100% - 120px);
     pointer-events: none;
   }
 
   .live-focus-anchor.is-custom-pos {
+    position: fixed;
     inset-block-end: auto;
     inset-inline-start: 0;
     inset-block-start: 0;
-    max-inline-size: calc(100% - 16px);
+    z-index: 60;
+    max-inline-size: calc(100vw - 16px);
   }
 
   .live-focus-anchor.is-dragging .live-focus-pill {
@@ -12029,7 +12031,7 @@
   @media (max-width: 768px) {
     .live-focus-anchor {
       inset-block-start: auto;
-      inset-block-end: 8px;
+      inset-block-end: 58px;
       inset-inline-start: 8px;
       max-inline-size: calc(100% - 16px);
     }
@@ -13600,16 +13602,16 @@
     box-shadow: 0 20px 44px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.06);
   }
 
-  /* 2. Bottom Controls Row: Floating Conductor/Action Pill Dock aligned horizontally with Zoom Slider */
+  /* 2. Bottom Controls Row: 3-Pill Centered Row (Live Focus Pill + Action Dock with Start centered + Zoom Rail) */
   .board-bottom-controls-row {
     position: absolute;
-    inset-block-end: 0.72rem;
-    inset-inline: 0.75rem;
-    z-index: 22;
+    inset-block-end: 0.68rem;
+    inset-inline: 0.65rem;
+    z-index: 26;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.48rem;
     pointer-events: none;
   }
 
@@ -13617,15 +13619,48 @@
     pointer-events: auto;
   }
 
+  .board-bottom-controls-row .live-focus-anchor:not(.is-custom-pos) {
+    position: static;
+    inset: auto;
+    flex: 0 1 178px;
+    min-inline-size: 0;
+    max-inline-size: 178px;
+    z-index: 26;
+  }
+
+  .board-bottom-controls-row .live-focus-anchor:not(.is-custom-pos) .live-focus-pill {
+    box-sizing: border-box;
+    block-size: 44px;
+    min-block-size: 44px;
+    max-inline-size: 100%;
+    padding: 4px 10px 4px 6px;
+    gap: 6px;
+    font-size: 0.72rem;
+    overflow: hidden;
+  }
+
+  .board-bottom-controls-row .live-focus-anchor:not(.is-custom-pos) .live-focus-text {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .board-bottom-controls-row .live-focus-anchor:not(.is-custom-pos) .live-focus-mono {
+    display: none;
+  }
+
   .board-bottom-controls-row .floating-dock {
+    box-sizing: border-box;
     position: static;
     margin: 0;
     flex: 0 1 auto;
     min-inline-size: 0;
+    block-size: 44px;
     flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 0.34rem;
-    padding: 0.38rem 0.56rem;
+    gap: 0.24rem;
+    padding: 0 0.46rem;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -13634,17 +13669,42 @@
     flex-shrink: 0;
   }
 
+  .board-bottom-controls-row .floating-dock .wire-label-full {
+    display: none;
+  }
+
+  .board-bottom-controls-row .floating-dock .wire-label-short {
+    display: inline;
+  }
+
   .board-bottom-controls-row .floating-dock .wire-pill,
   .board-bottom-controls-row .floating-dock .clear-dock-btn,
   .board-bottom-controls-row .floating-dock .save-dock-btn,
   .board-bottom-controls-row .floating-dock .dock-more-btn {
-    padding-inline: 0.58rem;
-    font-size: 0.74rem;
+    block-size: 32px;
+    padding-inline: 0.5rem;
+    font-size: 0.73rem;
+    gap: 0.28rem;
+  }
+
+  .board-bottom-controls-row .floating-dock .dock-color-trigger-btn {
+    inline-size: 30px;
+    block-size: 30px;
   }
 
   .board-bottom-controls-row .floating-dock .mcb-dock-btn {
-    padding-inline: 0.75rem;
+    block-size: 32px;
+    padding-inline: 0.82rem;
     font-size: 0.76rem;
+  }
+
+  .board-bottom-controls-row .floating-dock .clear-dock-btn .dock-action-label {
+    display: none;
+  }
+
+  .board-bottom-controls-row .floating-dock .clear-dock-btn {
+    padding-inline: 0.44rem;
+    gap: 0.16rem;
   }
 
   .board-bottom-controls-row .floating-dock::-webkit-scrollbar {
@@ -13652,15 +13712,45 @@
   }
 
   .board-bottom-controls-row .canvas-zoom-rail {
+    box-sizing: border-box;
     position: static;
     inset: auto;
     flex-shrink: 0;
-    gap: 0.34rem;
-    padding: 0.32rem 0.44rem;
+    block-size: 44px;
+    gap: 0.24rem;
+    padding: 0 0.4rem;
   }
 
   .board-bottom-controls-row .canvas-zoom-rail .zoom-slider-wrap {
-    inline-size: 72px;
+    inline-size: 52px;
+  }
+
+  .board-bottom-controls-row .canvas-zoom-rail .zoom-rail-btn {
+    inline-size: 28px;
+    block-size: 28px;
+  }
+
+  .board-bottom-controls-row .canvas-zoom-rail .zoom-rail-pct {
+    padding-inline: 0.38rem;
+    font-size: 0.7rem;
+  }
+
+  .board-bottom-controls-row .canvas-zoom-rail .zoom-rail-pill {
+    block-size: 28px;
+    padding: 0 0.4rem;
+    font-size: 0.69rem;
+  }
+
+  @media (max-width: 1560px) and (min-width: 769px) {
+    .board-bottom-controls-row .canvas-zoom-rail .zoom-rail-pill span {
+      display: none;
+    }
+
+    .board-bottom-controls-row .canvas-zoom-rail .zoom-rail-pill {
+      inline-size: 28px;
+      padding: 0;
+      justify-content: center;
+    }
   }
 
   @media (max-width: 768px) {
@@ -13668,6 +13758,13 @@
       position: static;
       display: contents;
       pointer-events: auto;
+    }
+
+    .board-bottom-controls-row .live-focus-anchor:not(.is-custom-pos) {
+      position: absolute;
+      inset-block-end: 58px;
+      inset-inline-start: 8px;
+      max-inline-size: calc(100% - 16px);
     }
 
     .board-bottom-controls-row .canvas-zoom-rail {
@@ -13679,6 +13776,7 @@
 
     .board-bottom-controls-row .floating-dock {
       max-inline-size: 100%;
+      block-size: auto;
     }
   }
 
