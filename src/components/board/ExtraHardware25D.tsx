@@ -878,24 +878,81 @@ export function ExtraHardware25D({
   if (kind === 'exhaust-fan') {
     return (
       <>
+        {/* Matte ABS square outer housing matching panel hardware */}
         <rect
           width={width}
           height={height}
-          rx={12}
-          fill="url(#fixtureBody)"
-          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
+          rx={10}
+          fill="url(#breakerBody)"
+          stroke={isEnergized ? '#0284C7' : isSelected ? '#FACC15' : '#64748B'}
           strokeWidth={isEnergized || isSelected ? 2 : 1.3}
         />
-        <circle cx={width / 2} cy={52} r={28} fill="#0F172A" stroke={isEnergized ? '#38BDF8' : '#475569'} strokeWidth={2} />
-        <g transform={`translate(${width / 2}, 52)`}>
-          <g className={isEnergized ? 'motor-rotor-spin' : undefined}>
-            <rect x={-3.5} y={-20} width={7} height={40} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
-            <rect x={-20} y={-3.5} width={40} height={7} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
-            <circle r={6} fill="#E2E8F0" />
+        <line x1={10} y1={1.5} x2={width - 10} y2={1.5} stroke="#FFFFFF" strokeOpacity={0.9} strokeWidth={1.3} />
+        {/* 4 Corner mounting screws */}
+        {[
+          [9, 9],
+          [width - 9, 9],
+          [9, height - 9],
+          [width - 9, height - 9],
+        ].map(([sx, sy]) => (
+          <g key={`${sx}-${sy}`}>
+            <circle cx={sx} cy={sy} r={2.8} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.65} />
+            <line x1={sx - 1.5} y1={sy - 0.9} x2={sx + 1.5} y2={sy + 0.9} stroke="#475569" strokeWidth={0.75} strokeLinecap="round" />
           </g>
+        ))}
+        {/* Live power LED indicator (top-right inside bezel) */}
+        <circle
+          cx={width - 18}
+          cy={14}
+          r={3.8}
+          fill={isEnergized ? '#22C55E' : '#94A3B8'}
+          stroke={isEnergized ? '#BBF7D0' : '#CBD5E1'}
+          strokeWidth={0.9}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        {/* Recessed fan duct cavity with horizontal louver shadows */}
+        <circle cx={width / 2} cy={51} r={31} fill="#0F172A" stroke="#334155" strokeWidth={2} />
+        <g opacity={0.35} pointerEvents="none">
+          {[32, 40, 48, 56, 64, 72].map((ly) => (
+            <line key={ly} x1={width / 2 - 22} y1={ly} x2={width / 2 + 22} y2={ly} stroke="#64748B" strokeWidth={1.2} />
+          ))}
         </g>
-        <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
-          {tag} · FAN {isEnergized ? 'ON' : 'OFF'}
+        {isEnergized && (
+          <circle
+            cx={width / 2}
+            cy={51}
+            r={25.5}
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity={0.48}
+            strokeWidth={3}
+            strokeDasharray="11 9"
+            className="fan-spin-fast"
+          />
+        )}
+        {/* 5 Swept Aerodynamic Exhaust Blades */}
+        <g transform={`translate(${width / 2}, 51)`}>
+          <g className={isEnergized ? 'motor-rotor-spin' : undefined}>
+            {[0, 72, 144, 216, 288].map((deg) => (
+              <g key={deg} transform={`rotate(${deg})`}>
+                <path
+                  d="M -2 -5 C -7.5 -9, -10 -18, -3 -24 C 3 -25.5, 8.5 -19, 6 -10.5 C 4.8 -7.2, 2.5 -5.4, 2 -5 Z"
+                  fill={isEnergized ? '#38BDF8' : '#64748B'}
+                  stroke={isEnergized ? '#BAE6FD' : '#475569'}
+                  strokeWidth={0.7}
+                  opacity={0.93}
+                />
+              </g>
+            ))}
+            <circle r={7.2} fill="#E2E8F0" stroke="#334155" strokeWidth={1.2} />
+            <circle r={2.8} fill={isEnergized ? '#0284C7' : '#475569'} />
+          </g>
+          {/* Thin concentric protective grille rings */}
+          <circle r={17} fill="none" stroke="#94A3B8" strokeOpacity={0.4} strokeWidth={0.7} pointerEvents="none" />
+          <circle r={25} fill="none" stroke="#94A3B8" strokeOpacity={0.35} strokeWidth={0.7} pointerEvents="none" />
+        </g>
+        <text x={width / 2} y={94} textAnchor="middle" fill={isEnergized ? '#0369A1' : '#334155'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={800}>
+          {tag} · {isEnergized ? '● ON' : 'OFF'}
         </text>
       </>
     )
@@ -1544,6 +1601,8 @@ export function ExtraHardware25D({
 
   if (kind === 'ceiling-fan') {
     const w = component.watts ?? 60
+    const cx = width / 2
+    const cy = 48
     const spinClass = !isEnergized
       ? undefined
       : brightnessFactor >= 0.85
@@ -1561,48 +1620,181 @@ export function ExtraHardware25D({
 
     return (
       <>
+        {/* Matte cast-iron / charcoal outer housing */}
         <rect
           width={width}
           height={height}
           rx={12}
-          fill="url(#fixtureBody)"
-          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
-          strokeWidth={isEnergized || isSelected ? 2 : 1.3}
+          fill="url(#castIronMotor)"
+          stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#475569'}
+          strokeWidth={isEnergized || isSelected ? 2 : 1.4}
         />
+        {/* Subtle top metallic lip highlight */}
+        <rect
+          x={6}
+          y={2}
+          width={width - 12}
+          height={2.2}
+          rx={1.1}
+          fill="#94A3B8"
+          fillOpacity={0.32}
+        />
+        {/* Inner recessed panel border */}
+        <rect
+          x={5}
+          y={5}
+          width={width - 10}
+          height={height - 24}
+          rx={8}
+          fill="#0B1220"
+          fillOpacity={0.45}
+          stroke="#1E293B"
+          strokeWidth={1}
+        />
+        {/* 4 corner mounting screws */}
+        {[
+          [11, 11],
+          [width - 11, 11],
+          [11, height - 26],
+          [width - 11, height - 26],
+        ].map(([sx, sy], i) => (
+          <g key={i} transform={`translate(${sx}, ${sy})`}>
+            <circle r={3.2} fill="#334155" stroke="#0F172A" strokeWidth={0.8} />
+            <circle r={2.3} fill="url(#brassScrew)" />
+            <line x1={-1.4} y1={0} x2={1.4} y2={0} stroke="#451A03" strokeWidth={0.65} />
+            <line x1={0} y1={-1.4} x2={0} y2={1.4} stroke="#451A03" strokeWidth={0.65} />
+          </g>
+        ))}
+        {/* Live power LED indicator (top-right, clear of screw) */}
         <circle
-          cx={width / 2}
-          cy={50}
-          r={37}
-          fill="#0F172A"
-          stroke={isEnergized ? '#38BDF8' : '#475569'}
+          cx={width - 21}
+          cy={12}
+          r={3.8}
+          fill={isEnergized ? '#22C55E' : '#334155'}
+          stroke={isEnergized ? '#BBF7D0' : '#64748B'}
+          strokeWidth={0.9}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
+        {/* Recessed circular airflow chamber */}
+        <circle
+          cx={cx}
+          cy={cy}
+          r={39}
+          fill="#090D16"
+          stroke={isEnergized ? '#0EA5E9' : '#334155'}
           strokeWidth={1.8}
         />
-        <g transform={`translate(${width / 2}, 50)`}>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={35.5}
+          fill="none"
+          stroke="#1E293B"
+          strokeWidth={1}
+        />
+        {/* Subtle rotating radial airflow ring when energized */}
+        {isEnergized && (
+          <circle
+            cx={cx}
+            cy={cy}
+            r={33}
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity={0.38}
+            strokeWidth={3}
+            strokeDasharray="11 9"
+            className={spinClass}
+          />
+        )}
+        {/* Rotating blade assembly */}
+        <g transform={`translate(${cx}, ${cy})`}>
           <g className={spinClass}>
             {[0, 120, 240].map((deg) => (
               <g key={deg} transform={`rotate(${deg})`}>
+                {/* Swept aerodynamic Bezier blade */}
                 <path
-                  d="M -4 -6 L -7 -31 Q 0 -35 7 -31 L 4 -6 Z"
-                  fill={isEnergized ? '#38BDF8' : '#64748B'}
-                  stroke={isEnergized ? '#BAE6FD' : '#475569'}
-                  strokeWidth={1}
+                  d="M -2.5 -10 C -6 -16 -9.5 -24 -8.2 -32.5 C -7.4 -35.8 -1 -37.2 4.8 -35.2 C 8.2 -34 9.5 -30.5 7.2 -24 C 5.5 -19 3.8 -14.5 2.5 -10 Z"
+                  fill={isEnergized ? '#0EA5E9' : '#475569'}
+                  fillOpacity={isEnergized ? 0.92 : 0.95}
+                  stroke={isEnergized ? '#BAE6FD' : '#334155'}
+                  strokeWidth={0.9}
                 />
+                {/* Specular leading-edge highlight */}
+                <path
+                  d="M -6.2 -31.5 C -5.5 -34.2 -1 -35.5 4.1 -33.9"
+                  fill="none"
+                  stroke="#E0F2FE"
+                  strokeOpacity={isEnergized ? 0.72 : 0.35}
+                  strokeWidth={1.1}
+                  strokeLinecap="round"
+                />
+                {/* Blade-arm bracket with dual rivets */}
+                <path
+                  d="M -3 -8.5 L -2.2 -17.5 Q 0 -18.5 2.2 -17.5 L 3 -8.5 Z"
+                  fill="#94A3B8"
+                  stroke="#334155"
+                  strokeWidth={0.7}
+                />
+                <circle cx={-1.1} cy={-14.2} r={0.9} fill="#1E293B" />
+                <circle cx={1.1} cy={-14.2} r={0.9} fill="#1E293B" />
               </g>
             ))}
-            <circle r={9} fill="#E2E8F0" stroke="#64748B" strokeWidth={1.4} />
-            <circle r={3.5} fill={isEnergized ? '#0284C7' : '#475569'} />
+            {/* Brushed metallic central motor drum */}
+            <circle
+              r={11.5}
+              fill="#1E293B"
+              stroke={isEnergized ? '#38BDF8' : '#64748B'}
+              strokeWidth={1.4}
+            />
+            <circle
+              r={9}
+              fill="#CBD5E1"
+              stroke="#475569"
+              strokeWidth={1}
+            />
+            <circle
+              r={7.1}
+              fill="none"
+              stroke="#94A3B8"
+              strokeWidth={0.7}
+            />
+            {/* Brass center hub cap */}
+            <circle
+              r={4.2}
+              fill="url(#brassScrew)"
+              stroke="#78350F"
+              strokeWidth={0.7}
+            />
+            <circle
+              cx={-1.1}
+              cy={-1.1}
+              r={1.1}
+              fill="#FEF3C7"
+              fillOpacity={0.75}
+            />
           </g>
         </g>
+        {/* Bottom status plate */}
+        <rect
+          x={8}
+          y={height - 19}
+          width={width - 16}
+          height={14}
+          rx={4}
+          fill="#0F172A"
+          stroke={isEnergized ? '#0284C7' : '#334155'}
+          strokeWidth={0.9}
+        />
         <text
-          x={width / 2}
-          y={101}
+          x={cx}
+          y={height - 9.2}
           textAnchor="middle"
           fill={isEnergized ? '#7DD3FC' : '#CBD5E1'}
           fontFamily="JetBrains Mono, monospace"
-          fontSize={8.5}
+          fontSize={8}
           fontWeight={700}
         >
-          {tag} · {w}W · {speedLabel}
+          {tag} · {w}W · {isEnergized ? `● ${speedLabel}` : 'OFF'}
         </text>
       </>
     )

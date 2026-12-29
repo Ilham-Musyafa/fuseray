@@ -652,10 +652,14 @@
   }
 
   .motor-rotor-spin {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: motorSpin 0.85s linear infinite;
   }
 
   .motor-rotor-spin-ccw {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: motorSpinCcw 0.85s linear infinite;
   }
 
@@ -3602,14 +3606,20 @@
 
   /* Ceiling Fan Variable RPM & kWh Meter Pulse LED Animations */
   .fan-spin-slow {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: motorSpin 2.4s linear infinite;
   }
 
   .fan-spin-med {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: motorSpin 1.15s linear infinite;
   }
 
   .fan-spin-fast {
+    transform-box: fill-box;
+    transform-origin: center;
     animation: motorSpin 0.52s linear infinite;
   }
 

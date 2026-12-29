@@ -838,6 +838,42 @@ export function HardwarePickerModal({
         {/* 2-Column Split Workbench: Roomy Parts Grid (Left) + Sticky Inspector (Right) */}
         <div className="hw-catalog-body">
           <div className="hw-grid-pane">
+            {/(kipas|fan|steker|colok|plug|charger|setrika|iron|rice|tv|kettle|teko)/i.test(query) && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  padding: '9px 12px',
+                  marginBlockEnd: 10,
+                  borderRadius: 12,
+                  backgroundColor: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1e40af',
+                  fontSize: 12,
+                  lineHeight: 1.45,
+                }}
+              >
+                <span aria-hidden="true">🔌</span>
+                <span>
+                  {locale === 'en' ? (
+                    <>
+                      <strong>Looking for a plug-in Standing Fan?</strong> Click any{' '}
+                      <strong>Wall Socket</strong> on the board and choose{' '}
+                      <strong>Plug-in Appliance → Standing Fan (55W)</strong>. Ceiling &amp;
+                      Exhaust fans below are hard-wired (L / N / PE).
+                    </>
+                  ) : (
+                    <>
+                      <strong>Mencari Kipas Angin pakai steker (colokan)?</strong> Klik{' '}
+                      <strong>Stop Kontak</strong> di papan lalu pilih{' '}
+                      <strong>Alat Elektronik → Kipas Angin Berdiri (55W)</strong>. Kipas
+                      Plafon &amp; Exhaust di bawah adalah unit tanam kabel (L / N / PE).
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
             {filteredItems.length === 0 ? (
               <div className="hw-empty-state">
                 <Search size={26} className="hw-empty-icon" aria-hidden="true" />
