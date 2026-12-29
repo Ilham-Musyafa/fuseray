@@ -886,16 +886,40 @@ export function ExtraHardware25D({
           stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
           strokeWidth={isEnergized || isSelected ? 2 : 1.3}
         />
+        {/* Live power LED indicator (top-right) */}
+        <circle
+          cx={width - 14}
+          cy={14}
+          r={4.2}
+          fill={isEnergized ? '#22C55E' : '#334155'}
+          stroke={isEnergized ? '#BBF7D0' : '#64748B'}
+          strokeWidth={1}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
         <circle cx={width / 2} cy={52} r={28} fill="#0F172A" stroke={isEnergized ? '#38BDF8' : '#475569'} strokeWidth={2} />
+        {isEnergized && (
+          <circle
+            cx={width / 2}
+            cy={52}
+            r={23}
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity={0.45}
+            strokeWidth={3}
+            strokeDasharray="10 9"
+            className="fan-spin-fast"
+          />
+        )}
         <g transform={`translate(${width / 2}, 52)`}>
           <g className={isEnergized ? 'motor-rotor-spin' : undefined}>
             <rect x={-3.5} y={-20} width={7} height={40} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
             <rect x={-20} y={-3.5} width={40} height={7} rx={3} fill={isEnergized ? '#38BDF8' : '#64748B'} />
             <circle r={6} fill="#E2E8F0" />
+            <circle r={2.4} fill={isEnergized ? '#0284C7' : '#475569'} />
           </g>
         </g>
         <text x={width / 2} y={92} textAnchor="middle" fill={isEnergized ? '#7DD3FC' : '#CBD5E1'} fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={700}>
-          {tag} · FAN {isEnergized ? 'ON' : 'OFF'}
+          {tag} · {isEnergized ? '● ON' : 'OFF'}
         </text>
       </>
     )
@@ -1569,6 +1593,16 @@ export function ExtraHardware25D({
           stroke={isEnergized ? '#38BDF8' : isSelected ? '#FACC15' : '#3B475C'}
           strokeWidth={isEnergized || isSelected ? 2 : 1.3}
         />
+        {/* Live power LED indicator (top-right) */}
+        <circle
+          cx={width - 14}
+          cy={14}
+          r={4.2}
+          fill={isEnergized ? '#22C55E' : '#334155'}
+          stroke={isEnergized ? '#BBF7D0' : '#64748B'}
+          strokeWidth={1}
+          filter={isEnergized ? 'url(#ledGlowGreen)' : undefined}
+        />
         <circle
           cx={width / 2}
           cy={50}
@@ -1577,6 +1611,19 @@ export function ExtraHardware25D({
           stroke={isEnergized ? '#38BDF8' : '#475569'}
           strokeWidth={1.8}
         />
+        {isEnergized && (
+          <circle
+            cx={width / 2}
+            cy={50}
+            r={31}
+            fill="none"
+            stroke="#38BDF8"
+            strokeOpacity={0.42}
+            strokeWidth={3.2}
+            strokeDasharray="13 10"
+            className={spinClass}
+          />
+        )}
         <g transform={`translate(${width / 2}, 50)`}>
           <g className={spinClass}>
             {[0, 120, 240].map((deg) => (
@@ -1602,7 +1649,7 @@ export function ExtraHardware25D({
           fontSize={8.5}
           fontWeight={700}
         >
-          {tag} · {w}W · {speedLabel}
+          {tag} · {w}W · {isEnergized ? `● ${speedLabel}` : 'OFF'}
         </text>
       </>
     )

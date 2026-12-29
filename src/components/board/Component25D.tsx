@@ -1889,8 +1889,34 @@ export const Component25D = memo(function Component25D({
 
                     {pluggedAppliance === 'fan' && (
                       <g transform="translate(57, 36)">
-                        <circle r={24} fill={isSocketLive ? '#EFF6FF' : '#F1F5F9'} stroke="#64748B" strokeWidth={1.6} />
-                        <circle r={19} fill="none" stroke="#CBD5E1" strokeWidth={1} strokeDasharray="3 3" />
+                        {/* Status LED dot */}
+                        <circle
+                          cx={32}
+                          cy={-20}
+                          r={3.8}
+                          fill={isSocketLive ? '#22C55E' : '#94A3B8'}
+                          stroke={isSocketLive ? '#BBF7D0' : '#CBD5E1'}
+                          strokeWidth={0.9}
+                          filter={isSocketLive ? 'url(#ledGlowGreen)' : undefined}
+                        />
+                        <circle
+                          r={24}
+                          fill={isSocketLive ? '#EFF6FF' : '#F1F5F9'}
+                          stroke={isSocketLive ? '#2563EB' : '#64748B'}
+                          strokeWidth={isSocketLive ? 1.9 : 1.5}
+                        />
+                        {isSocketLive && (
+                          <circle
+                            r={20}
+                            fill="none"
+                            stroke="#38BDF8"
+                            strokeOpacity={0.55}
+                            strokeWidth={2.4}
+                            strokeDasharray="9 8"
+                            className="plugged-fan-spin"
+                          />
+                        )}
+                        <circle r={19} fill="none" stroke="#CBD5E1" strokeWidth={0.8} strokeDasharray="3 3" />
                         <g className={isSocketLive ? 'plugged-fan-spin' : ''}>
                           {[0, 120, 240].map((deg) => (
                             <ellipse
@@ -1900,11 +1926,12 @@ export const Component25D = memo(function Component25D({
                               rx={5.2}
                               ry={10.5}
                               fill={isSocketLive ? '#2563EB' : '#94A3B8'}
-                              opacity={0.88}
+                              opacity={0.9}
                               transform={`rotate(${deg})`}
                             />
                           ))}
-                          <circle r={4.2} fill="#1E293B" />
+                          <circle r={4.4} fill="#1E293B" />
+                          <circle r={1.8} fill={isSocketLive ? '#7DD3FC' : '#64748B'} />
                         </g>
                       </g>
                     )}
