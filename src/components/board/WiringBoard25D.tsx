@@ -127,6 +127,7 @@ import {
   classifyWireGauge,
   getPinCoords,
   WIRE_GAUGE_METRICS,
+  type PanelDuctRoutingConfig,
   type Row1Box,
 } from '../../utils/wireRouting'
 import { Component25D } from './Component25D'
@@ -593,10 +594,14 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
   const layout = LIGHTING_LAYOUTS[activeExercise]
   const standardSpec = REGIONAL_STANDARDS[regionalStandard]
 
+  const [boardZoneOverride, setBoardZoneOverride] = useState<'auto' | 'lighting' | 'panel3p'>('auto')
+  const [ductMode, setDuctMode] = useState<'off' | 'open' | 'cover'>('open')
+  const [panelSize, setPanelSize] = useState<'400x600' | '600x800' | '800x1000'>('600x800')
+
   const isFullCustomBoard = customComponents.some(
     (c) => c.kind === 'supply' || c.kind === 'supply-3p',
   )
-  const effectiveComponents: BoardComponentDef[] = (
+  const rawEffectiveComponents: BoardComponentDef[] = (
     isFullCustomBoard
       ? customComponents.map((c) => {
           const w = wattageOverrides[c.id]
@@ -611,13 +616,71 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           }),
           ...customComponents,
         ]
-  ).map((c) => {
+  )
+  const autoIs3Phase =
+    activeExercise.startsWith('3phase-') ||
+    rawEffectiveComponents.some(
+      (c) =>
+        c.kind === 'supply-3p' ||
+        c.kind === 'mcb-3p' ||
+        c.kind === 'contactor' ||
+        c.kind === 'tor' ||
+        c.kind === 'motor3p' ||
+        c.kind === 'busbar-3p' ||
+        c.kind === 'pfr-3p' ||
+        c.kind === 'panel-meter-3p' ||
+        c.kind === 'pilot-rst' ||
+        c.kind === 'buzzer-panel' ||
+        c.kind === 'estop' ||
+        c.kind === 'selector-moa',
+    )
+  const isPanel3P =
+    boardZoneOverride === 'panel3p' ||
+    (boardZoneOverride === 'auto' && autoIs3Phase)
+
+  // Real industrial PHB panels mount pushbuttons, E-Stop, pilot lamps, selectors & panel meters
+  // directly on the swung-open steel door (not on the interior DIN rails).
+  const DOOR_MOUNT_KINDS = new Set([
+    'pb-stop',
+    'pb-start',
+    'estop',
+    'pilot-rst',
+    'selector-moa',
+    'panel-meter-3p',
+    'buzzer-panel',
+  ])
+  const doorComponents = isPanel3P
+    ? rawEffectiveComponents.filter((c) => DOOR_MOUNT_KINDS.has(c.kind))
+    : []
+  const hasRealDoorControls = doorComponents.length > 0
+
+  const effectiveComponents: BoardComponentDef[] = rawEffectiveComponents.map((c) => {
     const pos = positionOverrides[c.id]
     const customLabel = labelOverrides[c.id]
-    if (!pos && !customLabel) return c
+
+    // Auto-mount door controls neatly inside the widened left swung-open door (x ∈ [-246, -48])
+    let autoDoorPos: { x: number; y: number } | undefined
+    if (isPanel3P && !pos && DOOR_MOUNT_KINDS.has(c.kind)) {
+      const doorIdx = doorComponents.findIndex((dc) => dc.id === c.id)
+      const count = doorComponents.length
+      if (doorIdx >= 0) {
+        const doorCenterX = -152
+        const startY = count <= 3 ? 96 : 64
+        const stepY = count <= 3 ? 164 : Math.max(122, Math.floor(470 / count))
+        autoDoorPos = {
+          x: Math.round(doorCenterX - c.width / 2),
+          y: Math.round(startY + doorIdx * stepY),
+        }
+      }
+    }
+
+    const finalX = pos ? pos.x : autoDoorPos ? autoDoorPos.x : c.x
+    const finalY = pos ? pos.y : autoDoorPos ? autoDoorPos.y : c.y
+    if (finalX === c.x && finalY === c.y && !customLabel) return c
     return {
       ...c,
-      ...(pos ? { x: pos.x, y: pos.y } : {}),
+      x: finalX,
+      y: finalY,
       ...(customLabel ? { labelEn: customLabel, labelId: customLabel } : {}),
     }
   })
@@ -1869,43 +1932,60 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
     .map((d) => `${d.code}:${d.componentId}`)
     .join('|')
 
-  // Distinguish 1-Phase Lighting Workbench vs 3-Phase Industrial Panel Enclosure (PHB / SDP)
-  const [boardZoneOverride, setBoardZoneOverride] = useState<'auto' | 'lighting' | 'panel3p'>('auto')
-  const autoIs3Phase =
-    activeModule === 'motor3p' ||
-    effectiveComponents.some(
-      (c) =>
-        c.kind === 'supply-3p' ||
-        c.kind === 'mcb-3p' ||
-        c.kind === 'elcb-4p' ||
-        c.kind === 'contactor' ||
-        c.kind === 'tor' ||
-        c.kind === 'motor3p' ||
-        c.kind === 'motor3p-yd' ||
-        c.kind === 'busbar-3p' ||
-        c.kind === 'pfr-3p' ||
-        c.kind === 'panel-meter-3p' ||
-        c.kind === 'pilot-rst' ||
-        c.kind === 'buzzer-panel' ||
-        c.kind === 'estop' ||
-        c.kind === 'selector-moa',
-    )
-  const isPanel3P =
-    boardZoneOverride === 'panel3p' ||
-    (boardZoneOverride === 'auto' && autoIs3Phase)
-  const [ductMode, setDuctMode] = useState<'off' | 'open' | 'cover'>('open')
-  // Real electrical panels are compact (fewer modules per DIN rail), not wide whiteboards.
-  // Automatically expand if a circuit places components further right so nothing ever clips.
-  const rightmostCompX = effectiveComponents.reduce(
-    (maxX, c) => Math.max(maxX, (c.x ?? 0) + 175),
-    0,
-  )
+  // Standard Industrial Box Panel Dimensions (400x600 Compact, 600x800 Standard, 800x1000 Large)
+  const PANEL_SIZE_PRESETS = {
+    '400x600': { rightX: 780, label: '400×600', maxModules: 4 },
+    '600x800': { rightX: 980, label: '600×800', maxModules: 6 },
+    '800x1000': { rightX: 1186, label: '800×1000', maxModules: 8 },
+  } as const
+  const rightmostCompX = effectiveComponents
+    .filter((c) => c.x >= 0)
+    .reduce((maxX, c) => Math.max(maxX, c.x + (c.width || 160)), 0)
+  const presetRightX = PANEL_SIZE_PRESETS[panelSize].rightX
   const panelRightX = isPanel3P
-    ? Math.max(780, Math.min(1186, Math.ceil((rightmostCompX + 76) / 20) * 20))
+    ? Math.max(presetRightX, Math.min(1186, Math.ceil((rightmostCompX + 58) / 20) * 20))
     : 1186
   const panelBodyW = panelRightX - 14
   const panelCenterX = 14 + panelBodyW / 2
   const panelRailW = panelBodyW - 44
+
+  // Shared PVC Cable Duct geometry (used for Open slotted base, Over-Wire Cover lid, AND duct-channel wire routing!)
+  const panelDuctRects = isPanel3P
+    ? [
+        // Door-hinge vertical slotted PVC duct on the swung-open door
+        { x: -36, y: 74, w: 22, h: BOARD_H - 148, vert: true, onDoor: true },
+        // Left vertical feeder duct inside main cabinet
+        { x: 24, y: 74, w: 24, h: BOARD_H - 148, vert: true, onDoor: false },
+        // Right vertical distribution duct inside main cabinet
+        { x: panelRightX - 36, y: 74, w: 24, h: BOARD_H - 148, vert: true, onDoor: false },
+        // Horizontal inter-rail duct 1 (between Rail 1 & Rail 2)
+        { x: 48, y: 290, w: panelRightX - 84, h: 28, vert: false, onDoor: false },
+        // Horizontal inter-rail duct 2 (between Rail 2 & Rail 3)
+        { x: 48, y: 490, w: panelRightX - 84, h: 28, vert: false, onDoor: false },
+        ...Array.from({ length: extraRails }, (_, r) => ({
+          x: 48,
+          y: 660 + r * 170,
+          w: panelRightX - 84,
+          h: 28,
+          vert: false,
+          onDoor: false,
+        })),
+      ]
+    : []
+
+  const panelDuctConfig: PanelDuctRoutingConfig | undefined =
+    isPanel3P && ductMode !== 'off'
+      ? {
+          horizontalCentersY: [
+            304,
+            504,
+            ...Array.from({ length: extraRails }, (_, r) => 674 + r * 170),
+          ],
+          leftDuctX: 36,
+          doorHingeDuctX: -25,
+          hingeBridgeYs: [188, 388],
+        }
+      : undefined
   const showLiveDiagnostics =
     mcbClosed &&
     sim.violations.length === 0 &&
@@ -2679,6 +2759,41 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           ))}
         </div>
       )}
+      {isPanel3P && (
+        <div
+          className="board-size-segment-pill"
+          role="group"
+          aria-label={locale === 'en' ? 'Standard industrial panel size' : 'Ukuran standar box panel'}
+        >
+          <span className="board-duct-label">{locale === 'en' ? 'Box' : 'Box'}</span>
+          {(
+            [
+              { id: '400x600', label: '400×600', descEn: 'Compact PHB (400×600mm · 1 Motor DOL)', descId: 'Panel Compact (400×600mm · 1 Motor DOL)' },
+              { id: '600x800', label: '600×800', descEn: 'Standard PHB (600×800mm · Rev-Fwd / Star-Delta)', descId: 'Panel Standar (600×800mm · Rev-Fwd / Star-Delta)' },
+              { id: '800x1000', label: '800×1000', descEn: 'Large PHB (800×1000mm · Multi-Motor Industrial)', descId: 'Panel Besar (800×1000mm · Multi-Motor Industri)' },
+            ] as const
+          ).map((sz) => (
+            <button
+              key={sz.id}
+              id={`btn-panel-size-${sz.id}`}
+              type="button"
+              className={panelSize === sz.id ? 'board-mode-seg-btn is-active-duct' : 'board-mode-seg-btn'}
+              aria-pressed={panelSize === sz.id}
+              onClick={() => {
+                setPanelSize(sz.id)
+                if (sz.id === '800x1000' && extraRails < 1) {
+                  updateExtraRails(1)
+                } else if (sz.id !== '800x1000' && extraRails > 0) {
+                  updateExtraRails(-extraRails)
+                }
+              }}
+              title={locale === 'en' ? sz.descEn : sz.descId}
+            >
+              <span>{sz.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className="din-rail-floating-pill"
         role="group"
@@ -3250,7 +3365,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           ref={svgRef}
           viewBox={
             isPanel3P
-              ? `${camX - 156} ${camY} ${Math.max(panelRightX + 184, 960) / zoomLevel} ${camH}`
+              ? `${camX - 278} ${camY} ${Math.max(panelRightX + 306, 1100) / zoomLevel} ${camH}`
               : `${camX} ${camY} ${camW} ${camH}`
           }
           className={
@@ -3642,81 +3757,64 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
               </text>
             </g>
 
-            {/* Optional PVC Cable Wiring Ducts (Off / Open Slotted / Closed Cover) */}
+            {/* Optional PVC Cable Wiring Duct Base (Slotted channel sits behind wires; Cover lids render ABOVE wires!) */}
             {ductMode !== 'off' && (
-              <g className="panel-cable-ducts" opacity={ductMode === 'cover' ? 0.92 : 0.72}>
-                {[
-                  // Left vertical feeder duct
-                  { x: 24, y: 88, w: 22, h: BOARD_H - 148, vert: true },
-                  // Right vertical distribution duct
-                  { x: panelRightX - 32, y: 88, w: 22, h: BOARD_H - 148, vert: true },
-                  // Horizontal inter-rail duct 1 (between Rail 1 & Rail 2)
-                  { x: 46, y: 294, w: panelRightX - 78, h: 20, vert: false },
-                  // Horizontal inter-rail duct 2 (between Rail 2 & Rail 3)
-                  { x: 46, y: 494, w: panelRightX - 78, h: 20, vert: false },
-                ].map((d, idx) => (
-                  <g key={`duct-${idx}`}>
+              <g className="panel-cable-ducts" opacity={0.82}>
+                {panelDuctRects.map((d, idx) => (
+                  <g key={`duct-base-${idx}`}>
                     <rect
                       x={d.x}
                       y={d.y}
                       width={d.w}
                       height={d.h}
                       rx={3}
-                      fill={
-                        ductMode === 'cover'
-                          ? isLight
-                            ? '#CBD5E1'
-                            : '#334155'
-                          : isLight
-                            ? '#E2E8F0'
-                            : '#1E293B'
-                      }
+                      fill={isLight ? '#E2E8F0' : '#1E293B'}
                       stroke={isLight ? '#94A3B8' : '#475569'}
-                      strokeWidth={1}
+                      strokeWidth={1.1}
                     />
-                    {ductMode === 'open' && !d.vert && (
+                    {/* Slotted PVC fingers along horizontal ducts */}
+                    {!d.vert && (
                       <>
-                        {Array.from({ length: Math.max(1, Math.floor((d.w - 20) / 25)) }, (_, s) => (
-                          <rect
-                            key={s}
-                            x={d.x + 12 + s * 25}
-                            y={d.y + 3}
-                            width={11}
-                            height={d.h - 6}
-                            rx={1.5}
-                            fill={isLight ? '#94A3B8' : '#0F172A'}
-                            opacity={0.42}
-                          />
+                        {Array.from({ length: Math.max(1, Math.floor((d.w - 18) / 22)) }, (_, s) => (
+                          <g key={s}>
+                            <rect
+                              x={d.x + 10 + s * 22}
+                              y={d.y + 2}
+                              width={10}
+                              height={5}
+                              rx={1}
+                              fill={isLight ? '#94A3B8' : '#0F172A'}
+                              opacity={0.5}
+                            />
+                            <rect
+                              x={d.x + 10 + s * 22}
+                              y={d.y + d.h - 7}
+                              width={10}
+                              height={5}
+                              rx={1}
+                              fill={isLight ? '#94A3B8' : '#0F172A'}
+                              opacity={0.5}
+                            />
+                          </g>
                         ))}
                       </>
                     )}
-                    {ductMode === 'open' && d.vert && (
+                    {/* Slotted PVC fingers along vertical ducts (cabinet + door hinge) */}
+                    {d.vert && (
                       <>
-                        {Array.from({ length: Math.floor((d.h - 24) / 24) }, (_, s) => (
+                        {Array.from({ length: Math.max(1, Math.floor((d.h - 20) / 20)) }, (_, s) => (
                           <rect
                             key={s}
                             x={d.x + 3}
-                            y={d.y + 12 + s * 24}
+                            y={d.y + 10 + s * 20}
                             width={d.w - 6}
-                            height={10}
+                            height={9}
                             rx={1.5}
                             fill={isLight ? '#94A3B8' : '#0F172A'}
-                            opacity={0.42}
+                            opacity={0.46}
                           />
                         ))}
                       </>
-                    )}
-                    {ductMode === 'cover' && !d.vert && (
-                      <line
-                        x1={d.x + 8}
-                        y1={d.y + d.h / 2}
-                        x2={d.x + d.w - 8}
-                        y2={d.y + d.h / 2}
-                        stroke={isLight ? '#94A3B8' : '#64748B'}
-                        strokeWidth={0.9}
-                        strokeDasharray="16 10"
-                        opacity={0.55}
-                      />
                     )}
                   </g>
                 ))}
@@ -3755,165 +3853,171 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 letterSpacing="0.06em"
               >
                 {locale === 'en'
-                  ? 'PANEL PHB · 3-PHASE 400V (R·S·T)'
-                  : 'PANEL PHB · 3-FASA 400V (R·S·T)'}
+                  ? `PANEL PHB · ${PANEL_SIZE_PRESETS[panelSize].label}mm · 400V`
+                  : `PANEL PHB · ${PANEL_SIZE_PRESETS[panelSize].label}mm · 400V`}
               </text>
             </g>
 
-            {/* STYLE B: Swung-Open Industrial Steel Door on Left Side */}
+            {/* WIDENED SWUNG-OPEN INDUSTRIAL STEEL DOOR (Houses real interactive Start/Stop/Rev/E-Stop/Pilot parts!) */}
             <g className="panel-open-door-b">
               {/* Soft ground shadow cast behind open door */}
               <polygon
-                points={`-128,44 12,18 12,${BOARD_H - 18} -128,${BOARD_H - 44}`}
+                points={`-256,36 12,18 12,${BOARD_H - 18} -256,${BOARD_H - 36}`}
                 fill="rgba(15, 23, 42, 0.14)"
                 transform="translate(-4, 8)"
               />
               {/* Steel door outer edge/thickness */}
               <polygon
-                points={`-134,34 10,16 10,${BOARD_H - 16} -134,${BOARD_H - 34}`}
+                points={`-262,28 10,16 10,${BOARD_H - 16} -262,${BOARD_H - 28}`}
                 fill={isLight ? '#94A3B8' : '#334155'}
                 stroke={isLight ? '#475569' : '#64748B'}
                 strokeWidth={2}
               />
               {/* Inner RAL 7035 door leaf */}
               <polygon
-                points={`-126,42 4,22 4,${BOARD_H - 22} -126,${BOARD_H - 42}`}
+                points={`-252,36 4,22 4,${BOARD_H - 22} -252,${BOARD_H - 36}`}
                 fill={isLight ? '#E2E8F0' : '#1E293B'}
                 stroke={isLight ? '#64748B' : '#475569'}
                 strokeWidth={1.2}
               />
               {/* Inner rubber gasket rectangle */}
               <polygon
-                points={`-118,52 -2,34 -2,${BOARD_H - 34} -118,${BOARD_H - 52}`}
+                points={`-244,46 -6,34 -6,${BOARD_H - 34} -244,${BOARD_H - 46}`}
                 fill="none"
                 stroke={isLight ? '#475569' : '#0F172A'}
                 strokeWidth={1.5}
                 strokeDasharray="5 3"
-                opacity={0.55}
+                opacity={0.5}
               />
 
-              {/* Door-Mounted Pilot Indicator Lamps (LIVE synced with simulation!) */}
-              <g transform="translate(-62, 118)">
+              {/* Door top header plate */}
+              <g transform="translate(-148, 52)">
                 <rect
-                  x={-42}
-                  y={-22}
-                  width={84}
-                  height={62}
-                  rx={8}
-                  fill={isLight ? 'rgba(15,23,42,0.06)' : 'rgba(15,23,42,0.48)'}
+                  x={-84}
+                  y={-12}
+                  width={168}
+                  height={20}
+                  rx={5}
+                  fill={isLight ? 'rgba(15,23,42,0.08)' : 'rgba(15,23,42,0.55)'}
                   stroke={isLight ? '#94A3B8' : '#475569'}
-                  strokeWidth={1}
+                  strokeWidth={0.9}
                 />
                 <text
                   x={0}
-                  y={-8}
+                  y={1.5}
                   textAnchor="middle"
                   fill={isLight ? '#334155' : '#CBD5E1'}
                   fontFamily="JetBrains Mono, monospace"
                   fontSize={7.8}
                   fontWeight={800}
+                  letterSpacing="0.05em"
                 >
-                  PILOT R·S·T
+                  {locale === 'en' ? 'DOOR PANEL · CONTROLS' : 'PINTU PANEL · KONTROL'}
                 </text>
-                {/* R / Power Lamp */}
-                <circle
-                  cx={-24}
-                  cy={14}
-                  r={8.5}
-                  fill={mcbClosed ? '#EF4444' : '#7F1D1D'}
-                  stroke="#334155"
-                  strokeWidth={1.6}
-                />
-                {mcbClosed && <circle cx={-24} cy={14} r={12} fill="rgba(239,68,68,0.28)" />}
-                <text x={-24} y={32} textAnchor="middle" fontSize={7.2} fontWeight={800} fill={isLight ? '#475569' : '#94A3B8'}>R</text>
-                {/* S / RUN Lamp */}
-                <circle
-                  cx={0}
-                  cy={14}
-                  r={8.5}
-                  fill={sim.motorRunning ? '#22C55E' : '#14532D'}
-                  stroke="#334155"
-                  strokeWidth={1.6}
-                />
-                {sim.motorRunning && <circle cx={0} cy={14} r={12} fill="rgba(34,197,94,0.3)" />}
-                <text x={0} y={32} textAnchor="middle" fontSize={7.2} fontWeight={800} fill={isLight ? '#475569' : '#94A3B8'}>RUN</text>
-                {/* T / TRIP Lamp */}
-                <circle
-                  cx={24}
-                  cy={14}
-                  r={8.5}
-                  fill={sim.torTripped ? '#F59E0B' : '#78350F'}
-                  stroke="#334155"
-                  strokeWidth={1.6}
-                />
-                {sim.torTripped && <circle cx={24} cy={14} r={12} fill="rgba(245,158,11,0.35)" />}
-                <text x={24} y={32} textAnchor="middle" fontSize={7.2} fontWeight={800} fill={isLight ? '#475569' : '#94A3B8'}>TRIP</text>
               </g>
 
-              {/* Door-Mounted Pushbuttons (START / STOP) & Mushroom E-Stop */}
-              <g transform="translate(-62, 232)">
+              {/* Vertical mounting rail strip inside the door gap (between door & main panel) */}
+              <rect
+                x={-8}
+                y={56}
+                width={20}
+                height={BOARD_H - 112}
+                rx={3}
+                fill={isLight ? '#CBD5E1' : '#0F172A'}
+                stroke={isLight ? '#64748B' : '#334155'}
+                strokeWidth={1}
+                opacity={0.85}
+              />
+              {Array.from({ length: Math.floor((BOARD_H - 136) / 22) }, (_, s) => (
                 <rect
-                  x={-42}
-                  y={-22}
-                  width={84}
-                  height={118}
-                  rx={8}
-                  fill={isLight ? 'rgba(15,23,42,0.06)' : 'rgba(15,23,42,0.48)'}
-                  stroke={isLight ? '#94A3B8' : '#475569'}
-                  strokeWidth={1}
+                  key={`hinge-rail-slot-${s}`}
+                  x={-2}
+                  y={68 + s * 22}
+                  width={8}
+                  height={10}
+                  rx={2}
+                  fill={isLight ? '#94A3B8' : '#1E293B'}
                 />
-                <text
-                  x={0}
-                  y={-8}
-                  textAnchor="middle"
-                  fill={isLight ? '#334155' : '#CBD5E1'}
-                  fontFamily="JetBrains Mono, monospace"
-                  fontSize={7.6}
-                  fontWeight={800}
-                >
-                  DOOR CTRL
-                </text>
-                {/* START Green */}
-                <circle cx={-19} cy={14} r={10} fill="#16A34A" stroke="#0F172A" strokeWidth={1.4} />
-                <text x={-19} y={17.5} textAnchor="middle" fontSize={8} fontWeight={800} fill="#FFFFFF">I</text>
-                <text x={-19} y={34} textAnchor="middle" fontSize={6.5} fontWeight={700} fill={isLight ? '#334155' : '#CBD5E1'}>START</text>
-                {/* STOP Red */}
-                <circle cx={19} cy={14} r={10} fill="#DC2626" stroke="#0F172A" strokeWidth={1.4} />
-                <text x={19} y={17.5} textAnchor="middle" fontSize={8} fontWeight={800} fill="#FFFFFF">O</text>
-                <text x={19} y={34} textAnchor="middle" fontSize={6.5} fontWeight={700} fill={isLight ? '#334155' : '#CBD5E1'}>STOP</text>
-                {/* Mushroom Emergency Stop on Yellow Collar */}
-                <circle cx={0} cy={66} r={19} fill="#FACC15" stroke="#854D0E" strokeWidth={1.4} />
-                <circle cx={0} cy={66} r={13} fill="#DC2626" stroke="#7F1D1D" strokeWidth={1.6} />
-                <text x={0} y={69} textAnchor="middle" fontSize={6.2} fontWeight={800} fill="#FFFFFF">STOP</text>
-                <text x={0} y={91} textAnchor="middle" fontSize={6.5} fontWeight={800} fill="#B91C1C">E-STOP</text>
-              </g>
+              ))}
 
-              {/* High-Voltage 400V Warning Triangle Decal */}
-              <g transform="translate(-62, 412)">
-                <polygon points="0,-24 24,18 -24,18" fill="#FACC15" stroke="#111827" strokeWidth={2.2} strokeLinejoin="round" />
-                <path d="M 1 -11 L -5 2 L 1 2 L -2 12 L 6 -2 L 0 -2 Z" fill="#111827" />
-                <text x={0} y={32} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={9.5} fontWeight={900} fill={isLight ? '#111827' : '#FACC15'}>
+              {/* Flexible Spiral Cable Looms bridging Door Hinge Duct <-> Main Panel Left Duct */}
+              {[188, 388].map((by, idx) => (
+                <g key={`hinge-loom-${idx}`}>
+                  <path
+                    d={`M -16 ${by} C -4 ${by - 10}, 12 ${by - 10}, 26 ${by}`}
+                    fill="none"
+                    stroke={isLight ? '#64748B' : '#475569'}
+                    strokeWidth={12}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M -16 ${by} C -4 ${by - 10}, 12 ${by - 10}, 26 ${by}`}
+                    fill="none"
+                    stroke={isLight ? '#CBD5E1' : '#94A3B8'}
+                    strokeWidth={9}
+                    strokeDasharray="3.5 3.5"
+                    strokeLinecap="butt"
+                  />
+                </g>
+              ))}
+
+              {/* Compact Pilot Status Bar on door when no interactive door controls are placed yet */}
+              {!hasRealDoorControls && (
+                <g transform="translate(-148, 128)">
+                  <rect
+                    x={-68}
+                    y={-22}
+                    width={136}
+                    height={68}
+                    rx={8}
+                    fill={isLight ? 'rgba(15,23,42,0.05)' : 'rgba(15,23,42,0.42)'}
+                    stroke={isLight ? '#94A3B8' : '#475569'}
+                    strokeWidth={1}
+                    strokeDasharray="4 3"
+                  />
+                  <text
+                    x={0}
+                    y={-4}
+                    textAnchor="middle"
+                    fill={isLight ? '#334155' : '#CBD5E1'}
+                    fontFamily="JetBrains Mono, monospace"
+                    fontSize={8}
+                    fontWeight={800}
+                  >
+                    PILOT R·S·T
+                  </text>
+                  <circle cx={-32} cy={18} r={8.5} fill={mcbClosed ? '#EF4444' : '#7F1D1D'} stroke="#334155" strokeWidth={1.6} />
+                  <circle cx={0} cy={18} r={8.5} fill={sim.motorRunning ? '#22C55E' : '#14532D'} stroke="#334155" strokeWidth={1.6} />
+                  <circle cx={32} cy={18} r={8.5} fill={sim.torTripped ? '#F59E0B' : '#78350F'} stroke="#334155" strokeWidth={1.6} />
+                </g>
+              )}
+
+              {/* High-Voltage 400V Warning Triangle Decal (bottom-left of door, clear of mounted buttons) */}
+              <g transform={`translate(-194, ${BOARD_H - 96})`}>
+                <polygon points="0,-20 20,15 -20,15" fill="#FACC15" stroke="#111827" strokeWidth={2} strokeLinejoin="round" />
+                <path d="M 1 -9 L -4 2 L 1 2 L -2 10 L 5 -2 L 0 -2 Z" fill="#111827" />
+                <text x={0} y={27} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={900} fill={isLight ? '#111827' : '#FACC15'}>
                   400V
                 </text>
               </g>
 
               {/* Green-Yellow PE Grounding Bonding Strap connecting door to cabinet body */}
               <path
-                d={`M -34 ${BOARD_H - 96} C -18 ${BOARD_H - 52}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
+                d={`M -54 ${BOARD_H - 86} C -26 ${BOARD_H - 48}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
                 fill="none"
                 stroke="#16A34A"
                 strokeWidth={4.2}
                 strokeLinecap="round"
               />
               <path
-                d={`M -34 ${BOARD_H - 96} C -18 ${BOARD_H - 52}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
+                d={`M -54 ${BOARD_H - 86} C -26 ${BOARD_H - 48}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
                 fill="none"
                 stroke="#FACC15"
                 strokeWidth={2}
                 strokeDasharray="6 6"
                 strokeLinecap="round"
               />
-              <circle cx={-34} cy={BOARD_H - 96} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
+              <circle cx={-54} cy={BOARD_H - 86} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
               <circle cx={26} cy={BOARD_H - 54} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
             </g>
 
@@ -4494,6 +4598,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 row1Boxes,
                 { x: p1.baseX, y: p1.baseY },
                 { x: p2.baseX, y: p2.baseY },
+                panelDuctConfig,
               )
               const wireShadowDx = view3dMode
                 ? Math.round((Math.sin((yawDeg * Math.PI) / 180) * -4.2 + 2.0) * 10) / 10
@@ -4509,6 +4614,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 WIRE_COLORS[wire.wireType]
               const isHovered = hoveredWireId === wire.id
               const isWireSelected = selectedWireId === wire.id
+              const isDimmedByHover = Boolean(hoveredWireId && hoveredWireId !== wire.id)
               const isLiveCurrent = sim.activeWireIds.includes(wire.id)
               const activePaintColor = wireColorOverrides[selectedWireType]
               const wireGauge = classifyWireGauge(wire, effectiveComponents)
@@ -4522,6 +4628,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <g
                   key={wire.id}
                   data-wire-gauge={wireGauge}
+                  opacity={isDimmedByHover ? 0.26 : 1}
                   onClick={(e) => {
                     e.stopPropagation()
                     if (paintMode) {
@@ -4537,7 +4644,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   }}
                   onPointerEnter={() => setHoveredWireId(wire.id)}
                   onPointerLeave={() => setHoveredWireId(null)}
-                  style={{ cursor: paintMode ? 'copy' : 'pointer' }}
+                  style={{ cursor: paintMode ? 'copy' : 'pointer', transition: 'opacity 140ms ease' }}
                 >
                   <title>
                     {paintMode
@@ -4726,6 +4833,103 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
               )
             })
           })()}
+
+          {/* PR #83: Snap-On PVC Duct Cover Lids rendered ABOVE wires in Cover mode (Hover = X-Ray Peek, Click = Open) */}
+          {isPanel3P && ductMode === 'cover' && (
+            <g className="panel-duct-covers-top">
+              {panelDuctRects.map((d, idx) => (
+                <g
+                  key={`duct-cover-${idx}`}
+                  className="panel-duct-cover-lid"
+                  opacity={hoveredWireId ? 0.34 : 0.96}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDuctMode('open')
+                  }}
+                >
+                  <title>
+                    {locale === 'en'
+                      ? 'PVC Duct Cover — Hover to X-Ray peek wires, click to open for maintenance'
+                      : 'Penutup Duct PVC — Arahkan kursor untuk intip kabel, klik untuk buka saat maintenance'}
+                  </title>
+                  <rect
+                    x={d.x - 0.5}
+                    y={d.y - 0.5}
+                    width={d.w + 1}
+                    height={d.h + 1}
+                    rx={3.5}
+                    fill={isLight ? '#CBD5E1' : '#334155'}
+                    stroke={isLight ? '#64748B' : '#64748B'}
+                    strokeWidth={1.3}
+                  />
+                  {/* Subtle snap-lid bevel highlight & center seam */}
+                  {!d.vert ? (
+                    <>
+                      <line
+                        x1={d.x + 6}
+                        y1={d.y + 3}
+                        x2={d.x + d.w - 6}
+                        y2={d.y + 3}
+                        stroke={isLight ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.16)'}
+                        strokeWidth={1.2}
+                      />
+                      <line
+                        x1={d.x + 12}
+                        y1={d.y + d.h / 2}
+                        x2={d.x + d.w - 12}
+                        y2={d.y + d.h / 2}
+                        stroke={isLight ? '#94A3B8' : '#475569'}
+                        strokeWidth={0.9}
+                        strokeDasharray="18 12"
+                        opacity={0.7}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <line
+                        x1={d.x + 3}
+                        y1={d.y + 6}
+                        x2={d.x + 3}
+                        y2={d.y + d.h - 6}
+                        stroke={isLight ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.15)'}
+                        strokeWidth={1.1}
+                      />
+                      <line
+                        x1={d.x + d.w / 2}
+                        y1={d.y + 12}
+                        x2={d.x + d.w / 2}
+                        y2={d.y + d.h - 12}
+                        stroke={isLight ? '#94A3B8' : '#475569'}
+                        strokeWidth={0.9}
+                        strokeDasharray="14 10"
+                        opacity={0.65}
+                      />
+                    </>
+                  )}
+                </g>
+              ))}
+              {/* Spiral flexible cable looms over the hinge gap */}
+              {[188, 388].map((by, idx) => (
+                <g key={`hinge-loom-cover-${idx}`} pointerEvents="none" opacity={hoveredWireId ? 0.35 : 0.96}>
+                  <path
+                    d={`M -16 ${by} C -4 ${by - 10}, 12 ${by - 10}, 26 ${by}`}
+                    fill="none"
+                    stroke={isLight ? '#64748B' : '#475569'}
+                    strokeWidth={13}
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={`M -16 ${by} C -4 ${by - 10}, 12 ${by - 10}, 26 ${by}`}
+                    fill="none"
+                    stroke={isLight ? '#CBD5E1' : '#94A3B8'}
+                    strokeWidth={9.5}
+                    strokeDasharray="3.5 3.5"
+                    strokeLinecap="butt"
+                  />
+                </g>
+              ))}
+            </g>
+          )}
 
           {/* Socratic Ghost-Wire Temporary Visual Guide (auto-clears, never auto-wires) */}
           {ghostHint && (() => {
