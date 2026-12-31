@@ -799,9 +799,14 @@ export function HardwarePickerModal({
 
   useEffect(() => {
     if (!open) return
-    const timer = window.setTimeout(() => {
-      searchInputRef.current?.focus()
-    }, 40)
+    const isFinePointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(pointer: fine)').matches
+    const timer = isFinePointer
+      ? window.setTimeout(() => {
+          searchInputRef.current?.focus({ preventScroll: true })
+        }, 120)
+      : undefined
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose()
@@ -809,7 +814,7 @@ export function HardwarePickerModal({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
-      window.clearTimeout(timer)
+      if (timer !== undefined) window.clearTimeout(timer)
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [open, onClose])

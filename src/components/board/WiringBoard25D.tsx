@@ -138,11 +138,11 @@ const BlueprintImportModal = lazy(() =>
     default: m.BlueprintImportModal,
   })),
 )
-const HardwarePickerModal = lazy(() =>
+const loadHardwarePickerModal = () =>
   import('./HardwarePickerModal').then((m) => ({
     default: m.HardwarePickerModal,
-  })),
-)
+  }))
+const HardwarePickerModal = lazy(loadHardwarePickerModal)
 const LightingGuidebookModal = lazy(() =>
   import('./LightingGuidebookModal').then((m) => ({
     default: m.LightingGuidebookModal,
@@ -1977,6 +1977,8 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             id="btn-toolbar-catalog"
             type="button"
             className="toolbar-catalog-primary desktop-only-control"
+            onPointerEnter={() => void loadHardwarePickerModal()}
+            onFocus={() => void loadHardwarePickerModal()}
             onClick={() => setPickerMode('add')}
             title={
               locale === 'en'
