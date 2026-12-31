@@ -652,16 +652,16 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
     'panel-meter-3p',
     'buzzer-panel',
   ])
-  // 8 modular punch-out door slots (2 columns x 4 rows following the parallelogram slope)
+  // 8 modular punch-out door slots (2 columns x 4 rows — sheared flush with the parallelogram door via skewY(-5.12))
   const DOOR_SLOTS = [
-    { idx: 0, cx: -148, cy: 146, col: 1, row: 0 },
-    { idx: 1, cx: -314, cy: 162, col: 0, row: 0 },
-    { idx: 2, cx: -148, cy: 292, col: 1, row: 1 },
-    { idx: 3, cx: -314, cy: 308, col: 0, row: 1 },
-    { idx: 4, cx: -148, cy: 438, col: 1, row: 2 },
-    { idx: 5, cx: -314, cy: 454, col: 0, row: 2 },
-    { idx: 6, cx: -148, cy: 584, col: 1, row: 3 },
-    { idx: 7, cx: -314, cy: 600, col: 0, row: 3 },
+    { idx: 0, cx: -148, cy: 132, col: 1, row: 0 },
+    { idx: 1, cx: -314, cy: 132, col: 0, row: 0 },
+    { idx: 2, cx: -148, cy: 274, col: 1, row: 1 },
+    { idx: 3, cx: -314, cy: 274, col: 0, row: 1 },
+    { idx: 4, cx: -148, cy: 416, col: 1, row: 2 },
+    { idx: 5, cx: -314, cy: 416, col: 0, row: 2 },
+    { idx: 6, cx: -148, cy: 558, col: 1, row: 3 },
+    { idx: 7, cx: -314, cy: 558, col: 0, row: 3 },
   ] as const
 
   const autoDoorCandidates = isPanel3P
@@ -4005,7 +4005,8 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 </text>
               </g>
 
-              {/* 8 Modular Punch-Out Cutout Slots (Empty slots are clickable to install Pushbuttons, E-Stop, Pilots, Meters!) */}
+              {/* 8 Modular Punch-Out Cutout Slots (Sheared flush with the parallelogram door plane!) */}
+              <g transform="translate(10, 0) skewY(-5.12) translate(-10, 0)">
               {DOOR_SLOTS.map((slot) => {
                 const isOccupied = occupiedDoorSlotIndices.has(slot.idx)
                 const isActive = activeDoorSlotIdx === slot.idx
@@ -4099,6 +4100,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   </g>
                 )
               })}
+              </g>
 
               {/* Vertical mounting rail strip inside the door gap (between door & main panel) */}
               <rect
@@ -4582,7 +4584,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 : isBreakerKind
                   ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
                   : sim.mcbTripped
-            return (
+            const compNode = (
               <Component25D
                 key={comp.id}
                 component={comp}
@@ -4698,6 +4700,17 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 onRemoveCustom={removeCustomComponent}
               />
             )
+            if (isPanel3P && comp.x < 0) {
+              return (
+                <g
+                  key={comp.id}
+                  transform="translate(10, 0) skewY(-5.12) translate(-10, 0)"
+                >
+                  {compNode}
+                </g>
+              )
+            }
+            return compNode
           })}
 
         {/* Connected 2.5D/3D Multi-Layer Wires */}

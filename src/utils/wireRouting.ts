@@ -21,6 +21,10 @@ export interface PinCoordsPair {
   baseY: number
 }
 
+export const PANEL_DOOR_PIVOT_X = 10
+export const PANEL_DOOR_SHEAR_DEG = -5.12
+const PANEL_DOOR_SHEAR_TAN = Math.tan((PANEL_DOOR_SHEAR_DEG * Math.PI) / 180)
+
 export function getPinCoords(
   components: BoardComponentDef[],
   componentId: string,
@@ -32,7 +36,12 @@ export function getPinCoords(
   const pin = comp.pins.find((p) => p.id === pinId)
   if (!pin) return null
   const baseX = comp.x + pin.dx
-  const baseY = comp.y + pin.dy
+  const rawBaseY = comp.y + pin.dy
+  // Door-mounted components (comp.x < 0) are rendered with SVG skewY(-5.12) around x = 10
+  // so they sit flush on the swung-open parallelogram steel door.
+  const doorShearDy =
+    comp.x < 0 ? (baseX - PANEL_DOOR_PIVOT_X) * PANEL_DOOR_SHEAR_TAN : 0
+  const baseY = rawBaseY + doorShearDy
   const lift = getPinLiftOffset(comp.kind, view3d, comp.x + comp.width / 2)
   return {
     x: baseX + lift.dx,
