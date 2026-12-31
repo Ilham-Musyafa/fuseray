@@ -2159,16 +2159,37 @@
     color: #fcd34d;
   }
 
+  @keyframes hwBackdropIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes hwCardIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
   .hw-modal-backdrop {
     position: fixed;
     inset: 0;
-    background-color: rgba(15, 23, 42, 0.56);
-    backdrop-filter: blur(8px);
+    background-color: rgba(15, 23, 42, 0.54);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 1rem;
     z-index: 60;
+    will-change: opacity;
+    animation: hwBackdropIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .hw-modal-card {
@@ -2183,6 +2204,9 @@
     border: 1px solid var(--border-subtle);
     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
     overflow: hidden;
+    contain: layout paint;
+    will-change: transform, opacity;
+    animation: hwCardIn 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .hw-modal-header {
