@@ -423,6 +423,32 @@ export const Component25D = memo(function Component25D({
             />
           )}
         </>
+      ) : x < 0 ? (
+        <>
+          {/* Door-mounted 2.5D shadow & left-bottom bezel extrusion so buttons face INWARD flush on the swung-open left door */}
+          <rect
+            x={-4}
+            y={4}
+            width={width}
+            height={height}
+            rx={cornerRx}
+            fill="rgba(15, 23, 42, 0.24)"
+            filter="url(#compShadow)"
+          />
+          <path
+            d={`
+              M 8 2
+              L -${Math.max(4, Math.abs(depthX) * 0.7)} ${Math.max(4, depthY * 0.6)}
+              L -${Math.max(4, Math.abs(depthX) * 0.7)} ${height + Math.max(4, depthY * 0.6) - 8}
+              Q -${Math.max(4, Math.abs(depthX) * 0.7)} ${height + Math.max(4, depthY * 0.6)} ${8 - Math.max(4, Math.abs(depthX) * 0.7)} ${height + Math.max(4, depthY * 0.6)}
+              L ${width - 7} ${height + Math.max(4, depthY * 0.6)}
+              L ${width - 2} ${height - 5}
+              Z
+            `}
+            fill={isSupplyKind || kind === 'kwh-meter' || kind === 'panel-meter-3p' ? '#1E293B' : '#94A3B8'}
+            opacity={0.44}
+          />
+        </>
       ) : (
         <>
           <rect
