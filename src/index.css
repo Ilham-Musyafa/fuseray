@@ -14498,6 +14498,83 @@
       inset-block-start: 114px !important;
     }
   }
+
+  /* ── PR #84: Modular Door Slots & 1-Click Door Control Quick-Picker ── */
+  .panel-door-slot {
+    transition: opacity 150ms ease, filter 150ms ease;
+  }
+
+  .panel-door-slot:hover rect {
+    stroke: #2563eb;
+    fill: rgba(37, 99, 235, 0.12);
+  }
+
+  .door-slot-picker-popover {
+    position: absolute;
+    inset-block-start: 56px;
+    inset-inline-start: 86px;
+    z-index: 42;
+    width: 320px;
+    max-width: calc(100% - 28px);
+    padding: 10px 12px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(148, 163, 184, 0.36);
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+  }
+
+  [data-theme='dark'] .door-slot-picker-popover {
+    background: rgba(15, 23, 42, 0.95);
+    border-color: rgba(148, 163, 184, 0.28);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .door-slot-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-end: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .door-slot-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .door-slot-picker-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+  }
+
+  .door-slot-picker-item:hover {
+    border-color: #2563eb;
+    background: rgba(37, 99, 235, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .door-slot-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
 }
 
 

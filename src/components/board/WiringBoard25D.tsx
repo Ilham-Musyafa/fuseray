@@ -597,6 +597,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
   const [boardZoneOverride, setBoardZoneOverride] = useState<'auto' | 'lighting' | 'panel3p'>('auto')
   const [ductMode, setDuctMode] = useState<'off' | 'open' | 'cover'>('open')
   const [panelSize, setPanelSize] = useState<'400x600' | '600x800' | '800x1000'>('600x800')
+  const [activeDoorSlotIdx, setActiveDoorSlotIdx] = useState<number | null>(null)
 
   const isFullCustomBoard = customComponents.some(
     (c) => c.kind === 'supply' || c.kind === 'supply-3p',
@@ -630,6 +631,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
         c.kind === 'pfr-3p' ||
         c.kind === 'panel-meter-3p' ||
         c.kind === 'pilot-rst' ||
+        c.kind === 'pilot-lamp' ||
         c.kind === 'buzzer-panel' ||
         c.kind === 'estop' ||
         c.kind === 'selector-moa',
@@ -639,37 +641,48 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
     (boardZoneOverride === 'auto' && autoIs3Phase)
 
   // Real industrial PHB panels mount pushbuttons, E-Stop, pilot lamps, selectors & panel meters
-  // directly on the swung-open steel door (not on the interior DIN rails).
+  // directly into modular punch-out slots on the wide parallelogram steel door (not on DIN rails).
   const DOOR_MOUNT_KINDS = new Set([
     'pb-stop',
     'pb-start',
     'estop',
     'pilot-rst',
+    'pilot-lamp',
     'selector-moa',
     'panel-meter-3p',
     'buzzer-panel',
   ])
-  const doorComponents = isPanel3P
-    ? rawEffectiveComponents.filter((c) => DOOR_MOUNT_KINDS.has(c.kind))
+  // 8 modular punch-out door slots (2 columns x 4 rows — sheared flush with the parallelogram door via skewY(-5.12))
+  const DOOR_SLOTS = [
+    { idx: 0, cx: -148, cy: 132, col: 1, row: 0 },
+    { idx: 1, cx: -314, cy: 132, col: 0, row: 0 },
+    { idx: 2, cx: -148, cy: 274, col: 1, row: 1 },
+    { idx: 3, cx: -314, cy: 274, col: 0, row: 1 },
+    { idx: 4, cx: -148, cy: 416, col: 1, row: 2 },
+    { idx: 5, cx: -314, cy: 416, col: 0, row: 2 },
+    { idx: 6, cx: -148, cy: 558, col: 1, row: 3 },
+    { idx: 7, cx: -314, cy: 558, col: 0, row: 3 },
+  ] as const
+
+  const autoDoorCandidates = isPanel3P
+    ? rawEffectiveComponents.filter(
+        (c) => DOOR_MOUNT_KINDS.has(c.kind) && !positionOverrides[c.id] && c.x >= 0,
+      )
     : []
-  const hasRealDoorControls = doorComponents.length > 0
 
   const effectiveComponents: BoardComponentDef[] = rawEffectiveComponents.map((c) => {
     const pos = positionOverrides[c.id]
     const customLabel = labelOverrides[c.id]
 
-    // Auto-mount door controls neatly inside the widened left swung-open door (x ∈ [-246, -48])
+    // Auto-mount unpositioned door controls into the wide parallelogram door slots
     let autoDoorPos: { x: number; y: number } | undefined
-    if (isPanel3P && !pos && DOOR_MOUNT_KINDS.has(c.kind)) {
-      const doorIdx = doorComponents.findIndex((dc) => dc.id === c.id)
-      const count = doorComponents.length
-      if (doorIdx >= 0) {
-        const doorCenterX = -152
-        const startY = count <= 3 ? 96 : 64
-        const stepY = count <= 3 ? 164 : Math.max(122, Math.floor(470 / count))
+    if (isPanel3P && !pos && DOOR_MOUNT_KINDS.has(c.kind) && c.x >= 0) {
+      const doorIdx = autoDoorCandidates.findIndex((dc) => dc.id === c.id)
+      const slot = DOOR_SLOTS[doorIdx % DOOR_SLOTS.length]
+      if (doorIdx >= 0 && slot) {
         autoDoorPos = {
-          x: Math.round(doorCenterX - c.width / 2),
-          y: Math.round(startY + doorIdx * stepY),
+          x: Math.round(slot.cx - c.width / 2),
+          y: Math.round(slot.cy - c.height / 2),
         }
       }
     }
@@ -684,6 +697,22 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
       ...(customLabel ? { labelEn: customLabel, labelId: customLabel } : {}),
     }
   })
+
+  // Track which of the 8 door slots are occupied by a component
+  const occupiedDoorSlotIndices = new Set<number>()
+  if (isPanel3P) {
+    for (const c of effectiveComponents) {
+      if (c.x < 0) {
+        const compCx = c.x + c.width / 2
+        const compCy = c.y + c.height / 2
+        for (const slot of DOOR_SLOTS) {
+          if (Math.hypot(compCx - slot.cx, compCy - slot.cy) < 76) {
+            occupiedDoorSlotIndices.add(slot.idx)
+          }
+        }
+      }
+    }
+  }
 
   const selectedComp = effectiveComponents.find((c) => c.id === selectedComponentId)
   const nonSwappableKinds = new Set([
@@ -2794,6 +2823,66 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           ))}
         </div>
       )}
+      {isPanel3P && activeDoorSlotIdx !== null && (() => {
+        const slot = DOOR_SLOTS[activeDoorSlotIdx]
+        if (!slot) return null
+        const DOOR_PICKER_ITEMS = [
+          { id: 'ctrl-pb-start', labelEn: 'Start PB (NO)', labelId: 'Tombol Start (NO)', dot: '#16A34A', w: 124, h: 126 },
+          { id: 'ctrl-pb-stop', labelEn: 'Stop PB (NC)', labelId: 'Tombol Stop (NC)', dot: '#DC2626', w: 124, h: 126 },
+          { id: 'ctrl-estop', labelEn: 'Emergency Stop', labelId: 'Emergency Stop', dot: '#EAB308', w: 124, h: 126 },
+          { id: 'ind-pilot-run', labelEn: 'Pilot RUN (Green)', labelId: 'Lampu RUN (Hijau)', dot: '#22C55E', w: 112, h: 112 },
+          { id: 'ind-pilot-stop', labelEn: 'Pilot STOP (Red)', labelId: 'Lampu STOP (Merah)', dot: '#EF4444', w: 112, h: 112 },
+          { id: 'ind-pilot-trip', labelEn: 'Pilot TRIP (Amber)', labelId: 'Lampu TRIP (Kuning)', dot: '#F59E0B', w: 112, h: 112 },
+          { id: 'ind-pilot-rst', labelEn: 'Pilot R·S·T (3P)', labelId: 'Lampu Fasa R·S·T', dot: '#3B82F6', w: 132, h: 118 },
+          { id: 'ctrl-selector-moa', labelEn: 'Selector M-O-A', labelId: 'Selektor M-O-A', dot: '#64748B', w: 124, h: 124 },
+          { id: 'meter-3p-digital', labelEn: 'Panel Meter (V/A)', labelId: 'Panel Meter (V/A)', dot: '#0EA5E9', w: 136, h: 124 },
+          { id: 'ind-buzzer-panel', labelEn: 'Alarm Buzzer', labelId: 'Buzzer Alarm', dot: '#F97316', w: 116, h: 116 },
+        ] as const
+        return (
+          <div
+            id="door-slot-picker-popover"
+            className="door-slot-picker-popover"
+            role="dialog"
+            aria-label={locale === 'en' ? `Door Slot ${slot.idx + 1} Picker` : `Pilih Alat Slot Pintu ${slot.idx + 1}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="door-slot-picker-head">
+              <span>
+                {locale === 'en'
+                  ? `Door Slot ${slot.idx + 1} — Install Control`
+                  : `Slot Pintu ${slot.idx + 1} — Pasang Alat`}
+              </span>
+              <button
+                type="button"
+                className="exam-close-btn"
+                onClick={() => setActiveDoorSlotIdx(null)}
+                aria-label="Close"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="door-slot-picker-grid">
+              {DOOR_PICKER_ITEMS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="door-slot-picker-item"
+                  onClick={() => {
+                    addCatalogComponent(item.id, undefined, {
+                      x: Math.round(slot.cx - item.w / 2),
+                      y: Math.round(slot.cy - item.h / 2),
+                    })
+                    setActiveDoorSlotIdx(null)
+                  }}
+                >
+                  <span className="door-slot-dot" style={{ background: item.dot }} />
+                  <span>{locale === 'en' ? item.labelEn : item.labelId}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
       <div
         className="din-rail-floating-pill"
         role="group"
@@ -3365,7 +3454,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           ref={svgRef}
           viewBox={
             isPanel3P
-              ? `${camX - 278} ${camY} ${Math.max(panelRightX + 306, 1100) / zoomLevel} ${camH}`
+              ? `${camX - 434} ${camY} ${Math.max(panelRightX + 462, 1260) / zoomLevel} ${camH + 34}`
               : `${camX} ${camY} ${camW} ${camH}`
           }
           className={
@@ -3858,45 +3947,45 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
               </text>
             </g>
 
-            {/* WIDENED SWUNG-OPEN INDUSTRIAL STEEL DOOR (Houses real interactive Start/Stop/Rev/E-Stop/Pilot parts!) */}
+            {/* WIDE PARALLELOGRAM SWUNG-OPEN INDUSTRIAL STEEL DOOR (Matches Paint reference + 8 modular punch-out slots!) */}
             <g className="panel-open-door-b">
-              {/* Soft ground shadow cast behind open door */}
+              {/* Soft ground shadow cast behind open parallelogram door */}
               <polygon
-                points={`-256,36 12,18 12,${BOARD_H - 18} -256,${BOARD_H - 36}`}
+                points={`-406,62 12,18 12,${BOARD_H - 18} -406,${BOARD_H + 26}`}
                 fill="rgba(15, 23, 42, 0.14)"
-                transform="translate(-4, 8)"
+                transform="translate(-5, 9)"
               />
-              {/* Steel door outer edge/thickness */}
+              {/* Steel door outer edge/thickness (parallelogram: both top & bottom slope downward to the left) */}
               <polygon
-                points={`-262,28 10,16 10,${BOARD_H - 16} -262,${BOARD_H - 28}`}
+                points={`-414,54 10,16 10,${BOARD_H - 16} -414,${BOARD_H + 22}`}
                 fill={isLight ? '#94A3B8' : '#334155'}
                 stroke={isLight ? '#475569' : '#64748B'}
                 strokeWidth={2}
               />
               {/* Inner RAL 7035 door leaf */}
               <polygon
-                points={`-252,36 4,22 4,${BOARD_H - 22} -252,${BOARD_H - 36}`}
+                points={`-404,61 4,22 4,${BOARD_H - 22} -404,${BOARD_H + 17}`}
                 fill={isLight ? '#E2E8F0' : '#1E293B'}
                 stroke={isLight ? '#64748B' : '#475569'}
                 strokeWidth={1.2}
               />
-              {/* Inner rubber gasket rectangle */}
+              {/* Inner rubber gasket parallelogram */}
               <polygon
-                points={`-244,46 -6,34 -6,${BOARD_H - 34} -244,${BOARD_H - 46}`}
+                points={`-394,71 -6,34 -6,${BOARD_H - 34} -394,${BOARD_H + 3}`}
                 fill="none"
                 stroke={isLight ? '#475569' : '#0F172A'}
                 strokeWidth={1.5}
                 strokeDasharray="5 3"
-                opacity={0.5}
+                opacity={0.48}
               />
 
-              {/* Door top header plate */}
-              <g transform="translate(-148, 52)">
+              {/* Door top header plate (sloped cleanly along top bezel, clear of Slot 1-2 captions) */}
+              <g transform="translate(-214, 44) rotate(-5.2)">
                 <rect
-                  x={-84}
-                  y={-12}
-                  width={168}
-                  height={20}
+                  x={-110}
+                  y={-10}
+                  width={220}
+                  height={18}
                   rx={5}
                   fill={isLight ? 'rgba(15,23,42,0.08)' : 'rgba(15,23,42,0.55)'}
                   stroke={isLight ? '#94A3B8' : '#475569'}
@@ -3904,7 +3993,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 />
                 <text
                   x={0}
-                  y={1.5}
+                  y={2}
                   textAnchor="middle"
                   fill={isLight ? '#334155' : '#CBD5E1'}
                   fontFamily="JetBrains Mono, monospace"
@@ -3912,8 +4001,105 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   fontWeight={800}
                   letterSpacing="0.05em"
                 >
-                  {locale === 'en' ? 'DOOR PANEL · CONTROLS' : 'PINTU PANEL · KONTROL'}
+                  {locale === 'en' ? 'DOOR PANEL · 8 MODULAR SLOTS' : 'PINTU PANEL · 8 SLOT MODULAR'}
                 </text>
+              </g>
+
+              {/* 8 Modular Punch-Out Cutout Slots (Sheared flush with the parallelogram door plane!) */}
+              <g transform="translate(10, 0) skewY(-5.12) translate(-10, 0)">
+              {DOOR_SLOTS.map((slot) => {
+                const isOccupied = occupiedDoorSlotIndices.has(slot.idx)
+                const isActive = activeDoorSlotIdx === slot.idx
+                if (isOccupied) return null
+                const sw = 128
+                const sh = 104
+                const sx = slot.cx - sw / 2
+                const sy = slot.cy - sh / 2
+                return (
+                  <g
+                    key={`door-slot-${slot.idx}`}
+                    id={`door-slot-${slot.idx}`}
+                    className="panel-door-slot"
+                    pointerEvents="all"
+                    style={{ cursor: 'pointer' }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      selectComponent(null)
+                      setSelectedWireId(null)
+                      setActiveDoorSlotIdx((prev) => (prev === slot.idx ? null : slot.idx))
+                    }}
+                  >
+                    <title>
+                      {locale === 'en'
+                        ? `Door Slot ${slot.idx + 1} — Click to install Push Button, Pilot Lamp, E-Stop, or Meter`
+                        : `Slot Pintu ${slot.idx + 1} — Klik untuk pasang Tombol, Lampu Indikator, E-Stop, atau Meter`}
+                    </title>
+                    <rect
+                      x={sx}
+                      y={sy}
+                      width={sw}
+                      height={sh}
+                      rx={12}
+                      fill={
+                        isActive
+                          ? isLight
+                            ? 'rgba(37, 99, 235, 0.12)'
+                            : 'rgba(59, 130, 246, 0.22)'
+                          : isLight
+                            ? 'rgba(255, 255, 255, 0.42)'
+                            : 'rgba(15, 23, 42, 0.34)'
+                      }
+                      stroke={
+                        isActive
+                          ? '#2563EB'
+                          : isLight
+                            ? '#94A3B8'
+                            : '#475569'
+                      }
+                      strokeWidth={isActive ? 2 : 1.3}
+                      strokeDasharray={isActive ? undefined : '5 4'}
+                    />
+                    {/* Subtle circular knockout ring hint */}
+                    <circle
+                      cx={slot.cx}
+                      cy={slot.cy - 10}
+                      r={18}
+                      fill={isLight ? 'rgba(148, 163, 184, 0.18)' : 'rgba(148, 163, 184, 0.12)'}
+                      stroke={isActive ? '#2563EB' : isLight ? '#64748B' : '#94A3B8'}
+                      strokeWidth={1.2}
+                    />
+                    <line
+                      x1={slot.cx - 7}
+                      y1={slot.cy - 10}
+                      x2={slot.cx + 7}
+                      y2={slot.cy - 10}
+                      stroke={isActive ? '#2563EB' : isLight ? '#475569' : '#CBD5E1'}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1={slot.cx}
+                      y1={slot.cy - 17}
+                      x2={slot.cx}
+                      y2={slot.cy - 3}
+                      stroke={isActive ? '#2563EB' : isLight ? '#475569' : '#CBD5E1'}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                    />
+                    <text
+                      x={slot.cx}
+                      y={slot.cy + 26}
+                      textAnchor="middle"
+                      fill={isActive ? '#2563EB' : isLight ? '#475569' : '#94A3B8'}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize={8.5}
+                      fontWeight={700}
+                    >
+                      {locale === 'en' ? `SLOT ${slot.idx + 1} · ADD` : `SLOT ${slot.idx + 1} · ISI`}
+                    </text>
+                  </g>
+                )
+              })}
               </g>
 
               {/* Vertical mounting rail strip inside the door gap (between door & main panel) */}
@@ -3961,64 +4147,33 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 </g>
               ))}
 
-              {/* Compact Pilot Status Bar on door when no interactive door controls are placed yet */}
-              {!hasRealDoorControls && (
-                <g transform="translate(-148, 128)">
-                  <rect
-                    x={-68}
-                    y={-22}
-                    width={136}
-                    height={68}
-                    rx={8}
-                    fill={isLight ? 'rgba(15,23,42,0.05)' : 'rgba(15,23,42,0.42)'}
-                    stroke={isLight ? '#94A3B8' : '#475569'}
-                    strokeWidth={1}
-                    strokeDasharray="4 3"
-                  />
-                  <text
-                    x={0}
-                    y={-4}
-                    textAnchor="middle"
-                    fill={isLight ? '#334155' : '#CBD5E1'}
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize={8}
-                    fontWeight={800}
-                  >
-                    PILOT R·S·T
-                  </text>
-                  <circle cx={-32} cy={18} r={8.5} fill={mcbClosed ? '#EF4444' : '#7F1D1D'} stroke="#334155" strokeWidth={1.6} />
-                  <circle cx={0} cy={18} r={8.5} fill={sim.motorRunning ? '#22C55E' : '#14532D'} stroke="#334155" strokeWidth={1.6} />
-                  <circle cx={32} cy={18} r={8.5} fill={sim.torTripped ? '#F59E0B' : '#78350F'} stroke="#334155" strokeWidth={1.6} />
-                </g>
-              )}
-
-              {/* High-Voltage 400V Warning Triangle Decal (bottom-left of door, clear of mounted buttons) */}
-              <g transform={`translate(-194, ${BOARD_H - 96})`}>
-                <polygon points="0,-20 20,15 -20,15" fill="#FACC15" stroke="#111827" strokeWidth={2} strokeLinejoin="round" />
-                <path d="M 1 -9 L -4 2 L 1 2 L -2 10 L 5 -2 L 0 -2 Z" fill="#111827" />
-                <text x={0} y={27} textAnchor="middle" fontFamily="JetBrains Mono, monospace" fontSize={8.5} fontWeight={900} fill={isLight ? '#111827' : '#FACC15'}>
+              {/* High-Voltage 400V Warning Triangle Decal (clean bottom-center edge, clear of Slot 8) */}
+              <g transform={`translate(-244, ${BOARD_H - 6})`}>
+                <polygon points="0,-13 13,10 -13,10" fill="#FACC15" stroke="#111827" strokeWidth={1.6} strokeLinejoin="round" />
+                <path d="M 0.6 -5.5 L -2.8 1.2 L 0.6 1.2 L -1.2 6.5 L 3.2 -1.2 L 0 -1.2 Z" fill="#111827" />
+                <text x={20} y={4} textAnchor="start" fontFamily="JetBrains Mono, monospace" fontSize={8.2} fontWeight={900} fill={isLight ? '#111827' : '#FACC15'}>
                   400V
                 </text>
               </g>
 
               {/* Green-Yellow PE Grounding Bonding Strap connecting door to cabinet body */}
               <path
-                d={`M -54 ${BOARD_H - 86} C -26 ${BOARD_H - 48}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
+                d={`M -54 ${BOARD_H - 72} C -26 ${BOARD_H - 40}, 4 ${BOARD_H - 36}, 26 ${BOARD_H - 50}`}
                 fill="none"
                 stroke="#16A34A"
                 strokeWidth={4.2}
                 strokeLinecap="round"
               />
               <path
-                d={`M -54 ${BOARD_H - 86} C -26 ${BOARD_H - 48}, 4 ${BOARD_H - 42}, 26 ${BOARD_H - 54}`}
+                d={`M -54 ${BOARD_H - 72} C -26 ${BOARD_H - 40}, 4 ${BOARD_H - 36}, 26 ${BOARD_H - 50}`}
                 fill="none"
                 stroke="#FACC15"
                 strokeWidth={2}
                 strokeDasharray="6 6"
                 strokeLinecap="round"
               />
-              <circle cx={-54} cy={BOARD_H - 86} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
-              <circle cx={26} cy={BOARD_H - 54} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
+              <circle cx={-54} cy={BOARD_H - 72} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
+              <circle cx={26} cy={BOARD_H - 50} r={4} fill="#CBD5E1" stroke="#334155" strokeWidth={1.2} />
             </g>
 
             {/* Left industrial steel door hinges */}
@@ -4429,7 +4584,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 : isBreakerKind
                   ? sim.trippedMcbIds.includes(comp.id) || (sim.shortCircuit && isThisMcbClosed)
                   : sim.mcbTripped
-            return (
+            const compNode = (
               <Component25D
                 key={comp.id}
                 component={comp}
@@ -4545,6 +4700,17 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 onRemoveCustom={removeCustomComponent}
               />
             )
+            if (isPanel3P && comp.x < 0) {
+              return (
+                <g
+                  key={comp.id}
+                  transform="translate(10, 0) skewY(-5.12) translate(-10, 0)"
+                >
+                  {compNode}
+                </g>
+              )
+            }
+            return compNode
           })}
 
         {/* Connected 2.5D/3D Multi-Layer Wires */}
