@@ -1894,6 +1894,18 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
     boardZoneOverride === 'panel3p' ||
     (boardZoneOverride === 'auto' && autoIs3Phase)
   const [ductMode, setDuctMode] = useState<'off' | 'open' | 'cover'>('open')
+  // Real electrical panels are compact (fewer modules per DIN rail), not wide whiteboards.
+  // Automatically expand if a circuit places components further right so nothing ever clips.
+  const rightmostCompX = effectiveComponents.reduce(
+    (maxX, c) => Math.max(maxX, (c.x ?? 0) + 175),
+    0,
+  )
+  const panelRightX = isPanel3P
+    ? Math.max(780, Math.min(1186, Math.ceil((rightmostCompX + 76) / 20) * 20))
+    : 1186
+  const panelBodyW = panelRightX - 14
+  const panelCenterX = 14 + panelBodyW / 2
+  const panelRailW = panelBodyW - 44
   const showLiveDiagnostics =
     mcbClosed &&
     sim.violations.length === 0 &&
@@ -3236,7 +3248,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           ref={svgRef}
           viewBox={
             isPanel3P
-              ? `${camX - 146} ${camY} ${camW + 162} ${camH}`
+              ? `${camX - 156} ${camY} ${Math.max(panelRightX + 184, 960) / zoomLevel} ${camH}`
               : `${camX} ${camY} ${camW} ${camH}`
           }
           className={
@@ -3556,12 +3568,12 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           )
         })()}
 
-        {/* Architectural Panel Backplate (Style C clean interior for 3P Panel PHB, open workbench for 1P Lighting) */}
+        {/* Architectural Panel Backplate (Style C clean compact cabinet for 3P Panel PHB, open workbench for 1P Lighting) */}
         <rect
           data-board-bg="true"
           x={14}
           y={14}
-          width={1172}
+          width={panelBodyW}
           height={BOARD_H - 28}
           rx={isPanel3P ? 12 : 20}
           fill={roomNightMode ? 'url(#panelBackplateNight)' : 'url(#panelBackplate)'}
@@ -3586,7 +3598,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           data-board-bg="true"
           x={14}
           y={14}
-          width={1172}
+          width={panelBodyW}
           height={BOARD_H - 28}
           rx={isPanel3P ? 12 : 20}
           fill="url(#panelDotGrid)"
@@ -3600,7 +3612,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             <rect
               x={20}
               y={20}
-              width={1160}
+              width={panelBodyW - 12}
               height={BOARD_H - 40}
               rx={8}
               fill="none"
@@ -3609,15 +3621,15 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             />
 
             {/* Top Copper Busbar Strip Hint (R · S · T) — open top-right space above Rail 1 */}
-            <g transform="translate(868, 31)" opacity={0.92}>
-              <rect x={0} y={0} width={220} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
-              <rect x={0} y={8} width={220} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
-              <rect x={0} y={16} width={220} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
+            <g transform={`translate(${panelRightX - 294}, 31)`} opacity={0.92}>
+              <rect x={0} y={0} width={205} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
+              <rect x={0} y={8} width={205} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
+              <rect x={0} y={16} width={205} height={5} rx={2} fill="#C2783C" stroke="#92400E" strokeWidth={0.5} />
               <circle cx={14} cy={2.5} r={2.1} fill="#92400E" />
               <circle cx={14} cy={10.5} r={2.1} fill="#111827" />
               <circle cx={14} cy={18.5} r={2.1} fill="#64748B" />
               <text
-                x={230}
+                x={214}
                 y={14}
                 fill={isLight ? '#64748B' : '#94A3B8'}
                 fontFamily="JetBrains Mono, ui-monospace, monospace"
@@ -3635,11 +3647,11 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   // Left vertical feeder duct
                   { x: 24, y: 88, w: 22, h: BOARD_H - 148, vert: true },
                   // Right vertical distribution duct
-                  { x: 1154, y: 88, w: 22, h: BOARD_H - 148, vert: true },
+                  { x: panelRightX - 32, y: 88, w: 22, h: BOARD_H - 148, vert: true },
                   // Horizontal inter-rail duct 1 (between Rail 1 & Rail 2)
-                  { x: 46, y: 294, w: 1108, h: 20, vert: false },
+                  { x: 46, y: 294, w: panelRightX - 78, h: 20, vert: false },
                   // Horizontal inter-rail duct 2 (between Rail 2 & Rail 3)
-                  { x: 46, y: 494, w: 1108, h: 20, vert: false },
+                  { x: 46, y: 494, w: panelRightX - 78, h: 20, vert: false },
                 ].map((d, idx) => (
                   <g key={`duct-${idx}`}>
                     <rect
@@ -3662,7 +3674,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                     />
                     {ductMode === 'open' && !d.vert && (
                       <>
-                        {Array.from({ length: 44 }, (_, s) => (
+                        {Array.from({ length: Math.max(1, Math.floor((d.w - 20) / 25)) }, (_, s) => (
                           <rect
                             key={s}
                             x={d.x + 12 + s * 25}
@@ -3710,7 +3722,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             )}
 
             {/* Top-center industrial PHB nameplate seated cleanly on top bezel */}
-            <g transform="translate(415, 3)">
+            <g transform={`translate(${panelCenterX - 185}, 3)`}>
               <rect
                 x={0}
                 y={0}
@@ -3923,7 +3935,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
 
             {/* Right industrial cam-lock latches */}
             {[200, BOARD_H - 236].map((ly, idx) => (
-              <g key={`latch-${idx}`} transform={`translate(1181, ${ly})`}>
+              <g key={`latch-${idx}`} transform={`translate(${panelRightX - 5}, ${ly})`}>
                 <rect
                   x={0}
                   y={0}
@@ -3940,7 +3952,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             ))}
 
             {/* Bottom PG Cable Gland Knockouts */}
-            {[150, 210, 270, 930, 990, 1050].map((gx) => (
+            {[120, 176, 232, panelRightX - 216, panelRightX - 160, panelRightX - 104].map((gx) => (
               <g key={`gland-${gx}`} transform={`translate(${gx}, ${BOARD_H - 16})`}>
                 <rect x={-14} y={0} width={28} height={11} rx={3} fill={isLight ? '#475569' : '#334155'} stroke="#1E293B" strokeWidth={1} />
                 <rect x={-9} y={9} width={18} height={6} rx={2} fill="#64748B" />
@@ -3948,11 +3960,11 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
             ))}
 
             {/* Bottom subtle zone legend strip inside panel */}
-            <g transform={`translate(340, ${BOARD_H - 46})`}>
+            <g transform={`translate(${Math.max(40, panelCenterX - 260)}, ${BOARD_H - 46})`}>
               <rect
                 x={0}
                 y={0}
-                width={520}
+                width={Math.min(520, panelBodyW - 60)}
                 height={19}
                 rx={9.5}
                 fill={isLight ? 'rgba(15, 23, 42, 0.05)' : 'rgba(248, 250, 252, 0.07)'}
@@ -3960,7 +3972,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 strokeWidth={0.9}
               />
               <text
-                x={260}
+                x={Math.min(520, panelBodyW - 60) / 2}
                 y={12.8}
                 textAnchor="middle"
                 fill={isLight ? '#475569' : '#CBD5E1'}
@@ -3979,7 +3991,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           <rect
             x={14}
             y={14}
-            width={1172}
+            width={panelBodyW}
             height={BOARD_H - 28}
             rx={20}
             fill="url(#panelSpecular3D)"
@@ -4042,9 +4054,9 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
         {/* Corner mounting bolts */}
         {[
           [36, 36],
-          [1164, 36],
+          [panelRightX - 22, 36],
           [36, BOARD_H - 36],
-          [1164, BOARD_H - 36],
+          [panelRightX - 22, BOARD_H - 36],
         ].map(([cx, cy], idx) => (
           <g key={idx} transform={`translate(${cx}, ${cy})`}>
             <circle
@@ -4079,7 +4091,9 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
           const tiltLift = view3dMode
             ? Math.round((4.5 + Math.sin((Math.max(6, tiltDeg) * Math.PI) / 180) * 9.5) * 10) / 10
             : 0
-          const slots = [90, 180, 270, 360, 450, 540, 630, 720, 810, 900, 990, 1050]
+          const slots = [90, 180, 270, 360, 450, 540, 630, 720, 810, 900, 990, 1050].filter(
+            (sx) => sx < panelRailW - 42,
+          )
           return (
             <g
               key={rail.key}
@@ -4091,7 +4105,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
               <rect
                 x={2}
                 y={view3dMode ? 8 + tiltLift * 0.35 : 7}
-                width={1124}
+                width={panelRailW - 4}
                 height={rail.h}
                 rx={3}
                 fill={isLight ? 'rgba(15, 23, 42, 0.19)' : 'rgba(0, 0, 0, 0.56)'}
@@ -4104,7 +4118,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   <rect
                     x={0}
                     y={0}
-                    width={1128}
+                    width={panelRailW}
                     height={rail.h}
                     rx={2.5}
                     fill={isLight ? '#475569' : '#1E293B'}
@@ -4113,7 +4127,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   <rect
                     x={0}
                     y={rail.h - tiltLift - 2}
-                    width={1128}
+                    width={panelRailW}
                     height={tiltLift + 2}
                     rx={2}
                     fill={isLight ? '#64748B' : '#334155'}
@@ -4124,7 +4138,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                   <line
                     x1={4}
                     y1={rail.h - tiltLift * 0.45}
-                    x2={1124}
+                    x2={panelRailW - 4}
                     y2={rail.h - tiltLift * 0.45}
                     stroke="#0F172A"
                     strokeOpacity={0.32}
@@ -4136,7 +4150,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                     fill={isLight ? '#334155' : '#0F172A'}
                   />
                   <polygon
-                    points={`1122,${-tiltLift + 1} 1128,${-tiltLift + 1} 1128,${rail.h} 1122,${rail.h}`}
+                    points={`${panelRailW - 6},${-tiltLift + 1} ${panelRailW},${-tiltLift + 1} ${panelRailW},${rail.h} ${panelRailW - 6},${rail.h}`}
                     fill={isLight ? '#334155' : '#0F172A'}
                   />
                 </>
@@ -4147,7 +4161,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <rect
                   x={0}
                   y={0}
-                  width={1128}
+                  width={panelRailW}
                   height={rail.h}
                   rx={3}
                   fill="url(#dinRailMetal)"
@@ -4158,7 +4172,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <rect
                   x={14}
                   y={5}
-                  width={1100}
+                  width={panelRailW - 28}
                   height={rail.h - 10}
                   rx={1.5}
                   fill={isLight ? '#94A3B8' : '#1E293B'}
@@ -4187,7 +4201,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <line
                   x1={6}
                   y1={2.5}
-                  x2={1122}
+                  x2={panelRailW - 6}
                   y2={2.5}
                   stroke="#FFFFFF"
                   strokeOpacity={0.82}
@@ -4196,7 +4210,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <line
                   x1={10}
                   y1={4.6}
-                  x2={1118}
+                  x2={panelRailW - 10}
                   y2={4.6}
                   stroke={isLight ? '#FFFFFF' : '#CBD5E1'}
                   strokeOpacity={0.32}
@@ -4205,7 +4219,7 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <line
                   x1={10}
                   y1={rail.h - 5}
-                  x2={1118}
+                  x2={panelRailW - 10}
                   y2={rail.h - 5}
                   stroke={isLight ? '#F8FAFC' : '#94A3B8'}
                   strokeOpacity={0.28}
@@ -4214,14 +4228,14 @@ export function WiringBoard25D({ sim, onOpenMentor, bottomDock }: WiringBoard25D
                 <line
                   x1={6}
                   y1={rail.h - 2.5}
-                  x2={1122}
+                  x2={panelRailW - 6}
                   y2={rail.h - 2.5}
                   stroke="#0F172A"
                   strokeOpacity={0.38}
                   strokeWidth={1.3}
                 />
                 {/* Left & Right 3D Steel End-Clamp Mounting Brackets with hex bolts */}
-                {[12, 1116].map((bx) => (
+                {[12, panelRailW - 12].map((bx) => (
                   <g key={bx} transform={`translate(${bx}, ${rail.h / 2})`}>
                     <rect
                       x={-9}
