@@ -173,6 +173,17 @@ export function classifyDuctRoute(
   return 'central-duct'
 }
 
+export interface PanelDuctRoutingConfig {
+  /** Horizontal PVC inter-rail duct centers (e.g. [304, 504]) */
+  horizontalCentersY: number[]
+  /** Left vertical PVC feeder duct center X inside main cabinet */
+  leftDuctX: number
+  /** Door hinge vertical slotted duct center X on the swung-open door */
+  doorHingeDuctX: number
+  /** Hinge flexible spiral cable sleeve Y levels connecting door <-> cabinet */
+  hingeBridgeYs: number[]
+}
+
 /**
  * Builds the 2D/3D wire path.
  * All routing branch decisions (top riser vs central conduit, lane Y, riser X, fan-out)
@@ -193,6 +204,7 @@ export function buildWirePath(
   row1Boxes: Row1Box[] = [],
   base1?: WirePoint,
   base2?: WirePoint,
+  panelDuctConfig?: PanelDuctRoutingConfig,
 ): string {
   const bx1 = base1?.x ?? x1
   const by1 = base1?.y ?? y1
@@ -222,6 +234,149 @@ export function buildWirePath(
 
   if (routingStyle === 'curved') {
     return buildCurvedWirePath(x1, y1, x2, y2, indexOffset, { x: bx1, y: by1 }, { x: bx2, y: by2 })
+  }
+
+  // ── Industrial 3P Panel PHB Duct-Channel Routing (clean parallel lanes + door-hinge bridge) ──
+  if (panelDuctConfig) {
+    const laneSlot = (indexOffset % 5) - 2 // -2, -1, 0, +1, +2 (5 visibly separated parallel lanes)
+    const hLaneOffset = laneSlot * 5.2
+    const vLaneOffset = laneSlot * 3.8
+    const p1OnDoor = bx1 < 0
+    const p2OnDoor = bx2 < 0
+
+    const pickHorizDuctY = (ya: number, yb: number): number => {
+      const centers = panelDuctConfig.horizontalCentersY
+      if (centers.length === 0) return 304 + hLaneOffset
+      const midY = (ya + yb) / 2
+      let best = centers[0]
+      let bestDist = Math.abs(midY - best)
+      for (let i = 1; i < centers.length; i++) {
+        const d = Math.abs(midY - centers[i])
+        if (d < bestDist) {
+          bestDist = d
+          best = centers[i]
+        }
+      }
+      return Math.round(best + hLaneOffset)
+    }
+
+    const pickBridgeY = (doorY: number): number => {
+      const ys = panelDuctConfig.hingeBridgeYs
+      if (ys.length === 0) return 220 + vLaneOffset
+      let best = ys[0]
+      let bestDist = Math.abs(doorY - best)
+      for (let i = 1; i < ys.length; i++) {
+        const d = Math.abs(doorY - ys[i])
+        if (d < bestDist) {
+          bestDist = d
+          best = ys[i]
+        }
+      }
+      return Math.round(best + vLaneOffset * 0.8)
+    }
+
+    // Case A: Door <-> Door wire (routes neatly inside vertical slotted door-hinge duct)
+    if (p1OnDoor && p2OnDoor) {
+      const ductX = Math.round(panelDuctConfig.doorHingeDuctX + vLaneOffset)
+      const flatPts: WirePoint[] = [
+        { x: bx1, y: by1 },
+        { x: bx1, y: by1 - 12 },
+        { x: ductX, y: by1 - 12 },
+        { x: ductX, y: by2 - 12 },
+        { x: bx2, y: by2 - 12 },
+        { x: bx2, y: by2 },
+      ]
+      return wrapWith3DStepDown(flatPts, 7)
+    }
+
+    // Case B: Door <-> Main Panel wire (Door Terminal -> Door Hinge Duct -> Spiral Bridge -> Cabinet Left Duct -> Horiz Duct -> Target)
+    if (p1OnDoor !== p2OnDoor) {
+      const dX = p1OnDoor ? bx1 : bx2
+      const dY = p1OnDoor ? by1 : by2
+      const mX = p1OnDoor ? bx2 : bx1
+      const mY = p1OnDoor ? by2 : by1
+
+      const doorDuctX = Math.round(panelDuctConfig.doorHingeDuctX + vLaneOffset)
+      const cabDuctX = Math.round(panelDuctConfig.leftDuctX + vLaneOffset)
+      const bridgeY = pickBridgeY(dY)
+      const targetIsRow1Top = mY < 120
+      const targetDuctY = targetIsRow1Top
+        ? Math.round(Math.max(50, mY - 22 - (indexOffset % 4) * 4.5))
+        : pickHorizDuctY(mY, mY)
+
+      const orderedFlat: WirePoint[] = [
+        { x: dX, y: dY },
+        { x: dX, y: dY - 12 },
+        { x: doorDuctX, y: dY - 12 },
+        { x: doorDuctX, y: bridgeY },
+        { x: cabDuctX, y: bridgeY },
+        { x: cabDuctX, y: targetDuctY },
+        { x: mX, y: targetDuctY },
+        { x: mX, y: mY },
+      ]
+      const finalFlat = p1OnDoor ? orderedFlat : orderedFlat.reverse()
+      return wrapWith3DStepDown(finalFlat, 8)
+    }
+
+    // Case C: Both endpoints inside Main Panel — route cleanly inside nearest horizontal PVC duct with parallel spacing!
+    const p1IsTop = by1 < 120 && by2 > 175
+    const p2IsTop = by2 < 120 && by1 > 175
+    if (p1IsTop || p2IsTop) {
+      const botX = p2IsTop ? bx1 : bx2
+      const botY = p2IsTop ? by1 : by2
+      const topX = p2IsTop ? bx2 : bx1
+      const topY = p2IsTop ? by2 : by1
+
+      const preferredX =
+        row1Boxes.length > 0
+          ? topX * 0.72 + botX * 0.28
+          : Math.min(botX, topX) + Math.abs(topX - botX) * 0.6
+      const riserX =
+        row1Boxes.length > 0
+          ? findClearRiserX(preferredX, row1Boxes, indexOffset)
+          : Math.round(preferredX + (indexOffset % 3) * 8)
+
+      const ductY = pickHorizDuctY(botY, 240)
+      const topBusY = Math.round(Math.max(49, topY - 22 - (indexOffset % 4) * 4.5))
+
+      const orderedFlat: WirePoint[] = [
+        { x: botX, y: botY },
+        { x: botX, y: ductY },
+        { x: riserX, y: ductY },
+        { x: riserX, y: topBusY },
+        { x: topX, y: topBusY },
+        { x: topX, y: topY },
+      ]
+      const finalFlat = p1IsTop ? orderedFlat.reverse() : orderedFlat
+      return wrapWith3DStepDown(finalFlat, 8)
+    }
+
+    if (by1 < 120 && by2 < 120) {
+      const busY = Math.min(by1, by2) - 22 - (indexOffset % 4) * 5.5
+      const flatPts: WirePoint[] = [
+        { x: bx1, y: by1 },
+        { x: bx1, y: busY },
+        { x: bx2, y: busY },
+        { x: bx2, y: by2 },
+      ]
+      return wrapWith3DStepDown(flatPts, 7)
+    }
+
+    const ductLaneY = pickHorizDuctY(by1, by2)
+    const stemX1 = bx1 + pinFanX * 0.7
+    const stemX2 = bx2 - pinFanX * 0.35
+    const flatPts: WirePoint[] = [{ x: bx1, y: by1 }]
+    if (Math.abs(pinFanX) > 1 && Math.abs(by1 - ductLaneY) > 26) {
+      const fanY1 = by1 < ductLaneY ? by1 + 14 : by1 - 14
+      flatPts.push({ x: bx1, y: fanY1 }, { x: stemX1, y: fanY1 })
+    }
+    flatPts.push({ x: stemX1, y: ductLaneY }, { x: stemX2, y: ductLaneY })
+    if (Math.abs(pinFanX) > 1 && Math.abs(by2 - ductLaneY) > 26) {
+      const fanY2 = by2 < ductLaneY ? by2 + 14 : by2 - 14
+      flatPts.push({ x: stemX2, y: fanY2 }, { x: bx2, y: fanY2 })
+    }
+    flatPts.push({ x: bx2, y: by2 })
+    return wrapWith3DStepDown(flatPts, 8)
   }
 
   // 90-degree Industrial Panel Duct routing with clean wire separation lanes (locked to 2D board plane)
@@ -290,7 +445,7 @@ export function buildWirePath(
     flatPts.push({ x: stemX2, y: fanY2 }, { x: bx2, y: fanY2 })
   }
   flatPts.push({ x: bx2, y: by2 })
-  return wrapWith3DStepDown(flatPts, 10)
+  return wrapWith3DStepDown(flatPts, 9)
 }
 
 export type WireGaugeClass = 'power400' | 'control230' | 'standard'

@@ -14431,6 +14431,73 @@
       font-size: 0.68rem;
     }
   }
+
+  /* ── PR #83: Fix Top Banner Overlap, 3P Panel Size Pill, & Duct Cover X-Ray Peek ── */
+  .board-top-overlays {
+    inset-block-start: 52px !important;
+    inset-inline: 14px !important;
+    z-index: 33;
+  }
+
+  .board-size-segment-pill {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-start: 472px;
+    z-index: 34;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 4px 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  }
+
+  [data-theme='dark'] .board-size-segment-pill {
+    background: rgba(15, 23, 42, 0.86);
+    border-color: rgba(148, 163, 184, 0.24);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+
+  .panel-duct-cover-lid {
+    transition: opacity 180ms ease;
+    cursor: pointer;
+  }
+
+  .panel-duct-cover-lid:hover {
+    opacity: 0.22 !important;
+  }
+
+  @media (max-width: 1120px) {
+    .board-size-segment-pill {
+      inset-block-start: 48px;
+      inset-inline-start: 14px;
+    }
+
+    .board-stage-frame[data-panel-zone='panel3p'] .board-top-overlays {
+      inset-block-start: 88px !important;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .board-size-segment-pill {
+      inset-block-start: 76px;
+      inset-inline-start: 8px;
+      padding: 2px 3px 2px 7px;
+    }
+
+    .board-top-overlays {
+      inset-block-start: 80px !important;
+      inset-inline: 8px !important;
+    }
+
+    .board-stage-frame[data-panel-zone='panel3p'] .board-top-overlays {
+      inset-block-start: 114px !important;
+    }
+  }
 }
 
 
